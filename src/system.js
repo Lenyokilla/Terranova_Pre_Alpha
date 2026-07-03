@@ -100,7 +100,7 @@ function describeTile(x,y){
       {k:'Einwohner',   v:t.res+' / '+cap},
       {k:'Wasser',      v:t.water>0?'versorgt':'fehlt', cls:t.water>0?'ok':'bad'},
       {k:'Nahrung',     v:t.food >0?'versorgt':'fehlt', cls:t.food >0?'ok':'bad'},
-      {k:'Luxus',       v:t.goods>0?('Keramik (+'+GOODS_BONUS+' Steuer)'):'keine'},
+      {k:'Waren',       v:t.goods>0?('versorgt (+'+GOODS_BONUS+' Steuer)'):'keine'},
       {k:'Möbel',       v:t.furn>0?('Möbel (+'+FURN_BONUS+' Steuer)'):'keine'},
       {k:'Gesundheit',  v:(t.bath>0&&t.doctor>0)?('versorgt (+'+HEALTH_BONUS+' Steuer)'):'unzureichend', cls:(t.bath>0&&t.doctor>0)?'ok':'bad'},
       {k:'Unterhaltung',v:t.entertain>0?('versorgt (+'+ENTERTAIN_BONUS+' Steuer)'):'keine', cls:t.entertain>0?'ok':'bad'},
@@ -112,7 +112,7 @@ function describeTile(x,y){
     const warns=[];
     if(t.water<=0) warns.push('Kein Wasser — Bewohner ziehen nach und nach weg.');
     else if(t.food<=0) warns.push('Ohne Nahrung bleibt das Haus unter dem Anwesen.');
-    else if(t.goods<=0) warns.push('Keramik vom Markt hebt das Haus zur Villa (Stufe 4).');
+    else if(t.goods<=0) warns.push('Waren vom Markt (Keramik, Öl, Wein, Stoff, Waffen) heben das Haus zur Villa (Stufe 4).');
     else if(t.lvl===3 && att<DESIRE_LVL4) warns.push('🌳 Gärten & Skulpturen in der Nähe (Attraktivität ≥ '+DESIRE_LVL4+') heben die Villa zum Palast (Stufe 5).');
     if(t.plagueRisk) warns.push('🤒 Seuchengefahr — ohne Therme und Arzt erkranken Bewohner. Ein Barbier mindert das Risiko.');
     else if(!(t.bath>0&&t.doctor>0)&&t.res>0){ const miss=[]; if(t.bath<=0)miss.push('Therme'); if(t.doctor<=0)miss.push('Arzt');
@@ -154,9 +154,13 @@ function describeTile(x,y){
     const w=hasRoad?[]:['Keine angrenzende Straße — der Markthändler kann nicht losziehen.'];
     if((t.bread||0)<=0) w.push('Keine Nahrung — eine Bäckerei oder ein Fischer liefert Nachschub.');
     return {glyph:'🧺', title:'Markt', rows:[
-      {k:'Funktion', v:'Verteilt Nahrung (Brot/Fisch), Keramik & Möbel'},
+      {k:'Funktion', v:'Verteilt Nahrung (Brot/Fisch), Waren & Möbel'},
       {k:'Nahrungs-Lager', v:(t.bread||0)+' / 8'},
       {k:'Keramik-Lager', v:(t.cer||0)+' / 8'},
+      {k:'Öl-Lager', v:(t.oil||0)+' / 8'},
+      {k:'Wein-Lager', v:(t.wine||0)+' / 8'},
+      {k:'Stoff-Lager', v:(t.cloth||0)+' / 8'},
+      {k:'Waffen-Lager', v:(t.weapon||0)+' / 8'},
       {k:'Möbel-Lager', v:(t.furn||0)+' / 8'},
       roadRow,
       {k:'Trägerintervall', v:'alle '+BUILD.market.every+' Ticks'},
@@ -236,6 +240,91 @@ function describeTile(x,y){
       {k:'Mehl-Lager',    v:(t.flour||0)+' / 8'},
       {k:'Nahrung-Lager', v:(t.bread||0)+' / 8'},
       {k:'Wandelt', v:'Mehl → Nahrung'},
+      {k:'Liefert an', v:'Markt (über Straße)'},
+    ], warns:w};
+  }
+  if(t.type==='olivegrove'){
+    const link=!!findPath(x,y,'oilpress');
+    return {glyph:'🫒', title:'Olivenhain', rows:[
+      {k:'Funktion', v:'Erntet Oliven das ganze Jahr (kontinuierlich)'},
+      {k:'Oliven-Lager', v:(t.olive||0)+' / 8'},
+      {k:'Liefert an', v:'Ölpresse (über Straße)'},
+      {k:'Verbindung', v:link?'ja':'keine', cls:link?'ok':'bad'},
+    ], warns: link?[]:['Keine Straße zur Ölpresse — die Oliven bleiben im Lager.']};
+  }
+  if(t.type==='oilpress'){
+    const link=!!findPath(x,y,'market'); const w=[];
+    if((t.olive||0)<=0) w.push('Keine Oliven — ein angeschlossener Olivenhain liefert Nachschub.');
+    if(!link) w.push('Keine Straßenverbindung zum Markt — das Öl bleibt im Lager.');
+    return {glyph:'🫙', title:'Ölpresse', rows:[
+      {k:'Oliven-Lager', v:(t.olive||0)+' / 8'},
+      {k:'Öl-Lager',     v:(t.oil ||0)+' / 8'},
+      {k:'Wandelt', v:'Oliven → Öl'},
+      {k:'Liefert an', v:'Markt (über Straße)'},
+    ], warns:w};
+  }
+  if(t.type==='vineyard'){
+    const link=!!findPath(x,y,'winery');
+    return {glyph:'🍇', title:'Weinberg', rows:[
+      {k:'Funktion', v:'Erntet Trauben das ganze Jahr (kontinuierlich)'},
+      {k:'Trauben-Lager', v:(t.grape||0)+' / 8'},
+      {k:'Liefert an', v:'Kelterei (über Straße)'},
+      {k:'Verbindung', v:link?'ja':'keine', cls:link?'ok':'bad'},
+    ], warns: link?[]:['Keine Straße zur Kelterei — die Trauben bleiben im Lager.']};
+  }
+  if(t.type==='winery'){
+    const link=!!findPath(x,y,'market'); const w=[];
+    if((t.grape||0)<=0) w.push('Keine Trauben — ein angeschlossener Weinberg liefert Nachschub.');
+    if(!link) w.push('Keine Straßenverbindung zum Markt — der Wein bleibt im Lager.');
+    return {glyph:'🍷', title:'Kelterei', rows:[
+      {k:'Trauben-Lager', v:(t.grape||0)+' / 8'},
+      {k:'Wein-Lager',    v:(t.wine ||0)+' / 8'},
+      {k:'Wandelt', v:'Trauben → Wein'},
+      {k:'Liefert an', v:'Markt (über Straße)'},
+    ], warns:w};
+  }
+  if(t.type==='pasture'){
+    const link=!!findPath(x,y,'weavery');
+    return {glyph:'🐑', title:'Schafweide', rows:[
+      {k:'Funktion', v:'Liefert Wolle das ganze Jahr (kontinuierlich)'},
+      {k:'Woll-Lager', v:(t.wool||0)+' / 8'},
+      {k:'Liefert an', v:'Weberei (über Straße)'},
+      {k:'Verbindung', v:link?'ja':'keine', cls:link?'ok':'bad'},
+    ], warns: link?[]:['Keine Straße zur Weberei — die Wolle bleibt im Lager.']};
+  }
+  if(t.type==='weavery'){
+    const link=!!findPath(x,y,'market'); const w=[];
+    if((t.wool||0)<=0) w.push('Keine Wolle — eine angeschlossene Schafweide liefert Nachschub.');
+    if(!link) w.push('Keine Straßenverbindung zum Markt — der Stoff bleibt im Lager.');
+    return {glyph:'🧵', title:'Weberei', rows:[
+      {k:'Woll-Lager',  v:(t.wool ||0)+' / 8'},
+      {k:'Stoff-Lager', v:(t.cloth||0)+' / 8'},
+      {k:'Wandelt', v:'Wolle → Stoff'},
+      {k:'Liefert an', v:'Markt (über Straße)'},
+    ], warns:w};
+  }
+  if(t.type==='ironmine'){
+    const link=!!findPath(x,y,'smithy');
+    const near=neighbors(x,y).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='ironrock');
+    const w=[];
+    if(!near) w.push('Kein angrenzendes Eisenvorkommen — die Eisenmine braucht Erzfels nebenan.');
+    if(!link) w.push('Keine Straßenverbindung zur Schmiede — das Erz bleibt liegen.');
+    return {glyph:'⛏️', title:'Eisenmine', rows:[
+      {k:'Funktion', v:'Bricht Eisenerz (unerschöpflich)'},
+      {k:'Erz-Lager', v:(t.iron||0)+' / 8'},
+      {k:'Liefert an', v:'Schmiede (über Straße)'},
+      {k:'Erzfels', v:near?'angrenzend':'fehlt', cls:near?'ok':'bad'},
+      {k:'Verbindung', v:link?'ja':'keine', cls:link?'ok':'bad'},
+    ], warns:w};
+  }
+  if(t.type==='smithy'){
+    const link=!!findPath(x,y,'market'); const w=[];
+    if((t.iron||0)<=0) w.push('Kein Eisen — eine angeschlossene Eisenmine liefert Nachschub.');
+    if(!link) w.push('Keine Straßenverbindung zum Markt — die Waffen bleiben im Lager.');
+    return {glyph:'⚔️', title:'Schmiede', rows:[
+      {k:'Erz-Lager',    v:(t.iron  ||0)+' / 8'},
+      {k:'Waffen-Lager', v:(t.weapon||0)+' / 8'},
+      {k:'Wandelt', v:'Eisen → Waffen'},
       {k:'Liefert an', v:'Markt (über Straße)'},
     ], warns:w};
   }

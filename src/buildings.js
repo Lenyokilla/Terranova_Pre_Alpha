@@ -431,6 +431,199 @@ function drawInsula(gx, gy, lvl, baseLift) {
 }
 
 // ==== HAUPT-RENDERING FUNKTION (mit Status-Effekten für Häuser) ====
+// ===== Öl-Kette: Olivenhain & Ölpresse =====
+
+// kleiner knorriger Olivenbaum: silbrig-grüne Krone, schmaler Stamm
+function drawOliveTree(x,y,s,seed){
+  const sway=Math.sin(animT*1.1+seed)*0.8*s;
+  ctx.strokeStyle='#8a7458'; ctx.lineWidth=Math.max(1.2,1.4*s);
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+sway*0.3,y-4*s); ctx.stroke();
+  ctx.fillStyle='#8fa06a'; ctx.beginPath(); ctx.ellipse(x+sway,y-6.5*s,3.6*s,2.6*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#a5b47e'; ctx.beginPath(); ctx.ellipse(x+sway-1.1*s,y-7.4*s,1.8*s,1.3*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#3a2a1e'; for(const [ox,oy] of [[-0.8,-0.3],[0.6,0.4],[0,1.1]]){
+    ctx.beginPath(); ctx.arc(x+sway+ox*s,y-6.5*s+oy*s,0.5*s,0,7); ctx.fill(); }   // Oliven
+}
+function drawOlivegrove(gx,gy,baseLift){
+  const s=cam.scale;
+  const c=isoCorners(gx,gy,baseLift,0);
+  const I=p=>({x:c.bx+(p.x-c.bx)*0.94,y:c.by+(p.y-c.by)*0.94});
+  ctx.fillStyle='#93a664'; poly([I(c.N),I(c.E),I(c.S),I(c.W)]);
+  ctx.strokeStyle='rgba(90,100,60,.35)'; ctx.lineWidth=1;
+  for(let t=0.2;t<1;t+=0.2){ const a=lerp(I(c.W),I(c.N),t), b=lerp(I(c.S),I(c.E),t); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke(); }
+  const rows=[[0.28,0.32],[0.66,0.28],[0.42,0.68],[0.78,0.66]];
+  for(let i=0;i<rows.length;i++){ const [u,v]=rows[i];
+    const p=lerp(lerp(I(c.W),I(c.N),u),lerp(I(c.S),I(c.E),u),v);
+    drawOliveTree(p.x,p.y,s,gx*3+gy*2+i); }
+  return {cx:c.cx, topY:c.N.y-9*s};
+}
+function drawOilpress(gx,gy,baseLift){
+  const s=cam.scale, wall='#c9b98a', roof='#8a6a3a';
+  const c=isoCorners(gx,gy,baseLift,13);
+  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.22)'; ctx.shadowBlur=8*s; ctx.shadowOffsetX=11*s; ctx.shadowOffsetY=6*s;
+  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([c.W,c.S,c.E,c.N]); ctx.restore();
+  const gSW=ctx.createLinearGradient(c.Wt.x,c.Wt.y,c.S.x,c.S.y); gSW.addColorStop(0,shade(wall,0.06)); gSW.addColorStop(1,shade(wall,-0.12));
+  ctx.fillStyle=gSW; poly([c.W,c.S,c.St,c.Wt]);
+  const gSE=ctx.createLinearGradient(c.St.x,c.St.y,c.E.x,c.E.y); gSE.addColorStop(0,shade(wall,-0.22)); gSE.addColorStop(1,shade(wall,-0.38));
+  ctx.fillStyle=gSE; poly([c.S,c.E,c.Et,c.St]);
+  wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(110,90,50,0.30)',s);
+  wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(85,65,35,0.36)',s);
+  const topY=hipRoof(c,roof,9,true);
+  // Hebelpresse im Hof: schräger Balken mit Gewichtsstein, darunter Auffangschale
+  const px=c.cx+8*s, py=topY+11*s;
+  ctx.strokeStyle='#6e4a2a'; ctx.lineWidth=Math.max(1.6,2*s); ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(px-6*s,py-9*s); ctx.lineTo(px-6*s,py+2*s); ctx.stroke();     // Ständer
+  ctx.beginPath(); ctx.moveTo(px-6*s,py-6*s); ctx.lineTo(px+7*s,py-1*s); ctx.stroke();      // Hebelbalken
+  ctx.lineCap='butt';
+  ctx.fillStyle='#7d7166'; ctx.beginPath(); ctx.ellipse(px+7*s,py-0.5*s,2.2*s,1.6*s,0,0,7); ctx.fill();  // Gewichtsstein
+  ctx.fillStyle='#5e7a86'; ctx.beginPath(); ctx.ellipse(px-2*s,py+3*s,3*s,1.7*s,0,0,7); ctx.fill();       // Auffangschale
+  ctx.fillStyle='#a8842a'; ctx.beginPath(); ctx.ellipse(px-2*s,py+2.6*s,2*s,1*s,0,0,7); ctx.fill();       // Öl darin
+  potShape(c.cx-9*s,topY+9*s,'#a8842a','amph',s,1.0);
+  return {cx:c.cx, topY};
+}
+
+// ===== Wein-Kette: Weinberg & Kelterei =====
+function drawVineyard(gx,gy,baseLift){
+  const s=cam.scale;
+  const c=isoCorners(gx,gy,baseLift,0);
+  const I=p=>({x:c.bx+(p.x-c.bx)*0.94,y:c.by+(p.y-c.by)*0.94});
+  ctx.fillStyle='#8a7248'; poly([I(c.N),I(c.E),I(c.S),I(c.W)]);
+  const N=5;
+  for(let i=0;i<N;i++){
+    const u=0.12+i*0.19;
+    const a=lerp(lerp(I(c.W),I(c.N),u),lerp(I(c.S),I(c.E),u),0.08);
+    const b=lerp(lerp(I(c.W),I(c.N),u),lerp(I(c.S),I(c.E),u),0.92);
+    ctx.strokeStyle='#6e5432'; ctx.lineWidth=Math.max(1,0.9*s);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y-6*s); ctx.lineTo(b.x,b.y-6*s); ctx.stroke();          // Spanndraht
+    for(let k=0.15;k<1;k+=0.28){
+      const p=lerp(a,b,k), sway=Math.sin(animT*0.8+i+k*4)*0.5*s;
+      ctx.strokeStyle='#8a6a3a'; ctx.lineWidth=Math.max(1,0.8*s);
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x,p.y-6*s); ctx.stroke();            // Pfahl
+      ctx.fillStyle='#5a7a3a'; ctx.beginPath(); ctx.ellipse(p.x+sway,p.y-5*s,2.2*s,1.3*s,0,0,7); ctx.fill();  // Laub
+      ctx.fillStyle='#6a3f6f'; ctx.beginPath(); ctx.arc(p.x+sway,p.y-3.4*s,0.9*s,0,7); ctx.fill();            // Traube
+    }
+  }
+  return {cx:c.cx, topY:c.N.y-8*s};
+}
+function drawWinery(gx,gy,baseLift){
+  const s=cam.scale, wall='#c2a888', roof='#7a2f3a';
+  const c=isoCorners(gx,gy,baseLift,14);
+  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.22)'; ctx.shadowBlur=8*s; ctx.shadowOffsetX=11*s; ctx.shadowOffsetY=6*s;
+  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([c.W,c.S,c.E,c.N]); ctx.restore();
+  const gSW=ctx.createLinearGradient(c.Wt.x,c.Wt.y,c.S.x,c.S.y); gSW.addColorStop(0,shade(wall,0.06)); gSW.addColorStop(1,shade(wall,-0.12));
+  ctx.fillStyle=gSW; poly([c.W,c.S,c.St,c.Wt]);
+  const gSE=ctx.createLinearGradient(c.St.x,c.St.y,c.E.x,c.E.y); gSE.addColorStop(0,shade(wall,-0.22)); gSE.addColorStop(1,shade(wall,-0.38));
+  ctx.fillStyle=gSE; poly([c.S,c.E,c.Et,c.St]);
+  wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(110,60,40,0.30)',s);
+  wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(85,45,30,0.36)',s);
+  const topY=hipRoof(c,roof,9,true);
+  // gestapelte Weinfässer im Hof
+  for(const [bx,by,r] of [[-8,10,3.2],[-2,11,3.2],[-5,7.4,3.0]]){
+    const x=c.cx+bx*s, y=topY+by*s;
+    ctx.fillStyle='#7a4a28'; ctx.beginPath(); ctx.ellipse(x,y,r*s,r*0.62*s,0,0,7); ctx.fill();
+    ctx.strokeStyle='#4a2a14'; ctx.lineWidth=Math.max(1,0.7*s);
+    ctx.beginPath(); ctx.ellipse(x,y,r*s,r*0.62*s,0,0,7); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x,y,r*0.4*s,r*0.62*s,0,0,7); ctx.stroke();
+  }
+  potShape(c.cx+9*s,topY+8*s,'#7a2f3a','amph',s,1.0);
+  return {cx:c.cx, topY};
+}
+
+// ===== Stoff-Kette: Schafweide & Weberei =====
+function drawGrazingSheep(x,y,s,seed){
+  const bob=Math.sin(animT*1.4+seed)*0.4*s;
+  ctx.fillStyle='rgba(28,38,18,.16)'; ctx.beginPath(); ctx.ellipse(x,y+1*s,3.2*s,1.3*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#e8e2d4'; ctx.beginPath(); ctx.ellipse(x,y-1.4*s+bob,3*s,2.1*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#4a3a2a'; ctx.beginPath(); ctx.ellipse(x-3.1*s,y-1.6*s+bob,1.1*s,0.9*s,0,0,7); ctx.fill();
+  ctx.strokeStyle='#3a2a1a'; ctx.lineWidth=Math.max(1,0.8*s);
+  for(const lx of [-1.4,1.4]){ ctx.beginPath(); ctx.moveTo(x+lx*s,y+0.4*s); ctx.lineTo(x+lx*s,y+2.4*s); ctx.stroke(); }
+}
+function drawPasture(gx,gy,baseLift){
+  const s=cam.scale;
+  const c=isoCorners(gx,gy,baseLift,0);
+  const I=p=>({x:c.bx+(p.x-c.bx)*0.94,y:c.by+(p.y-c.by)*0.94});
+  ctx.fillStyle='#9cb066'; poly([I(c.N),I(c.E),I(c.S),I(c.W)]);
+  // niedriger Weidezaun
+  ctx.strokeStyle='#8a6a42'; ctx.lineWidth=Math.max(1,0.8*s);
+  const pts=[I(c.W),I(c.N),I(c.E)];
+  for(let i=0;i<pts.length-1;i++){ ctx.beginPath(); ctx.moveTo(pts[i].x,pts[i].y-2.2*s); ctx.lineTo(pts[i+1].x,pts[i+1].y-2.2*s); ctx.stroke(); }
+  const spots=[[0.32,0.38],[0.62,0.30],[0.48,0.62]];
+  for(let i=0;i<spots.length;i++){ const [u,v]=spots[i];
+    const p=lerp(lerp(I(c.W),I(c.N),u),lerp(I(c.S),I(c.E),u),v);
+    drawGrazingSheep(p.x,p.y,s,gx*4+gy*3+i); }
+  return {cx:c.cx, topY:c.N.y-6*s};
+}
+function drawWeavery(gx,gy,baseLift){
+  const s=cam.scale, wall='#cabc9a', roof='#5a7a3e';
+  const c=isoCorners(gx,gy,baseLift,13);
+  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.22)'; ctx.shadowBlur=8*s; ctx.shadowOffsetX=11*s; ctx.shadowOffsetY=6*s;
+  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([c.W,c.S,c.E,c.N]); ctx.restore();
+  const gSW=ctx.createLinearGradient(c.Wt.x,c.Wt.y,c.S.x,c.S.y); gSW.addColorStop(0,shade(wall,0.06)); gSW.addColorStop(1,shade(wall,-0.12));
+  ctx.fillStyle=gSW; poly([c.W,c.S,c.St,c.Wt]);
+  const gSE=ctx.createLinearGradient(c.St.x,c.St.y,c.E.x,c.E.y); gSE.addColorStop(0,shade(wall,-0.22)); gSE.addColorStop(1,shade(wall,-0.38));
+  ctx.fillStyle=gSE; poly([c.S,c.E,c.Et,c.St]);
+  wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(90,80,50,0.30)',s);
+  wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(70,60,35,0.36)',s);
+  const topY=hipRoof(c,roof,8,true);
+  // Wäscheleine mit gefärbten Stoffbahnen im Hof
+  const lx=c.cx-9*s, rx=c.cx+9*s, ly=topY+4*s;
+  ctx.strokeStyle='#6e4a2a'; ctx.lineWidth=Math.max(1,0.9*s);
+  ctx.beginPath(); ctx.moveTo(lx,ly+9*s); ctx.lineTo(lx,ly); ctx.lineTo(rx,ly); ctx.lineTo(rx,ly+9*s); ctx.stroke();
+  const cols=['#7a5aa0','#a8842a','#7a2f3a'];
+  for(let i=0;i<3;i++){ const x0=lx+(i+0.5)*(rx-lx)/3;
+    ctx.fillStyle=cols[i]; ctx.fillRect(x0-2.6*s,ly+0.5*s,5.2*s,5*s); }
+  return {cx:c.cx, topY};
+}
+
+// ===== Waffen-Kette: Eisenmine & Schmiede =====
+function drawIronmine(gx,gy,baseLift){
+  const s=cam.scale, rim='#8a6a4e';
+  const bTop='#8a5a3f', bLeft='#6a4028', bRight='#54321f';
+  const g0=isoCorners(gx,gy,baseLift,0), gr=isoCorners(gx,gy,baseLift,4);
+  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.18)'; ctx.shadowBlur=6*s; ctx.shadowOffsetX=8*s; ctx.shadowOffsetY=4*s;
+  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([g0.W,g0.S,g0.E,g0.N]); ctx.restore();
+  const gSW=ctx.createLinearGradient(g0.W.x,gr.Wt.y,g0.S.x,g0.S.y); gSW.addColorStop(0,shade(rim,-0.04)); gSW.addColorStop(1,shade(rim,-0.18));
+  ctx.fillStyle=gSW; poly([g0.W,g0.S,gr.St,gr.Wt]);
+  const gSE=ctx.createLinearGradient(g0.S.x,gr.St.y,g0.E.x,g0.E.y); gSE.addColorStop(0,shade(rim,-0.24)); gSE.addColorStop(1,shade(rim,-0.40));
+  ctx.fillStyle=gSE; poly([g0.S,g0.E,gr.Et,gr.St]);
+  const ctr={x:gr.cx,y:gr.cy+1*s};
+  const I=p=>({x:ctr.x+(p.x-ctr.x)*0.74,y:ctr.y+(p.y-ctr.y)*0.74+1*s});
+  ctx.fillStyle='#4a3020'; poly([I(gr.Nt),I(gr.Et),I(gr.St),I(gr.Wt)]);
+  miniCube(gr.cx-3*s,gr.cy+3*s,3.0*s,3.0*s,bTop,bLeft,bRight);
+  miniCube(gr.cx+3*s,gr.cy+3.6*s,3.0*s,3.0*s,bTop,bLeft,bRight);
+  ctx.fillStyle='rgba(200,110,60,.55)'; ctx.beginPath(); ctx.ellipse(gr.cx-3*s,gr.cy+2.2*s,1.1*s,0.7*s,0,0,7); ctx.fill();   // Rost-Ader
+  // Stützbalken über der Grube
+  const ax=gr.cx-5*s, ay=gr.Nt.y+2*s;
+  ctx.strokeStyle='#5a3d22'; ctx.lineWidth=Math.max(1.6,2*s); ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(ax-3*s,ay+8*s); ctx.lineTo(ax,ay-5*s); ctx.lineTo(ax+3*s,ay+8*s); ctx.stroke();
+  ctx.lineCap='butt';
+  return {cx:gr.cx, topY:gr.Nt.y};
+}
+function drawSmithy(gx,gy,baseLift){
+  const s=cam.scale, wall='#8d8480', roof='#5a4a44';
+  const c=isoCorners(gx,gy,baseLift,13);
+  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.22)'; ctx.shadowBlur=8*s; ctx.shadowOffsetX=11*s; ctx.shadowOffsetY=6*s;
+  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([c.W,c.S,c.E,c.N]); ctx.restore();
+  const gSW=ctx.createLinearGradient(c.Wt.x,c.Wt.y,c.S.x,c.S.y); gSW.addColorStop(0,shade(wall,0.05)); gSW.addColorStop(1,shade(wall,-0.12));
+  ctx.fillStyle=gSW; poly([c.W,c.S,c.St,c.Wt]);
+  const gSE=ctx.createLinearGradient(c.St.x,c.St.y,c.E.x,c.E.y); gSE.addColorStop(0,shade(wall,-0.24)); gSE.addColorStop(1,shade(wall,-0.38));
+  ctx.fillStyle=gSE; poly([c.S,c.E,c.Et,c.St]);
+  wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(40,30,25,0.35)',s);
+  wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(30,20,15,0.42)',s);
+  // glühende Esse in der SE-Wand (wie Ofen-Maul)
+  const kb=lerp(c.S,c.E,0.58), kt=lerp(c.St,c.Et,0.58);
+  const kx=(kb.x+kt.x)/2, ky=(kb.y+kt.y)/2+0.5*s;
+  const flick=0.55+0.30*Math.abs(Math.sin(animT*4.3+1.1));
+  ctx.fillStyle='rgba(30,20,15,0.92)'; ctx.beginPath(); ctx.arc(kx,ky,2.4*s,Math.PI,0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='rgba(250,120,40,'+flick.toFixed(2)+')'; ctx.beginPath(); ctx.arc(kx,ky,1.6*s,Math.PI,0); ctx.closePath(); ctx.fill();
+  const topY=hipRoof(c,roof,8,true);
+  // Amboss + Werkzeug im Hof
+  const ax=c.cx-8*s, ay=topY+10*s;
+  ctx.fillStyle='#3a3632'; ctx.fillRect(ax-2.6*s,ay-1*s,5.2*s,1.6*s);
+  ctx.fillStyle='#54504a'; ctx.beginPath(); ctx.moveTo(ax-2.6*s,ay-1*s); ctx.lineTo(ax+2.6*s,ay-1*s); ctx.lineTo(ax+1.6*s,ay-3*s); ctx.lineTo(ax-1.6*s,ay-3*s); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#2a2622'; ctx.fillRect(ax-1*s,ay+0.6*s,2*s,2.2*s);
+  return {cx:c.cx, topY};
+}
+
 function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   if (kind === 'house') return drawInsula(gx, gy, lvl, baseLift);
   if (kind === 'forum') return drawForum(gx, gy, baseLift);
@@ -446,6 +639,14 @@ function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   if (kind === 'mill') return drawMill(gx, gy, baseLift);
   if (kind === 'bakery') return drawBakery(gx, gy, baseLift);
   if (kind === 'fisher') return drawFisher(gx, gy, baseLift);
+  if (kind === 'olivegrove') return drawOlivegrove(gx, gy, baseLift);
+  if (kind === 'oilpress') return drawOilpress(gx, gy, baseLift);
+  if (kind === 'vineyard') return drawVineyard(gx, gy, baseLift);
+  if (kind === 'winery') return drawWinery(gx, gy, baseLift);
+  if (kind === 'pasture') return drawPasture(gx, gy, baseLift);
+  if (kind === 'weavery') return drawWeavery(gx, gy, baseLift);
+  if (kind === 'ironmine') return drawIronmine(gx, gy, baseLift);
+  if (kind === 'smithy') return drawSmithy(gx, gy, baseLift);
   if (kind === 'woodcutter') return drawWoodcutter(gx, gy, baseLift);
   if (kind === 'quarry') return drawQuarry(gx, gy, baseLift, false);
   if (kind === 'marblequarry') return drawQuarry(gx, gy, baseLift, true);

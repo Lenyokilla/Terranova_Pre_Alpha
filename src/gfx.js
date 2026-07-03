@@ -243,8 +243,8 @@ function oneRock(x,y,r,base,lite,dark){
   ctx.fillStyle=dark; ctx.beginPath();ctx.ellipse(x+r*0.55,y-r*0.02,r*0.46,r*0.34,0,0,7);ctx.fill();           // Schattenfacette
 }
 function rockDeco(gx,gy,g){                                              // Brocken-Cluster (tiefensortiert wie Bäume)
-  const s=cam.scale, marble=grid[gy][gx].terr==='marble';
-  const base=marble?'#dcd8cf':'#83817c', lite=marble?'#f1eee7':'#9d9b95', dark=marble?'#bcc4c6':'#6f6d68';
+  const s=cam.scale, marble=grid[gy][gx].terr==='marble', iron=grid[gy][gx].terr==='ironrock';
+  const base=marble?'#dcd8cf':iron?'#8a5a3f':'#83817c', lite=marble?'#f1eee7':iron?'#b3785a':'#9d9b95', dark=marble?'#bcc4c6':iron?'#6a4028':'#6f6d68';
   const n=3+((gx*5+gy*3)%3);                                             // 3-5 Brocken pro Feld
   const pts=[];
   for(let i=0;i<n;i++){
@@ -256,11 +256,12 @@ function rockDeco(gx,gy,g){                                              // Broc
     oneRock(p.x,p.y,p.r,base,lite,dark);
     if(marble){ ctx.strokeStyle='rgba(150,164,170,.55)'; ctx.lineWidth=Math.max(1,0.7*s);   // Marmor-Ader
       ctx.beginPath();ctx.moveTo(p.x-p.r*0.5,p.y-p.r*0.45);ctx.quadraticCurveTo(p.x,p.y-p.r*0.62,p.x+p.r*0.5,p.y-p.r*0.1);ctx.stroke(); }
+    if(iron){ ctx.fillStyle='rgba(200,110,60,.6)'; ctx.beginPath();ctx.ellipse(p.x-p.r*0.2,p.y-p.r*0.3,p.r*0.28,p.r*0.18,0,0,7);ctx.fill(); } // Rost-Ader
   }
 }
 function rockFloorDeco(gx,gy,g){                                         // dezente Risse auf dem Felsboden (Pass 1)
-  const s=cam.scale, marble=grid[gy][gx].terr==='marble';
-  ctx.strokeStyle=marble?'rgba(150,160,165,.30)':'rgba(60,56,48,.28)'; ctx.lineWidth=Math.max(1,0.8*s);
+  const s=cam.scale, marble=grid[gy][gx].terr==='marble', iron=grid[gy][gx].terr==='ironrock';
+  ctx.strokeStyle=marble?'rgba(150,160,165,.30)':iron?'rgba(140,80,50,.32)':'rgba(60,56,48,.28)'; ctx.lineWidth=Math.max(1,0.8*s);
   for(let i=0;i<2;i++){ const x=g.cx+(rng2(gx*7+i,gy*3)-0.5)*TW*0.42*s, y=g.cy+(rng2(gx*3,gy*7+i)-0.5)*TH*0.42*s;
     ctx.beginPath();ctx.moveTo(x-3*s,y);ctx.lineTo(x+2*s,y+1.5*s);ctx.lineTo(x+4*s,y-1*s);ctx.stroke(); }
 }

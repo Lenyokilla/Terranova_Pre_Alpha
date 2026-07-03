@@ -25,6 +25,18 @@ const BUILD={
   mill:    {label:'Mühle',    glyph:'⚙',  cost:55, every:11, up:2, jobs:2},
   bakery:  {label:'Bäckerei', glyph:'🍞', cost:60, every:11, up:2, jobs:2},
   fisher:  {label:'Fischer',  glyph:'🎣', cost:50, every:12, up:2, jobs:2},
+  // ---- Öl-Kette: Olivenhain -> Ölpresse -> Markt ----
+  olivegrove:{label:'Olivenhain', glyph:'🫒', cost:40, every:13, up:1, jobs:1},
+  oilpress:  {label:'Ölpresse',   glyph:'🫙', cost:60, every:12, up:2, jobs:2},
+  // ---- Wein-Kette: Weinberg -> Kelterei -> Markt ----
+  vineyard:  {label:'Weinberg',   glyph:'🍇', cost:45, every:13, up:1, jobs:1},
+  winery:    {label:'Kelterei',   glyph:'🍷', cost:65, every:12, up:2, jobs:2},
+  // ---- Stoff-Kette: Schafweide -> Weberei -> Markt ----
+  pasture:   {label:'Schafweide', glyph:'🐑', cost:40, every:13, up:1, jobs:1},
+  weavery:   {label:'Weberei',    glyph:'🧵', cost:60, every:12, up:2, jobs:2},
+  // ---- Waffen-Kette: Eisenmine -> Schmiede -> Markt ----
+  ironmine:  {label:'Eisenmine',  glyph:'⛏️', cost:55, every:13, up:2, jobs:2},   // bricht Eisenerz am Fels
+  smithy:    {label:'Schmiede',   glyph:'⚔️', cost:75, every:12, up:2, jobs:2},
   // ---- Rohstoff-Abbau & Lager ----
   woodcutter:  {label:'Holzfäller',  glyph:'🪓', cost:35, every:12, up:1, jobs:1},   // schlägt Holz am Wald
   quarry:      {label:'Steinbruch',  glyph:'⛏️', cost:50, every:13, up:2, jobs:2},   // bricht Stein am Fels
@@ -33,7 +45,7 @@ const BUILD={
   roadblock:{label:'Sperre',  glyph:'🚧', cost:0,  util:true},   // Straßensperre: Läufer meiden diese Kachel (Steuerung)
   raze:    {label:'Abriss',   glyph:'⛏', cost:0,  util:true},
 };
-const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','woodcutter','quarry','marblequarry','warehouse','raze'];
+const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','raze'];
 
 const HOUSE=[{pop:1,tax:0},{pop:4,tax:2},{pop:9,tax:5},{pop:16,tax:9},{pop:25,tax:14}];  // lvl3 = Villa (verlangt Keramik) · lvl4 = Palast (verlangt zusätzlich hohe Attraktivität)
 const SERVICE_LIFE=55;
@@ -57,7 +69,8 @@ const FIRE_CHANCE=0.0018;   // Wahrscheinlichkeit/Tick für Brand (nach Warnung 
 const COLLAPSE_CHANCE=0.0012;// Wahrscheinlichkeit/Tick für Einsturz (nach Warnung + Schonfrist)
 const PLAGUE_CHANCE=0.0014; // Wahrscheinlichkeit/Tick für einen Seuchen-Toten in einem ungesunden Haus (nach Warnung + Schonfrist)
 // ---- Arbeitskräfte (global, ohne Straße): Gebäude -> [benötigte Arbeiter, Priorität (klein=zuerst)] ----
-const LABOR={ well:[1,0], market:[2,1], grainfield:[1,1], farm:[2,1], mill:[2,1], bakery:[2,1], fisher:[2,1], forum:[2,2], firehouse:[1,2], engineer:[1,2], pottery:[2,3], claypit:[1,3], woodcutter:[1,3], quarry:[2,3], marblequarry:[2,3], workshop:[2,3] };
+const LABOR={ well:[1,0], market:[2,1], grainfield:[1,1], farm:[2,1], mill:[2,1], bakery:[2,1], fisher:[2,1], forum:[2,2], firehouse:[1,2], engineer:[1,2], pottery:[2,3], claypit:[1,3], woodcutter:[1,3], quarry:[2,3], marblequarry:[2,3], workshop:[2,3],
+  olivegrove:[1,4], oilpress:[2,4], vineyard:[1,4], winery:[2,4], pasture:[1,4], weavery:[2,4], ironmine:[2,4], smithy:[2,4] };
 
 // 3D-Farben (Dachfläche / linke / rechte Wand) + Höhe
 const H3D=[
@@ -81,12 +94,21 @@ const B3D={
   mill:{wcol:'#e8dcc0'},      // Mehl-Träger
   bakery:{wcol:'#caa46e'},    // Brot-Träger
   fisher:{wcol:'#9ec6d8'},    // Fisch-Träger (zum Markt)
+  olivegrove:{wcol:'#6f8f3f'},// Oliven-Träger
+  oilpress:{wcol:'#a8842a'},  // Öl-Träger
+  vineyard:{wcol:'#6a3f6f'},  // Trauben-Träger
+  winery:{wcol:'#7a2f3a'},    // Wein-Träger
+  pasture:{wcol:'#d8d0c0'},   // Woll-Träger
+  weavery:{wcol:'#7a5aa0'},   // Stoff-Träger
+  ironmine:{wcol:'#8a5a3f'},  // Erz-Träger
+  smithy:{wcol:'#6a6a70'},    // Waffen-Träger
 };
 
 // ---- Natürliche Ressourcen-Vorkommen (Rohstoffe auf der Karte) ----
 const WOOD_MAX    = 120;  // Holz je Waldfeld · NACHWACHSEND → Bauholz (Monumente/Mauern), Möbel, Schiffbau
 const STONE_STOCK = 999;  // Stein je Felsfeld · quasi unerschöpflich → Monumente & Stadtmauern
 const MARBLE_STOCK= 999;  // Marmor je Marmorfeld → Villen/Paläste-Verzierung, Skulpturen (Parks)
+const IRON_STOCK  = 999;  // Eisenerz je Aufschluss · quasi unerschöpflich → Schmiede (Waffen)
 // ---- Abbau & Lager ----
 const HARVEST_EVERY = 8;  // Ticks je geförderte Einheit (Holzfäller/Steinbruch/Marmorbruch)
 const WOOD_REGROW   = 40; // alle N Ticks wächst in jedem Waldfeld 1 Holz nach
@@ -106,6 +128,7 @@ const TERR={
   // Felsige Rohstoff-Aufschlüsse: flacher Boden, Brocken kommen tiefensortiert im Objekt-Pass (rocks-Flag)
   rock:    {top:['#9a948a','#918b81'], elev:0, build:false, rocks:'stone'},   // Stein
   marble:  {top:['#d8d3c8','#cfcabf'], elev:0, build:false, rocks:'marble'},  // Marmor
+  ironrock:{top:['#8a6a52','#82624b'], elev:0, build:false, rocks:'iron'},    // Eisenerz (rostig-braun)
 };
 function buildableTerr(t){const d=TERR[t.terr]; return d?d.build:true;}
 
@@ -236,7 +259,8 @@ ORDER.splice(ORDER.indexOf('raze'), 0, ...Object.keys(DECO));
 
 // Industrie & Lager mindern die Attraktivität in der Nähe (Reichweite UGLY_RANGE).
 // Werte negativ — der Schmuck muss die Wohngegend von der Produktion trennen.
-const DECO_UGLY = { claypit:-3, pottery:-3, workshop:-3, quarry:-3, marblequarry:-3, woodcutter:-2, warehouse:-2, mill:-2, bakery:-1, farm:-1 };
+const DECO_UGLY = { claypit:-3, pottery:-3, workshop:-3, quarry:-3, marblequarry:-3, woodcutter:-2, warehouse:-2, mill:-2, bakery:-1, farm:-1,
+  oilpress:-3, winery:-3, weavery:-3, smithy:-3, ironmine:-3, olivegrove:-1, vineyard:-1, pasture:-1 };
 const UGLY_RANGE   = 2;
 // ---- Schwellen ----
 const ATTRACT_BONUS = 4;   // Extra-Steuer für Häuser auf attraktivem Grund (analog zu Keramik/Gesundheit/Kultur/Bildung)

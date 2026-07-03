@@ -228,12 +228,40 @@ function drawLoad(w,x,topY,s){
     ctx.strokeStyle='#6e4421';ctx.lineWidth=Math.max(1,0.7*s);ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(x-1.6*s,topY+1*s);ctx.lineTo(x-1.6*s,topY+2.8*s);
     ctx.moveTo(x+1.6*s,topY+1*s);ctx.lineTo(x+1.6*s,topY+2.8*s);ctx.stroke();ctx.lineCap='butt';   // Beine
+  } else if(w.cargo==='olive'){                                          // Olivenkorb
+    ctx.fillStyle='#7a5e3a';ctx.beginPath();ctx.ellipse(x,topY+0.6*s,2.9*s,1.8*s,0,0,7);ctx.fill();
+    for(const [ox,oy] of [[-1.2,-0.6],[0.6,-1],[1.6,-0.2],[-0.2,-0.2]]){
+      ctx.fillStyle='#5a7a3a';ctx.beginPath();ctx.arc(x+ox*s,topY+oy*s,0.9*s,0,7);ctx.fill(); }
+  } else if(w.cargo==='oil'){ amphora(x,topY+0.5*s,s,'#a8842a');         // Öl-Amphore
+  } else if(w.cargo==='grape'){                                          // Traubenbündel
+    ctx.fillStyle='#5a7a3a';ctx.beginPath();ctx.ellipse(x,topY-2.4*s,1.6*s,0.8*s,0,0,7);ctx.fill();
+    for(const [ox,oy] of [[-0.9,0],[0.9,0],[0,1.2],[-0.6,2.2],[0.6,2.2],[0,3.2]]){
+      ctx.fillStyle='#6a3f6f';ctx.beginPath();ctx.arc(x+ox*s,topY+oy*s,1.1*s,0,7);ctx.fill(); }
+  } else if(w.cargo==='wine'){ amphora(x,topY+0.5*s,s,'#7a2f3a');        // Wein-Amphore
+  } else if(w.cargo==='wool'){                                           // Wollballen
+    ctx.fillStyle='#d8d0c0';ctx.beginPath();ctx.ellipse(x,topY,3*s,2.6*s,0,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(150,140,120,.5)';ctx.lineWidth=Math.max(1,0.6*s);
+    for(let i=-1;i<=1;i++){ctx.beginPath();ctx.arc(x+i*1.2*s,topY-0.3*s,1*s,0,7);ctx.stroke();}
+  } else if(w.cargo==='cloth'){                                          // gefaltete Stoffbahnen
+    ctx.fillStyle='#7a5aa0';ctx.fillRect(x-2.6*s,topY-1.6*s,5.2*s,1.4*s);
+    ctx.fillStyle='#9276b8';ctx.fillRect(x-2.6*s,topY-0.1*s,5.2*s,1.4*s);
+    ctx.fillStyle='#5f4480';ctx.fillRect(x-2.6*s,topY+1.4*s,5.2*s,1.2*s);
+  } else if(w.cargo==='iron'){                                           // Erzbrocken
+    ctx.fillStyle='#6a4028';ctx.beginPath();ctx.ellipse(x,topY,2.6*s,2*s,0,0,7);ctx.fill();
+    ctx.fillStyle='#c8764a';ctx.beginPath();ctx.ellipse(x-0.8*s,topY-0.7*s,1*s,0.7*s,0,0,7);ctx.fill();
+  } else if(w.cargo==='weapon'){                                         // Schwerter-Bündel
+    ctx.strokeStyle='#8a8a90';ctx.lineWidth=Math.max(1.2,1.4*s);ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x-1.4*s,topY+2.6*s);ctx.lineTo(x-0.6*s,topY-3.4*s);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+1.4*s,topY+2.6*s);ctx.lineTo(x+0.6*s,topY-3.4*s);ctx.stroke();
+    ctx.lineCap='butt';
+    ctx.fillStyle='#5a4a2a';ctx.fillRect(x-1.6*s,topY+1.6*s,3.2*s,1.1*s);
   } else if(w.service==='water'){ amphora(x,topY+0.5*s,s,'#4f93b0');
   } else if(w.service==='market'){
     ctx.fillStyle='#b07a3c';ctx.beginPath();
     ctx.moveTo(x-3*s,topY-0.5*s);ctx.lineTo(x+3*s,topY-0.5*s);ctx.lineTo(x+2.2*s,topY+3*s);ctx.lineTo(x-2.2*s,topY+3*s);ctx.closePath();ctx.fill();
     ctx.strokeStyle='#7c531f';ctx.lineWidth=Math.max(1,0.6*s);ctx.beginPath();ctx.arc(x,topY-0.5*s,3*s,Math.PI,0);ctx.stroke();
-    if(w.goods) amphora(x+0.4*s,topY,s*0.78,'#3f9c8a');
+    if(w.goods){ const GK={cer:'#3f9c8a',oil:'#a8842a',wine:'#7a2f3a',cloth:'#7a5aa0',weapon:'#6a6a70'};
+      amphora(x+0.4*s,topY,s*0.78,GK[w.goodsKind]||'#3f9c8a'); }
     if(w.luxe){ const fx=x-2.2*s, fy2=topY-1.2*s;                                  // Möbel (Stuhl) auf dem Korbrand
       ctx.fillStyle='#5e3a1c'; ctx.fillRect(fx-1.5*s,fy2-0.4*s,3.0*s,1.1*s);        // Sitz (Kontur dunkel)
       ctx.fillStyle='#a06a3a'; ctx.fillRect(fx-1.2*s,fy2-0.2*s,2.4*s,0.7*s);

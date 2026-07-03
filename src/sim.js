@@ -1,7 +1,7 @@
 /* TERRA · sim.js */
 // ---- Simulation ----
 function neighbors(x,y){return [[x,y-1],[x+1,y],[x,y+1],[x-1,y]];}
-function riskable(tp){return tp==='house'||tp==='market'||tp==='forum'||tp==='pottery'||tp==='workshop'||tp==='claypit'||tp==='mill'||tp==='farm'||tp==='bakery';}
+function riskable(tp){return tp==='house'||tp==='market'||tp==='forum'||tp==='pottery'||tp==='workshop'||tp==='claypit'||tp==='mill'||tp==='farm'||tp==='bakery'||tp==='oilpress'||tp==='winery'||tp==='weavery'||tp==='smithy'||tp==='olivegrove'||tp==='vineyard'||tp==='pasture';}
 function adjRoad(x,y){return neighbors(x,y).find(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].type==='road');}
 // Mehrfeld-Gebäude: eine Footprint-Kachel ist "Sklave", wenn sie zu einem Anker
 // gehört, aber selbst nicht der Master ist (keine eigene Logik/Job/Unterhalt).
@@ -72,13 +72,21 @@ function deliverCargo(w){const [dx,dy]=w.dest;if(!inBounds(dx,dy))return;const t
   else if(w.cargo==='flour'&&t.type==='bakery')t.flour=Math.min(8,(t.flour||0)+1);
   else if(w.cargo==='bread'&&t.type==='market')t.bread=Math.min(8,(t.bread||0)+1);
   else if(w.cargo==='fish'&&t.type==='market')t.bread=Math.min(8,(t.bread||0)+1);
+  else if(w.cargo==='olive'&&t.type==='oilpress')t.olive=Math.min(8,(t.olive||0)+1);
+  else if(w.cargo==='oil'&&t.type==='market')t.oil=Math.min(8,(t.oil||0)+1);
+  else if(w.cargo==='grape'&&t.type==='winery')t.grape=Math.min(8,(t.grape||0)+1);
+  else if(w.cargo==='wine'&&t.type==='market')t.wine=Math.min(8,(t.wine||0)+1);
+  else if(w.cargo==='wool'&&t.type==='weavery')t.wool=Math.min(8,(t.wool||0)+1);
+  else if(w.cargo==='cloth'&&t.type==='market')t.cloth=Math.min(8,(t.cloth||0)+1);
+  else if(w.cargo==='iron'&&t.type==='smithy')t.iron=Math.min(8,(t.iron||0)+1);
+  else if(w.cargo==='weapon'&&t.type==='market')t.weapon=Math.min(8,(t.weapon||0)+1);
   else if((w.cargo==='wood'||w.cargo==='stone'||w.cargo==='marble')&&t.type==='warehouse'){
     const m=whMaster(dx,dy); m[w.cargo]=Math.min(WH_CAP,(m[w.cargo]||0)+1); }}
 
 // ---- Einwanderung vom Kartenrand ----
 function landWalk(x,y){ if(!inBounds(x,y))return false; const t=grid[y][x];
   if((TERR[t.terr]||TERR.grass).build===false) return false;             // Wasser/Berg blockieren
-  const b=t.type; if(b==='house'||b==='well'||b==='market'||b==='forum'||b==='claypit'||b==='pottery'||b==='grainfield'||b==='farm'||b==='mill'||b==='bakery'||b==='wall'||b==='tower'||b==='barracks') return false;
+  const b=t.type; if(b==='house'||b==='well'||b==='market'||b==='forum'||b==='claypit'||b==='pottery'||b==='grainfield'||b==='farm'||b==='mill'||b==='bakery'||b==='wall'||b==='tower'||b==='barracks'||b==='olivegrove'||b==='oilpress'||b==='vineyard'||b==='winery'||b==='pasture'||b==='weavery'||b==='ironmine'||b==='smithy') return false;
   return true; }
 function houseCap(h){return HOUSE[h.lvl].pop;}
 function needsResident(t){return t.type==='house'&&t.res<houseCap(t);}  // auch Stufe 0 (Hütte) -> Anschub für Arbeitskräfte
@@ -129,7 +137,8 @@ function tick(){
   computeDesire();                          // Attraktivitätsfeld für diesen Tick aufbauen (vor Steuer & Aufstieg)
   // ---- Globale Arbeitskräfte (Einwohner = Arbeiter), ohne Straßenbindung ----
   let labor=pop;
-  const RANK={well:0,firehouse:1,engineer:2,market:3,forum:4,grainfield:5,farm:5,fisher:5,claypit:6,pottery:7,mill:8,bakery:9};
+  const RANK={well:0,firehouse:1,engineer:2,market:3,forum:4,grainfield:5,farm:5,fisher:5,claypit:6,pottery:7,mill:8,bakery:9,
+    olivegrove:10,oilpress:11,vineyard:12,winery:13,pasture:14,weavery:15,ironmine:16,smithy:17};
   const jobsT=[];
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const c=grid[y][x]; if(BUILD[c.type]&&BUILD[c.type].jobs&&!isSlave(c))jobsT.push(c);}
   jobsT.sort((a,b)=>(RANK[a.type]??9)-(RANK[b.type]??9));   // Überlebenswichtiges zuerst besetzen
@@ -142,9 +151,11 @@ function tick(){
       const adj=bdef.foot?footAdjRoad(x,y,bdef.foot):adjRoad(x,y);   // Mehrfeld-Bau: Straße neben irgendeiner Footprint-Kachel
       if(adj&&c.spawn>=bdef.every){ c.spawn=0;
         const w={x:adj[0],y:adj[1],from:null,service:c.service,color:B3D[c.type].wcol,life:bdef.life||34,prog:0,dx:0,dy:0};
-        if(c.service==='market'){ w.goods=(c.cer||0)>0; if(w.goods)c.cer--;       // Markt verkauft Keramik aus Lager
-                                  w.food=(c.bread||0)>0; if(w.food)c.bread--;      // Nahrung nur mit Brot aus der Mühle
-                                  w.luxe=(c.furn||0)>0; if(w.luxe)c.furn--; }      // Markt verkauft Möbel aus Lager
+        if(c.service==='market'){
+          let sold=null; for(const g of ['cer','oil','wine','cloth','weapon']){ if((c[g]||0)>0){ c[g]--; sold=g; break; } }
+          w.goods=!!sold; w.goodsKind=sold;                                     // Markt verkauft Waren aus dem Lager (irgendeine Sorte)
+          w.food=(c.bread||0)>0; if(w.food)c.bread--;                           // Nahrung nur mit Brot/Fisch aus der Mühle/Fischer
+          w.luxe=(c.furn||0)>0; if(w.luxe)c.furn--; }      // Markt verkauft Möbel aus Lager
         if(c.service==='health'){ w.need=(typeof HEALTH!=='undefined'&&HEALTH[c.type])?HEALTH[c.type].need:null; }   // Therme/Arzt/Barbier versorgen ihren Bedarf
         if(c.service==='education'){ w.need=(typeof EDUCATION!=='undefined'&&EDUCATION[c.type])?EDUCATION[c.type].need:null; }   // Schule/Bibliothek/Akademie versorgen ihren Bedarf
         walkers.push(w);
@@ -204,6 +215,58 @@ function tick(){
       c.dspawn=(c.dspawn||0)+1;
       if(c.dspawn>=BUILD.fisher.every&&(c.fish||0)>0){ const fp=findPath(x,y,'market');
         if(fp){c.dspawn=0;c.fish--;spawnCarrier(fp,'fish','#9ec6d8');} else {c.dspawn=BUILD.fisher.every;} } }
+    // ---- Öl-Kette: Olivenhain erntet kontinuierlich -> Ölpresse -> Markt ----
+    if(c.type==='olivegrove'&&c.staffed){
+      c.conv=(c.conv||0)+1;
+      if(c.conv>=11&&(c.olive||0)<8){c.conv=0;c.olive=(c.olive||0)+1;}
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD.olivegrove.every&&(c.olive||0)>0){ const fp=findPath(x,y,'oilpress');
+        if(fp){c.spawn=0;c.olive--;spawnCarrier(fp,'olive','#6f8f3f');} else {c.spawn=BUILD.olivegrove.every;} } }
+    if(c.type==='oilpress'&&c.staffed){
+      c.conv=(c.conv||0)+1;
+      if(c.conv>=8&&(c.olive||0)>0&&(c.oil||0)<8){c.conv=0;c.olive--;c.oil=(c.oil||0)+1;}   // Oliven -> Öl
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD.oilpress.every&&(c.oil||0)>0){ const fp=findPath(x,y,'market');
+        if(fp){c.spawn=0;c.oil--;spawnCarrier(fp,'oil','#a8842a');} else {c.spawn=BUILD.oilpress.every;} } }
+    // ---- Wein-Kette: Weinberg erntet kontinuierlich -> Kelterei -> Markt ----
+    if(c.type==='vineyard'&&c.staffed){
+      c.conv=(c.conv||0)+1;
+      if(c.conv>=11&&(c.grape||0)<8){c.conv=0;c.grape=(c.grape||0)+1;}
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD.vineyard.every&&(c.grape||0)>0){ const fp=findPath(x,y,'winery');
+        if(fp){c.spawn=0;c.grape--;spawnCarrier(fp,'grape','#6a3f6f');} else {c.spawn=BUILD.vineyard.every;} } }
+    if(c.type==='winery'&&c.staffed){
+      c.conv=(c.conv||0)+1;
+      if(c.conv>=8&&(c.grape||0)>0&&(c.wine||0)<8){c.conv=0;c.grape--;c.wine=(c.wine||0)+1;}   // Trauben -> Wein
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD.winery.every&&(c.wine||0)>0){ const fp=findPath(x,y,'market');
+        if(fp){c.spawn=0;c.wine--;spawnCarrier(fp,'wine','#7a2f3a');} else {c.spawn=BUILD.winery.every;} } }
+    // ---- Stoff-Kette: Schafweide liefert kontinuierlich Wolle -> Weberei -> Markt ----
+    if(c.type==='pasture'&&c.staffed){
+      c.conv=(c.conv||0)+1;
+      if(c.conv>=11&&(c.wool||0)<8){c.conv=0;c.wool=(c.wool||0)+1;}
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD.pasture.every&&(c.wool||0)>0){ const fp=findPath(x,y,'weavery');
+        if(fp){c.spawn=0;c.wool--;spawnCarrier(fp,'wool','#d8d0c0');} else {c.spawn=BUILD.pasture.every;} } }
+    if(c.type==='weavery'&&c.staffed){
+      c.conv=(c.conv||0)+1;
+      if(c.conv>=8&&(c.wool||0)>0&&(c.cloth||0)<8){c.conv=0;c.wool--;c.cloth=(c.cloth||0)+1;}   // Wolle -> Stoff
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD.weavery.every&&(c.cloth||0)>0){ const fp=findPath(x,y,'market');
+        if(fp){c.spawn=0;c.cloth--;spawnCarrier(fp,'cloth','#7a5aa0');} else {c.spawn=BUILD.weavery.every;} } }
+    // ---- Waffen-Kette: Eisenmine bricht Erz am angrenzenden Eisenvorkommen -> Schmiede -> Markt ----
+    if(c.type==='ironmine'&&c.staffed){
+      c.conv=(c.conv||0)+1;
+      if(c.conv>=HARVEST_EVERY&&(c.iron||0)<8&&adjTerr(x,y,'ironrock')){ c.conv=0; c.iron=(c.iron||0)+1; }
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD.ironmine.every&&(c.iron||0)>0){ const fp=findPath(x,y,'smithy');
+        if(fp){c.spawn=0;c.iron--;spawnCarrier(fp,'iron','#8a5a3f');} else {c.spawn=BUILD.ironmine.every;} } }
+    if(c.type==='smithy'&&c.staffed){
+      c.conv=(c.conv||0)+1;
+      if(c.conv>=8&&(c.iron||0)>0&&(c.weapon||0)<8){c.conv=0;c.iron--;c.weapon=(c.weapon||0)+1;}   // Eisen -> Waffen
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD.smithy.every&&(c.weapon||0)>0){ const fp=findPath(x,y,'market');
+        if(fp){c.spawn=0;c.weapon--;spawnCarrier(fp,'weapon','#6a6a70');} else {c.spawn=BUILD.smithy.every;} } }
     // Holzfäller: schlägt Holz am angrenzenden Wald (Vorrat sinkt, wächst andernorts nach) -> Lagerhaus
     if(c.type==='woodcutter'&&c.staffed){
       c.conv=(c.conv||0)+1;

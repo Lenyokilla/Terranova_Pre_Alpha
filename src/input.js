@@ -34,6 +34,8 @@ function place(gx,gy){
     flash('Steinbruch muss an ein Steinvorkommen grenzen');return;}
   if(tool==='marblequarry' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='marble')){
     flash('Marmorbruch muss an ein Marmorvorkommen grenzen');return;}
+  if(tool==='ironmine' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='ironrock')){
+    flash('Eisenmine muss an ein Eisenvorkommen grenzen');return;}
   if(money<def.cost){flash('Zu wenig Denar — nutze +500');return;}
   money-=def.cost; buildOn(c,tool,def.service); updateHUD();
   if(typeof statExp==='function')statExp(def.cost);
@@ -111,12 +113,13 @@ const CATS=[
   {key:'prod',  label:'Produktion', glyph:'🏺',  items:['claypit','pottery','workshop']},
   {key:'mat',   label:'Baustoffe',  glyph:'🪵',  items:['woodcutter','quarry','marblequarry','warehouse']},
   {key:'food',  label:'Nahrung',    glyph:'🌾',  items:['grainfield','farm','mill','bakery','fisher','market']},
+  {key:'goods', label:'Güter',      glyph:'🫒',  items:['olivegrove','oilpress','vineyard','winery','pasture','weavery']},
   {key:'faith', label:'Religion',   glyph:'🏛️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='religion')},
   {key:'health',label:'Gesundheit', glyph:'⚕️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='health')},
   {key:'edu',   label:'Bildung',    glyph:'🎓', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='education')},
   {key:'fun',   label:'Kultur',     glyph:'🎭', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='entertain')},
   {key:'deco',  label:'Schmuck',    glyph:'🌳', items:Object.keys(BUILD).filter(k=>BUILD[k].deco)},
-  {key:'mil',   label:'Militär',    glyph:'⚔️', items:['wall','tower','gate','barracks']},
+  {key:'mil',   label:'Militär',    glyph:'⚔️', items:['ironmine','smithy','wall','tower','gate','barracks']},
   {key:'civic', label:'Sicherheit', glyph:'🛡',  items:['well','forum','firehouse','engineer']},
 ];
 const DIRECT=['road','bridge','roadblock','house','raze'];     // immer direkt erreichbar (kein Untermenü)
