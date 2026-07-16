@@ -59,7 +59,9 @@ const WAGE=1;               // Lohn je beschäftigtem Arbeiter und Monat (laufen
 const GOAL_POP=60;          // Ziel: so viele Einwohner
 const LOSE_MONEY=-60;       // darunter = Bankrott
 const MONTH=24;             // Ticks pro Unterhalts-Abrechnung
-const IMMIG_EVERY=8;        // Tick-Intervall für Zuwanderer-Versuch
+const IMMIG_EVERY=5;        // Tick-Intervall für Zuwanderer-Schub (kleiner = häufiger)
+const IMMIG_BATCH_MAX=6;    // max. Siedler, die pro Schub gleichzeitig anreisen (Wuselfaktor)
+const IMMIG_PER_SETTLER=4;  // je so viel freier Wohnraum ein zusätzlicher Siedler im Schub
 const SEASON_LEN=80;        // Ticks pro Wachstums-Saison (synchron für ALLE Felder)
 const HARVEST_TICK=70;      // Zeitpunkt im Zyklus, an dem geerntet wird (Speicher füllt sich)
 // ---- Gefahren (Brand / Einsturz) ----

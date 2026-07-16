@@ -108,6 +108,23 @@ function spawnSettler(){ const fp=findImmigrantPath(); if(!fp)return false;
   const [sx,sy]=fp.path[0];
   walkers.push({x:sx,y:sy,path:fp.path,pi:0,dest:fp.dest,kind:'settler',color:'#caa15a',prog:0,dx:0,dy:0,from:null});
   return true; }
+// Gesamte freie Wohnkapazität über alle Häuser (auch schon anreisende Siedler abgezogen),
+// damit der Zuzug an der tatsächlichen Nachfrage skaliert und die Stadt nicht "überbucht" wird.
+function freeHousing(){
+  let free=0;
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const h=grid[y][x];
+    if(h.type==='house'){ const c=houseCap(h)-h.res; if(c>0) free+=c; } }
+  // bereits unterwegs befindliche Siedler zählen als "kommt schon" -> nicht doppelt anlocken
+  for(const w of walkers) if(w.kind==='settler') free--;
+  return Math.max(0,free);
+}
+// Zuwanderungs-Schub: bis zu IMMIG_BATCH_MAX Siedler pro Versuch, skaliert an der freien Kapazität.
+// Viel leerer Wohnraum -> mehrere Neuankömmlinge gleichzeitig; volle Stadt -> Strom versiegt von selbst.
+function spawnSettlerBatch(){
+  const free=freeHousing(); if(free<=0)return;
+  const n=Math.min(IMMIG_BATCH_MAX, Math.max(1, Math.ceil(free/IMMIG_PER_SETTLER)));
+  for(let i=0;i<n;i++){ if(!spawnSettler())break; }
+}
 function settlerArrive(w){ const [hx,hy]=w.dest; if(!inBounds(hx,hy))return; const h=grid[hy][hx];
   if(h.type==='house'&&h.res<houseCap(h)) h.res++; }
 
@@ -294,7 +311,7 @@ function tick(){
   if(tickCount%WOOD_REGROW===0){ for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){
     const t=grid[y][x]; if(t.terr==='forest'&&(t.wood||0)<WOOD_MAX) t.wood=(t.wood||0)+1; } }
   // Zuwanderung vom Rand
-  if(!lost && tickCount%IMMIG_EVERY===0 && money>LOSE_MONEY) spawnSettler();
+  if(!lost && tickCount%IMMIG_EVERY===0 && money>LOSE_MONEY) spawnSettlerBatch();
   const next=[];
   for(const w of walkers){
     if(w.path){                                              // gezielt dem Weg folgen (Waren + Siedler)
