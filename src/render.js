@@ -282,14 +282,13 @@ function drawLoad(w,x,topY,s){
     ctx.fillStyle='#b07a3c';ctx.beginPath();
     ctx.moveTo(x-3*s,topY-0.5*s);ctx.lineTo(x+3*s,topY-0.5*s);ctx.lineTo(x+2.2*s,topY+3*s);ctx.lineTo(x-2.2*s,topY+3*s);ctx.closePath();ctx.fill();
     ctx.strokeStyle='#7c531f';ctx.lineWidth=Math.max(1,0.6*s);ctx.beginPath();ctx.arc(x,topY-0.5*s,3*s,Math.PI,0);ctx.stroke();
-    if(w.goods){ const GK={cer:'#3f9c8a',oil:'#a8842a',wine:'#7a2f3a',cloth:'#7a5aa0',weapon:'#6a6a70'};
+    if(w.goods && w.goodsKind==='furn'){                                          // Möbel (Stuhl) im Korb
+      ctx.fillStyle='#5e3a1c'; ctx.fillRect(x-2.4*s,topY+0.2*s,2.6*s,0.9*s);
+      ctx.fillStyle='#9c6a3a'; ctx.fillRect(x-0.2*s,topY-1.8*s,0.9*s,2*s);
+    } else if(w.goods){ const GK={cer:'#3f9c8a',oil:'#a8842a',wine:'#7a2f3a',cloth:'#7a5aa0',furn:'#8a5a2e'};
       amphora(x+0.4*s,topY,s*0.78,GK[w.goodsKind]||'#3f9c8a'); }
-    if(w.luxe){ const fx=x-2.2*s, fy2=topY-1.2*s;                                  // Möbel (Stuhl) auf dem Korbrand
-      ctx.fillStyle='#5e3a1c'; ctx.fillRect(fx-1.5*s,fy2-0.4*s,3.0*s,1.1*s);        // Sitz (Kontur dunkel)
-      ctx.fillStyle='#a06a3a'; ctx.fillRect(fx-1.2*s,fy2-0.2*s,2.4*s,0.7*s);
-      ctx.fillStyle='#5e3a1c'; ctx.fillRect(fx+0.7*s,fy2-2.4*s,1.0*s,2.2*s);        // Rückenlehne
-      ctx.fillStyle='#a06a3a'; ctx.fillRect(fx+0.9*s,fy2-2.2*s,0.6*s,2.0*s); }
-    if(w.luxe){ ctx.fillStyle='#8a5a2e';ctx.fillRect(x-2.4*s,topY+0.2*s,2.6*s,0.9*s); ctx.fillStyle='#9c6a3a';ctx.fillRect(x-0.2*s,topY-1.8*s,0.9*s,2*s); }   // Möbel (Stuhl)
+    if(w.food){ const FK={bread:'#caa46e',fish:'#9ec6d8',fruit:'#c85a5a',meat:'#a23b34',veg:'#5a9a3a'};
+      ctx.fillStyle=FK[w.foodKind]||'#caa46e'; ctx.beginPath();ctx.arc(x-1.4*s,topY+0.3*s,1.1*s,0,7);ctx.fill(); }  // Nahrung im Korb
   } else if(w.service==='tax'){
     ctx.fillStyle='#ece3c8';ctx.fillRect(x-2.4*s,topY-0.8*s,4.8*s,2.4*s);
     ctx.strokeStyle='#bcb083';ctx.lineWidth=Math.max(1,0.6*s);ctx.strokeRect(x-2.4*s,topY-0.8*s,4.8*s,2.4*s);

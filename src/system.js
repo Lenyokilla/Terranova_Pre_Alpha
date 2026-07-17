@@ -95,13 +95,17 @@ function describeTile(x,y){
   if(t.type==='house'){
     const cap=houseCap(t), names=['Hütte','Wohnhaus','Anwesen','Villa','Palast'];
     const att=t.desire||0;
+    const FNAME={bread:'Brot',fish:'Fisch',fruit:'Obst',meat:'Fleisch',veg:'Gemüse'};
+    const GNAME={cer:'Keramik',oil:'Öl',wine:'Wein',cloth:'Stoff',furn:'Möbel'};
+    const fKinds=t.fq?Object.keys(t.fq).filter(k=>t.fq[k]>0).map(k=>FNAME[k]||k):[];
+    const gKinds=t.gq?Object.keys(t.gq).filter(k=>t.gq[k]>0).map(k=>GNAME[k]||k):[];
+    const fv=fKinds.length, gv=gKinds.length;
     const rows=[
       {k:'Ausbaustufe', v:names[t.lvl]+' ('+(t.lvl+1)+'/5)'},
       {k:'Einwohner',   v:t.res+' / '+cap},
       {k:'Wasser',      v:t.water>0?'versorgt':'fehlt', cls:t.water>0?'ok':'bad'},
-      {k:'Nahrung',     v:t.food >0?'versorgt':'fehlt', cls:t.food >0?'ok':'bad'},
-      {k:'Waren',       v:t.goods>0?('versorgt (+'+GOODS_BONUS+' Steuer)'):'keine'},
-      {k:'Möbel',       v:t.furn>0?('Möbel (+'+FURN_BONUS+' Steuer)'):'keine'},
+      {k:'Nahrung',     v:fv>0?(fv+' Sorten: '+fKinds.join(', ')):'fehlt', cls:fv>0?'ok':'bad'},
+      {k:'Güter',       v:gv>0?(gv+' Sorten: '+gKinds.join(', ')+' (+'+(gv*GOODS_BONUS)+' Steuer)'):'keine', cls:gv>0?'ok':''},
       {k:'Gesundheit',  v:(t.bath>0&&t.doctor>0)?('versorgt (+'+HEALTH_BONUS+' Steuer)'):'unzureichend', cls:(t.bath>0&&t.doctor>0)?'ok':'bad'},
       {k:'Unterhaltung',v:t.entertain>0?('versorgt (+'+ENTERTAIN_BONUS+' Steuer)'):'keine', cls:t.entertain>0?'ok':'bad'},
       {k:'Bildung',     v:(t.schul>0&&t.biblio>0)?('versorgt (+'+(EDU_BONUS+(t.akad>0?EDU_BONUS:0))+' Steuer'+(t.akad>0?', Akademie':'')+')'):'unzureichend', cls:(t.schul>0&&t.biblio>0)?'ok':'bad'},
@@ -111,9 +115,11 @@ function describeTile(x,y){
     ];
     const warns=[];
     if(t.water<=0) warns.push('Kein Wasser — Bewohner ziehen nach und nach weg.');
-    else if(t.food<=0) warns.push('Ohne Nahrung bleibt das Haus unter dem Anwesen.');
-    else if(t.goods<=0) warns.push('Waren vom Markt (Keramik, Öl, Wein, Stoff, Waffen) heben das Haus zur Villa (Stufe 4).');
-    else if(t.lvl===3 && att<DESIRE_LVL4) warns.push('🌳 Gärten & Skulpturen in der Nähe (Attraktivität ≥ '+DESIRE_LVL4+') heben die Villa zum Palast (Stufe 5).');
+    else if(fv<1) warns.push('Ohne Nahrung bleibt das Haus eine Hütte — ein Markt in Reichweite liefert Nahrung.');
+    else if(fv<2) warns.push('Nur 1 Nahrungssorte — eine zweite (Brot + Fisch …) hebt das Haus zum Anwesen (Stufe 3).');
+    else if(gv<1) warns.push('Güter vom Markt (Keramik, Öl, Wein, Stoff, Möbel) heben das Haus zur Villa (Stufe 4).');
+    else if(gv<2 && t.lvl>=3 && att>=DESIRE_LVL4) warns.push('Eine zweite Gütersorte hebt die Villa zum Palast (Stufe 5).');
+    else if(t.lvl>=3 && gv>=2 && att<DESIRE_LVL4) warns.push('🌳 Gärten & Skulpturen in der Nähe (Attraktivität ≥ '+DESIRE_LVL4+') heben die Villa zum Palast (Stufe 5).');
     if(t.plagueRisk) warns.push('🤒 Seuchengefahr — ohne Therme und Arzt erkranken Bewohner. Ein Barbier mindert das Risiko.');
     else if(!(t.bath>0&&t.doctor>0)&&t.res>0){ const miss=[]; if(t.bath<=0)miss.push('Therme'); if(t.doctor<=0)miss.push('Arzt');
       warns.push('Gesundheit unzureichend — es fehlt: '+miss.join(' & ')+'. Eine Einrichtung an einer Straße in der Nähe schützt vor Seuchen.'); }
@@ -152,16 +158,16 @@ function describeTile(x,y){
   }
   if(t.type==='market'){
     const w=hasRoad?[]:['Keine angrenzende Straße — der Markthändler kann nicht losziehen.'];
-    if((t.bread||0)<=0) w.push('Keine Nahrung — eine Bäckerei oder ein Fischer liefert Nachschub.');
+    if(((t.bread||0)+(t.fish||0))<=0) w.push('Keine Nahrung — eine Bäckerei oder ein Fischer liefert Nachschub.');
     return {glyph:'🧺', title:'Markt', rows:[
-      {k:'Funktion', v:'Verteilt Nahrung (Brot/Fisch), Waren & Möbel'},
-      {k:'Nahrungs-Lager', v:(t.bread||0)+' / 8'},
+      {k:'Funktion', v:'Verteilt Nahrung & Güter sortenweise (je Läufer eine Sorte)'},
+      {k:'Brot-Lager',    v:(t.bread||0)+' / 8'},
+      {k:'Fisch-Lager',   v:(t.fish ||0)+' / 8'},
       {k:'Keramik-Lager', v:(t.cer||0)+' / 8'},
-      {k:'Öl-Lager', v:(t.oil||0)+' / 8'},
-      {k:'Wein-Lager', v:(t.wine||0)+' / 8'},
-      {k:'Stoff-Lager', v:(t.cloth||0)+' / 8'},
-      {k:'Waffen-Lager', v:(t.weapon||0)+' / 8'},
-      {k:'Möbel-Lager', v:(t.furn||0)+' / 8'},
+      {k:'Öl-Lager',      v:(t.oil||0)+' / 8'},
+      {k:'Wein-Lager',    v:(t.wine||0)+' / 8'},
+      {k:'Stoff-Lager',   v:(t.cloth||0)+' / 8'},
+      {k:'Möbel-Lager',   v:(t.furn||0)+' / 8'},
       roadRow,
       {k:'Trägerintervall', v:'alle '+BUILD.market.every+' Ticks'},
     ], warns:w};

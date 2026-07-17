@@ -71,7 +71,7 @@ function deliverCargo(w){const [dx,dy]=w.dest;if(!inBounds(dx,dy))return;const t
   else if(w.cargo==='grain'&&t.type==='mill')t.grain=Math.min(8,(t.grain||0)+1);
   else if(w.cargo==='flour'&&t.type==='bakery')t.flour=Math.min(8,(t.flour||0)+1);
   else if(w.cargo==='bread'&&t.type==='market')t.bread=Math.min(8,(t.bread||0)+1);
-  else if(w.cargo==='fish'&&t.type==='market')t.bread=Math.min(8,(t.bread||0)+1);
+  else if(w.cargo==='fish'&&t.type==='market')t.fish=Math.min(8,(t.fish||0)+1);
   else if(w.cargo==='olive'&&t.type==='oilpress')t.olive=Math.min(8,(t.olive||0)+1);
   else if(w.cargo==='oil'&&t.type==='market')t.oil=Math.min(8,(t.oil||0)+1);
   else if(w.cargo==='grape'&&t.type==='winery')t.grape=Math.min(8,(t.grape||0)+1);
@@ -89,6 +89,9 @@ function landWalk(x,y){ if(!inBounds(x,y))return false; const t=grid[y][x];
   const b=t.type; if(b==='house'||b==='well'||b==='market'||b==='forum'||b==='claypit'||b==='pottery'||b==='grainfield'||b==='farm'||b==='mill'||b==='bakery'||b==='wall'||b==='tower'||b==='barracks'||b==='olivegrove'||b==='oilpress'||b==='vineyard'||b==='winery'||b==='pasture'||b==='weavery'||b==='ironmine'||b==='smithy') return false;
   return true; }
 function houseCap(h){return HOUSE[h.lvl].pop;}
+// Vielfalt = Anzahl Sorten mit noch laufendem Vorrat (Timer > 0)
+function foodVar(h){ let n=0; if(h.fq) for(const k in h.fq){ if(h.fq[k]>0)n++; } return n; }
+function goodsVar(h){ let n=0; if(h.gq) for(const k in h.gq){ if(h.gq[k]>0)n++; } return n; }
 function needsResident(t){return t.type==='house'&&t.res<houseCap(t);}  // auch Stufe 0 (Hütte) -> Anschub für Arbeitskräfte
 // BFS von begehbaren Randfeldern zum nächsten Haus mit freiem Platz
 function findImmigrantPath(){
@@ -170,10 +173,13 @@ function tick(){
       if(adj&&c.spawn>=bdef.every){ c.spawn=0;
         const w={x:adj[0],y:adj[1],from:null,service:c.service,color:B3D[c.type].wcol,life:bdef.life||34,prog:0,dx:0,dy:0};
         if(c.service==='market'){
-          let sold=null; for(const g of ['cer','oil','wine','cloth','weapon']){ if((c[g]||0)>0){ c[g]--; sold=g; break; } }
-          w.goods=!!sold; w.goodsKind=sold;                                     // Markt verkauft Waren aus dem Lager (irgendeine Sorte)
-          w.food=(c.bread||0)>0; if(w.food)c.bread--;                           // Nahrung nur mit Brot/Fisch aus der Mühle/Fischer
-          w.luxe=(c.furn||0)>0; if(w.luxe)c.furn--; }      // Markt verkauft Möbel aus Lager
+          // Emperor-Round-Robin: jeder Läufer bringt EINE Nahrungs- und EINE Gütersorte.
+          // Über mehrere Lieferungen sammeln Häuser dadurch Vielfalt an.
+          const foodStock =FOOD_KINDS.filter(k=>(c[k]||0)>0);
+          const goodStock =GOODS_KINDS.filter(k=>(c[k]||0)>0);
+          if(foodStock.length){ c.mkF=(c.mkF||0); const k=foodStock[c.mkF%foodStock.length]; c.mkF++; c[k]--; w.foodKind=k; w.food=true; }
+          if(goodStock.length){ c.mkG=(c.mkG||0); const k=goodStock[c.mkG%goodStock.length]; c.mkG++; c[k]--; w.goodsKind=k; w.goods=true; }
+        }
         if(c.service==='health'){ w.need=(typeof HEALTH!=='undefined'&&HEALTH[c.type])?HEALTH[c.type].need:null; }   // Therme/Arzt/Barbier versorgen ihren Bedarf
         if(c.service==='education'){ w.need=(typeof EDUCATION!=='undefined'&&EDUCATION[c.type])?EDUCATION[c.type].need:null; }   // Schule/Bibliothek/Akademie versorgen ihren Bedarf
         walkers.push(w);
@@ -327,8 +333,16 @@ function tick(){
         if(w.service==='eng'){ if(riskable(t.type))t.engSafe=SERVICE_LIFE; continue; }      // Statik
         if(t.type==='house'){
           if(w.service==='water')t.water=SERVICE_LIFE;
-          else if(w.service==='market'){ if(w.food)t.food=SERVICE_LIFE; if(w.goods)t.goods=SERVICE_LIFE; if(w.luxe)t.furn=SERVICE_LIFE; }
-          else if(w.service==='tax'){ if(t.res>0&&t.taxed<=0){ const amt=t.res+(t.goods>0?GOODS_BONUS:0)+(t.furn>0?FURN_BONUS:0)+((t.bath>0&&t.doctor>0)?HEALTH_BONUS:0)+((t.entertain>0)?ENTERTAIN_BONUS:0)+((t.schul>0&&t.biblio>0)?(EDU_BONUS+(t.akad>0?EDU_BONUS:0)):0)+(((t.desire||0)>=ATTRACT_MIN)?ATTRACT_BONUS:0); money+=amt; t.taxed=SERVICE_LIFE; if(typeof statInc==='function')statInc(amt); if(typeof floatText==='function')floatText(nx,ny,'+'+amt+' D','#ffd24a'); } }
+          else if(w.service==='market'){ if(!t.fq)t.fq={}; if(!t.gq)t.gq={};
+            if(w.foodKind)  t.fq[w.foodKind]=SERVICE_LIFE;    // je Sorte ein eigener Timer im Haus-Inventar
+            if(w.goodsKind) t.gq[w.goodsKind]=SERVICE_LIFE; }
+          else if(w.service==='tax'){ if(t.res>0&&t.taxed<=0){ const amt=t.res
+              + goodsVar(t)*GOODS_BONUS
+              + Math.max(0,foodVar(t)-1)*FOOD_BONUS
+              + ((t.bath>0&&t.doctor>0)?HEALTH_BONUS:0)+((t.entertain>0)?ENTERTAIN_BONUS:0)
+              + ((t.schul>0&&t.biblio>0)?(EDU_BONUS+(t.akad>0?EDU_BONUS:0)):0)
+              + (((t.desire||0)>=ATTRACT_MIN)?ATTRACT_BONUS:0);
+            money+=amt; t.taxed=SERVICE_LIFE; if(typeof statInc==='function')statInc(amt); if(typeof floatText==='function')floatText(nx,ny,'+'+amt+' D','#ffd24a'); } }
           else if(w.service==='religion')t.faith=SERVICE_LIFE;   // Priester segnet Haus (Haken für spätere Götter-Gunst)
           else if(w.service==='health'){ if(w.need)t[w.need]=SERVICE_LIFE; }   // Therme→bath, Arzt→doctor, Barbier→barber
           else if(w.service==='entertain')t.entertain=SERVICE_LIFE;   // Theater/Arena/Kolosseum unterhalten das Haus
@@ -358,12 +372,19 @@ function tick(){
   // Bewohner-Dynamik
   pop=0;
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const h=grid[y][x]; if(h.type!=='house')continue;
-    if(h.water>0)h.water--; if(h.food>0)h.food--; if(h.taxed>0)h.taxed--; if(h.goods>0)h.goods--; if(h.furn>0)h.furn--;
+    if(h.water>0)h.water--; if(h.taxed>0)h.taxed--;
+    // Sorten-Inventare verbrauchen sich einzeln; leere Sorten fallen aus der Vielfalt
+    if(h.fq){ for(const k in h.fq){ if(h.fq[k]>0)h.fq[k]--; if(h.fq[k]<=0)delete h.fq[k]; } }
+    if(h.gq){ for(const k in h.gq){ if(h.gq[k]>0)h.gq[k]--; if(h.gq[k]<=0)delete h.gq[k]; } }
     if(h.bath>0)h.bath--; if(h.doctor>0)h.doctor--; if(h.barber>0)h.barber--;   // Hygiene-Abdeckung klingt ab (wie Wasser/Nahrung)
     if(h.entertain>0)h.entertain--;                                              // Unterhaltung klingt ab
     if(h.schul>0)h.schul--; if(h.biblio>0)h.biblio--; if(h.akad>0)h.akad--;       // Bildungs-Abdeckung klingt ab
-    const baseLvl = (h.water>0&&h.food>0&&h.goods>0)?3 : (h.water>0&&h.food>0)?2 : (h.water>0?1:0);
-    h.lvl = (baseLvl===3 && (h.desire||0)>=DESIRE_LVL4) ? 4 : baseLvl;   // Prestige: voll versorgte Villa auf attraktivem Grund -> Palast
+    const fv=foodVar(h), gv=goodsVar(h);
+    // Aufstieg nach getrennter Nahrungs- UND Gütervielfalt (Schwellen aus TIER_FOOD / TIER_GOODS)
+    let baseLvl=0;
+    if(h.water>0){ baseLvl=1;
+      for(let L=2; L<=3; L++){ if(fv>=TIER_FOOD[L] && gv>=TIER_GOODS[L]) baseLvl=L; else break; } }
+    h.lvl = (baseLvl===3 && fv>=TIER_FOOD[4] && gv>=TIER_GOODS[4] && (h.desire||0)>=DESIRE_LVL4) ? 4 : baseLvl;
     const cap=houseCap(h);
     if(h.res>cap) h.res=cap;                                  // Rückstufung -> Abwanderung
     if(h.water>0){ h.decay=0; }

@@ -49,8 +49,16 @@ const ORDER=['road','bridge','roadblock','house','well','market','forum','fireho
 
 const HOUSE=[{pop:1,tax:0},{pop:4,tax:2},{pop:9,tax:5},{pop:16,tax:9},{pop:25,tax:14}];  // lvl3 = Villa (verlangt Keramik) · lvl4 = Palast (verlangt zusätzlich hohe Attraktivität)
 const SERVICE_LIFE=55;
-const GOODS_BONUS=4;        // Extra-Steuer für mit Keramik versorgte Häuser
-const FURN_BONUS=4;         // Extra-Steuer für mit Möbeln versorgte Häuser
+const GOODS_BONUS=4;        // Extra-Steuer je versorgter Gütersorte (Keramik/Öl/Wein/Stoff/Möbel)
+const FURN_BONUS=4;         // (Alt) Möbel zählen jetzt als Gütersorte; Konstante bleibt für Kompatibilität
+const FOOD_BONUS=3;         // Extra-Steuer je versorgter Nahrungssorte über die erste hinaus
+// ---- Verbrauchs-/Vielfaltsmodell (Emperor-Stil) ----
+// Häuser führen getrennte Inventare je Sorte; die ANZAHL versorgter Sorten treibt den Aufstieg.
+const FOOD_KINDS =['bread','fish'];                       // Nahrungssorten (Stufe 2 ergänzt Obst/Fleisch/Gemüse)
+const GOODS_KINDS=['cer','oil','wine','cloth','furn'];    // Gütersorten (Waffen zählen NICHT — rein militärisch)
+// Aufstiegs-Schwellen: [benötigte Nahrungsvielfalt, benötigte Gütervielfalt] je Stufe (0..4)
+const TIER_FOOD =[0,0,1,2,2];   // Stufe 2 will 1 Sorte, Stufe 3+4 wollen 2 verschiedene
+const TIER_GOODS=[0,0,0,1,2];   // Stufe 3 will 1 Gütersorte, Stufe 4 (Palast) will 2
 const HEALTH_BONUS=3;       // Extra-Steuer für gesund versorgte Häuser (Therme + Arzt) — verknüpft Gesundheit mit dem Geldkreislauf
 const ENTERTAIN_BONUS=4;    // Extra-Steuer für unterhaltene Häuser (Theater/Arena/Kolosseum) — Kultur zahlt sich aus
 const EDU_BONUS=4;          // Extra-Steuer für gebildete Häuser (Schule + Bibliothek); Akademie verdoppelt diesen Bonus
