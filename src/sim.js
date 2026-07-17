@@ -122,7 +122,8 @@ function freeHousing(){
 // Viel leerer Wohnraum -> mehrere Neuankömmlinge gleichzeitig; volle Stadt -> Strom versiegt von selbst.
 function spawnSettlerBatch(){
   const free=freeHousing(); if(free<=0)return;
-  const n=Math.min(IMMIG_BATCH_MAX, Math.max(1, Math.ceil(free/IMMIG_PER_SETTLER)));
+  let n=Math.min(IMMIG_BATCH_MAX, Math.max(1, Math.ceil(free/IMMIG_PER_SETTLER)));
+  n=Math.max(1, Math.round(n*SEASON_IMMIG[seasonIndex(tickCount)]));   // Zuzug schwankt mit der Jahreszeit
   for(let i=0;i<n;i++){ if(!spawnSettler())break; }
 }
 function settlerArrive(w){ const [hx,hy]=w.dest; if(!inBounds(hx,hy))return; const h=grid[hy][hx];
@@ -194,12 +195,12 @@ function tick(){
       if(c.spawn>=BUILD.workshop.every&&(c.furn||0)>0){ const fp=findPath(x,y,'market');
         if(fp){c.spawn=0;c.furn--;spawnCarrier(fp,'furn','#a06a3a');} else {c.spawn=BUILD.workshop.every;} } }
     if(c.type==='grainfield'&&c.staffed){
-      if((tickCount%SEASON_LEN)===HARVEST_TICK) c.grain=8;          // Ernte: Speicher voll (auch ohne Straße)
+      if((tickCount%SEASON_LEN)===HARVEST_TICK) c.grain=Math.max(1,Math.round(8*SEASON_HARVEST[seasonIndex(tickCount)]));  // Ernte saisonal skaliert (Winter halbiert)
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.grainfield.every&&(c.grain||0)>0){ const fp=findPath(x,y,'mill');
         if(fp){c.spawn=0;c.grain--;spawnCarrier(fp,'grain','#d9b44a');} else {c.spawn=BUILD.grainfield.every;} } }
     if(c.type==='farm'&&c.staffed){
-      c.conv=(c.conv||0)+1;                                          // Hof erntet kontinuierlich (ganzjährig, nicht saisonal)
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];    // Hof erntet ganzjährig, aber saisonal skaliert
       if(c.conv>=10&&(c.grain||0)<8){c.conv=0;c.grain=(c.grain||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.farm.every&&(c.grain||0)>0){ const fp=findPath(x,y,'mill');
@@ -234,7 +235,7 @@ function tick(){
         if(fp){c.dspawn=0;c.fish--;spawnCarrier(fp,'fish','#9ec6d8');} else {c.dspawn=BUILD.fisher.every;} } }
     // ---- Öl-Kette: Olivenhain erntet kontinuierlich -> Ölpresse -> Markt ----
     if(c.type==='olivegrove'&&c.staffed){
-      c.conv=(c.conv||0)+1;
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];
       if(c.conv>=11&&(c.olive||0)<8){c.conv=0;c.olive=(c.olive||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.olivegrove.every&&(c.olive||0)>0){ const fp=findPath(x,y,'oilpress');
@@ -247,7 +248,7 @@ function tick(){
         if(fp){c.spawn=0;c.oil--;spawnCarrier(fp,'oil','#a8842a');} else {c.spawn=BUILD.oilpress.every;} } }
     // ---- Wein-Kette: Weinberg erntet kontinuierlich -> Kelterei -> Markt ----
     if(c.type==='vineyard'&&c.staffed){
-      c.conv=(c.conv||0)+1;
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];
       if(c.conv>=11&&(c.grape||0)<8){c.conv=0;c.grape=(c.grape||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.vineyard.every&&(c.grape||0)>0){ const fp=findPath(x,y,'winery');
@@ -260,7 +261,7 @@ function tick(){
         if(fp){c.spawn=0;c.wine--;spawnCarrier(fp,'wine','#7a2f3a');} else {c.spawn=BUILD.winery.every;} } }
     // ---- Stoff-Kette: Schafweide liefert kontinuierlich Wolle -> Weberei -> Markt ----
     if(c.type==='pasture'&&c.staffed){
-      c.conv=(c.conv||0)+1;
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];
       if(c.conv>=11&&(c.wool||0)<8){c.conv=0;c.wool=(c.wool||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.pasture.every&&(c.wool||0)>0){ const fp=findPath(x,y,'weavery');
@@ -308,8 +309,9 @@ function tick(){
         if(fp){c.spawn=0;c.marble--;spawnCarrier(fp,'marble','#dcd8cf');} else {c.spawn=BUILD.marblequarry.every;} } }
   }
   // Wald wächst nach: jedes Waldfeld erholt sich langsam bis WOOD_MAX
-  if(tickCount%WOOD_REGROW===0){ for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){
-    const t=grid[y][x]; if(t.terr==='forest'&&(t.wood||0)<WOOD_MAX) t.wood=(t.wood||0)+1; } }
+  if(tickCount%WOOD_REGROW===0){ const wm=SEASON_WOOD[seasonIndex(tickCount)];   // Wald ruht im Winter, treibt im Frühling
+    if(wm>0) for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){
+      const t=grid[y][x]; if(t.terr==='forest'&&(t.wood||0)<WOOD_MAX&&Math.random()<wm) t.wood=(t.wood||0)+1; } }
   // Zuwanderung vom Rand
   if(!lost && tickCount%IMMIG_EVERY===0 && money>LOSE_MONEY) spawnSettlerBatch();
   const next=[];

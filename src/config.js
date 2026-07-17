@@ -62,8 +62,34 @@ const MONTH=24;             // Ticks pro Unterhalts-Abrechnung
 const IMMIG_EVERY=5;        // Tick-Intervall für Zuwanderer-Schub (kleiner = häufiger)
 const IMMIG_BATCH_MAX=6;    // max. Siedler, die pro Schub gleichzeitig anreisen (Wuselfaktor)
 const IMMIG_PER_SETTLER=4;  // je so viel freier Wohnraum ein zusätzlicher Siedler im Schub
-const SEASON_LEN=80;        // Ticks pro Wachstums-Saison (synchron für ALLE Felder)
+const SEASON_TICKS=90;      // Ticks pro Jahreszeit (~1 Min bei Tempo 1)
+const YEAR_TICKS=SEASON_TICKS*4;   // 360 Ticks = 1 Jahr (Frühling→Sommer→Herbst→Winter)
+const SEASON_LEN=SEASON_TICKS;     // Wachstums-/Erntezyklus = Jahreszeit (synchron zum Kalender)
 const HARVEST_TICK=70;      // Zeitpunkt im Zyklus, an dem geerntet wird (Speicher füllt sich)
+const SEASONS=['Frühling','Sommer','Herbst','Winter'];
+const SEASON_GLYPH=['🌱','☀️','🍂','❄️'];
+// Effekt-Multiplikatoren je Jahreszeit-Index (0=Frühling … 3=Winter)
+const SEASON_HARVEST=[1.0, 1.3, 1.0, 0.5];   // Ernte-Ertrag (Winter halbiert, Sommer üppig)
+const SEASON_WOOD   =[1.0, 0.7, 0.5, 0.0];   // Chance auf Holz-Nachwuchs (Winter: Ruhe)
+const SEASON_IMMIG  =[1.3, 1.2, 1.0, 0.5];   // Zuwanderungs-Schub (Winter: wenig Zuzug)
+// --- reine Kalender-Helfer (self-contained, unabhängig von der Skript-Ladereihenfolge) ---
+function seasonIndex(t){ return Math.floor((((t%YEAR_TICKS)+YEAR_TICKS)%YEAR_TICKS)/SEASON_TICKS); }
+function seasonName(t){ return SEASONS[seasonIndex(t)]; }
+function seasonPhase(t){ return (((t%YEAR_TICKS)+YEAR_TICKS)%YEAR_TICKS)/SEASON_TICKS; }  // 0..4 kontinuierlich
+function seasonMix(a,b,t){ t=t<0?0:t>1?1:t;
+  const pa=parseInt(a.slice(1),16), pb=parseInt(b.slice(1),16);
+  const ar=(pa>>16)&255, ag=(pa>>8)&255, ab=pa&255, br=(pb>>16)&255, bg=(pb>>8)&255, bb=pb&255;
+  const r=Math.round(ar+(br-ar)*t), g=Math.round(ag+(bg-ag)*t), c=Math.round(ab+(bb-ab)*t);
+  return '#'+((1<<24)|(r<<16)|(g<<8)|c).toString(16).slice(1); }
+// Ring-Tabellen-Lookup mit sanftem Überblenden erst in den letzten 30% einer Jahreszeit
+function seasonLerpCol(arr,t){ const ph=seasonPhase(t), i=Math.floor(ph)%4, j=(i+1)%4;
+  let f=ph-Math.floor(ph); f=f<0.7?0:(f-0.7)/0.3; return seasonMix(arr[i],arr[j],f); }
+// Schneemenge 0..1: baut sich Ende Herbst auf, liegt im Winter, schmilzt zum Frühling
+function winterAmount(t){ const ph=seasonPhase(t);
+  if(ph>=2.7&&ph<3) return (ph-2.7)/0.3;
+  if(ph>=3&&ph<3.7) return 1;
+  if(ph>=3.7&&ph<4) return 1-(ph-3.7)/0.3;
+  return 0; }
 // ---- Gefahren (Brand / Einsturz) ----
 const RISK_GRACE=80;        // Ticks ohne Abdeckung, bis die Warnung erscheint
 const RISK_FUSE=120;        // weitere Ticks Schonfrist, bevor wirklich etwas passiert (Zeit für Feuerwache)

@@ -69,30 +69,37 @@ function treeDeco(gx,gy,g){
     drawTree(type,x,y,sc,gx+gy+i*2);
   }
 }
+// Jahreszeitliche Laubfarbe: Sommergrün → Herbstocker → winterlich schneebestäubt
+function leafCol(base){
+  if(typeof seasonLerpCol!=='function') return base;
+  const col=seasonMix(base, seasonLerpCol(['#4f9639','#3f7a30','#b5842f','#6e7d66'],tickCount), 0.55);
+  const win=winterAmount(tickCount);
+  return win>0 ? seasonMix(col,'#e2e8ee',0.45*win) : col;
+}
 function drawTree(type,x,y,s,seed){
   ctx.fillStyle='rgba(28,38,18,.20)';                          // Bodenschatten
   ctx.beginPath();ctx.ellipse(x+3*s,y+1*s,7*s,3*s,0,0,7);ctx.fill();
   const sway=Math.sin(animT*1.6+seed*0.7)*2.2*s;
   if(type==='leaf'){                                           // Laubbaum: runde Krone
     ctx.fillStyle='#6e4a2a';ctx.fillRect(x-1.7*s,y-12*s,3.4*s,13*s);
-    const cy=y-18*s; ctx.fillStyle='#3f7a30';
+    const cy=y-18*s; ctx.fillStyle=leafCol('#3f7a30');
     for(const [dx,dy,r] of [[-5,2,7],[5,2,6.5],[0,-3,8],[-3,-6,5.5],[4,-5,5.5]])
       ctx.beginPath(),ctx.arc(x+dx*s+sway*0.3,cy+dy*s,r*s,0,7),ctx.fill();
-    ctx.fillStyle='#4f9639';
+    ctx.fillStyle=leafCol('#4f9639');
     for(const [dx,dy,r] of [[-2,-6,4.5],[3,-7,4]]) ctx.beginPath(),ctx.arc(x+dx*s+sway*0.3,cy+dy*s,r*s,0,7),ctx.fill();
   } else if(type==='pine'){                                    // Pinie: hoher Stamm + breite Schirmkrone
     ctx.strokeStyle='#8a5a32';ctx.lineWidth=Math.max(2,2.6*s);ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+sway*0.4,y-14*s,x+sway,y-22*s);ctx.stroke();ctx.lineCap='butt';
     const cx=x+sway, cy=y-24*s;
-    ctx.fillStyle='#43743a';ctx.beginPath();ctx.ellipse(cx,cy,12*s,5.2*s,0,0,7);ctx.fill();
-    ctx.fillStyle='#54914a';ctx.beginPath();ctx.ellipse(cx,cy-2.2*s,8.5*s,3.4*s,0,0,7);ctx.fill();
+    ctx.fillStyle=leafCol('#43743a');ctx.beginPath();ctx.ellipse(cx,cy,12*s,5.2*s,0,0,7);ctx.fill();
+    ctx.fillStyle=leafCol('#54914a');ctx.beginPath();ctx.ellipse(cx,cy-2.2*s,8.5*s,3.4*s,0,0,7);ctx.fill();
   } else {                                                     // Tanne: hohe, geschichtete Spitzkrone
     ctx.fillStyle='#5a3d22';ctx.fillRect(x-1.5*s,y-5*s,3*s,6*s);
-    ctx.fillStyle='#2f5a28';
+    ctx.fillStyle=leafCol('#2f5a28');
     const layers=[[y-3*s,9*s,y-16*s],[y-10*s,7*s,y-22*s],[y-16*s,5*s,y-28*s]];  // [baseY,half,apexY]
     for(let k=0;k<layers.length;k++){const [by,half,ay]=layers[k], ax=x+sway*(k+1)/3;
       ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(x-half,by);ctx.lineTo(x+half,by);ctx.closePath();ctx.fill();}
-    ctx.fillStyle='#3a6e31';                                   // Lichtkante
+    ctx.fillStyle=leafCol('#3a6e31');                          // Lichtkante
     const ax=x+sway;ctx.beginPath();ctx.moveTo(ax,y-28*s);ctx.lineTo(x-2.5*s,y-19*s);ctx.lineTo(x+1*s,y-19*s);ctx.closePath();ctx.fill();
   }
 }

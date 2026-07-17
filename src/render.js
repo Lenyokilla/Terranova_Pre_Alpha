@@ -64,6 +64,25 @@ function drawBridgeAt(gx,gy){
   drawBridge(gx,gy,{tt:t,rt:r,bt:b,lt:l, cx:(t.x+b.x)/2, cy:(t.y+b.y)/2});
 }
 // Boden-Pass: Terrain, Straßen, flache Deko (keine Gebäude)
+// Jahreszeitliche Bodenfärbung: Gras/Wiese/Feld/Wald-Boden driften über das Jahr,
+// im Winter legt sich Schnee über ALLE Böden (Stärke aus winterAmount).
+const SEASON_GRASS_TGT=['#8fb84a','#7aa63c','#b0862f','#93a84e'];  // Frühling, Sommer, Herbst (kräftiger Ocker), Winter (vor Schnee)
+const SEASON_GRASS_STR=[0.28,0.22,0.46,0.30];                       // Herbst mischt stärker -> deutlich golden
+function seasonGroundCol(base, terr){
+  if(typeof seasonLerpCol!=='function') return base;
+  if(terr==='water'||terr==='mountain') return base;
+  let col=base;
+  if(terr==='grass'||terr==='meadow'||terr==='field'||terr==='forest'){
+    // Mischstärke über die Saisongrenze hinweg mitführen (gleiche Überblendung wie die Farbe)
+    const ph=seasonPhase(tickCount), i=Math.floor(ph)%4, j=(i+1)%4;
+    let f=ph-Math.floor(ph); f=f<0.7?0:(f-0.7)/0.3;
+    const str=SEASON_GRASS_STR[i]+(SEASON_GRASS_STR[j]-SEASON_GRASS_STR[i])*f;
+    col=seasonMix(base, seasonLerpCol(SEASON_GRASS_TGT,tickCount), str);
+  }
+  const win=winterAmount(tickCount);
+  if(win>0) col=seasonMix(col, '#e8edf2', 0.70*win);                // Schneedecke
+  return col;
+}
 function drawGround(x,y){
   const c=grid[y][x], td=TERR[c.terr]||TERR.grass, e=td.elev;
   if(c.terr==='mountain'){ drawMountain(x,y); return; }   // echte Bergform statt Kasten
@@ -75,7 +94,10 @@ function drawGround(x,y){
     drawBridge(x,y,g);
     return;
   }
-  const topCol = roadLike ? '#b9ad95' : td.top[0];
+  let topCol = roadLike ? '#b9ad95' : td.top[0];
+  if(!roadLike) topCol = seasonGroundCol(topCol, c.terr);  // Jahreszeit einfärben
+  else { const win=(typeof winterAmount==='function')?winterAmount(tickCount):0;
+         if(win>0) topCol=seasonMix(topCol,'#e2e7ee',0.55*win); }  // Schnee auch auf Straßen
   const sL = td.side? td.side[1] : shade(topCol,-0.10);   // SW (links) heller
   const sR = td.side? td.side[0] : shade(topCol,-0.26);   // SE (rechts) dunkler
   const seam = roadLike ? null : topCol;                  // gleiche Farbe -> Kacheln verschmelzen zur Fläche

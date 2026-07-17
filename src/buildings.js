@@ -141,6 +141,13 @@ function hipRoof(c, color, roofH, tiled) {
   if (tiled) { tileFace(c.Wt, c.St, apex, cl); tileFace(c.St, c.Et, apex, cr); }
   ctx.strokeStyle = 'rgba(30,20,12,.30)'; ctx.lineWidth = Math.max(1, 1.2 * cam.scale); // First/Grat
   ctx.beginPath(); ctx.moveTo(c.Wt.x, c.Wt.y); ctx.lineTo(apex.x, apex.y); ctx.lineTo(c.St.x, c.St.y); ctx.lineTo(c.Et.x, c.Et.y); ctx.stroke();
+  const win = (typeof winterAmount==='function') ? winterAmount(tickCount) : 0;   // Schnee auf dem Dach
+  if (win > 0) {
+    ctx.fillStyle = 'rgba(240,244,250,' + (0.82*win).toFixed(2) + ')';
+    poly([c.Wt, c.St, apex]); poly([c.St, c.Et, apex]);
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.5*win).toFixed(2) + ')'; ctx.lineWidth = Math.max(1, 1.4*cam.scale);
+    ctx.beginPath(); ctx.moveTo(c.Wt.x, c.Wt.y); ctx.lineTo(apex.x, apex.y); ctx.lineTo(c.Et.x, c.Et.y); ctx.stroke();  // First glänzt
+  }
   return apex.y;
 }
 
