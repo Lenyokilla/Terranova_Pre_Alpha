@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.22.0 Handel: Handelskontor (Güter-Menü), ⚖️-Fenster mit Ausfuhr/Einfuhr je Ware (13 Waren), Einfuhr füllt Märkte, Jahresbilanz
 //  0.21.0 Götterlaune & Feste: Gunst je Gott (Tempel je 600 Einw.), Segen und Zorn passend zum Gott, Feste in 3 Größen mit Festschmuck und Feiernden, 🙏-Fenster
 //  0.20.0 Seuchen & Verfall: Seuchenausbruch statt Einzeltod (Miasma, Warntuch, Kranke), Ausbreitung auf ungeschützte Nachbarhäuser, Arzt heilt schneller; Verfall sichtbar (Risse, bröckelnde Ecke, Staub) vor dem Einsturz zur Ruine
 //  0.19.0 Aufgaben & Ränge: 20 Ziele in einer Kette mit Denar-Belohnungen, 7 Ränge (Siedlungsvorsteher … Imperator), 🎯-Fenster, Aufgaben auch im Statistikfenster; alte Spielstände werden still abgeglichen
@@ -46,7 +47,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.21.0';
+const GAME_VERSION='0.22.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -91,11 +92,12 @@ const BUILD={
   marblequarry:{label:'Marmorbruch', glyph:'🪨', cost:70, every:14, up:2, jobs:2},   // bricht Marmor
   warehouse:   {label:'Lagerhaus',   glyph:'📦', cost:90, up:2, size:2},             // 2×2 Lager (Holz/Stein/Marmor)
   ruin:        {label:'Ruine', glyph:'🏚', cost:0, up:0, hidden:true},                // Brand- oder Einsturzruine (abreißen, um neu zu bauen)
+  tradepost:   {label:'Handelskontor', glyph:'⚖️', cost:180, up:2, jobs:2},           // Handel mit dem Reich (Ausfuhr/Einfuhr im ⚖️-Fenster)
   horreum:     {label:'Kornspeicher', glyph:'🛖', cost:140, up:2},                    // Vorrat: Häuser im Umkreis verbrauchen Nahrung halb so schnell, mildert Dürre
   roadblock:{label:'Sperre',  glyph:'🚧', cost:0,  util:true},   // Straßensperre: Läufer meiden diese Kachel (Steuerung)
   raze:    {label:'Abriss',   glyph:'⛏', cost:0,  util:true},
 };
-const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','horreum','raze'];
+const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','horreum','tradepost','raze'];
 
 const HOUSE=[{pop:1,tax:0},{pop:4,tax:2},{pop:9,tax:5},{pop:16,tax:9},{pop:25,tax:14}];  // lvl3 = Villa (verlangt Keramik) · lvl4 = Palast (verlangt zusätzlich hohe Attraktivität)
 const SERVICE_LIFE=55;
@@ -167,7 +169,7 @@ const PLAGUE_TICKS=70;       // so lange wütet eine Seuche in einem Haus (Arzt 
 const PLAGUE_SPREAD=0.035;   // Chance/Tick, dass sie auf ein ungeschütztes Nachbarhaus (≤2 Felder) übergreift
 const PLAGUE_CHANCE=0.0014; // Wahrscheinlichkeit/Tick für einen Seuchen-Toten in einem ungesunden Haus (nach Warnung + Schonfrist)
 // ---- Arbeitskräfte (global, ohne Straße): Gebäude -> [benötigte Arbeiter, Priorität (klein=zuerst)] ----
-const LABOR={ well:[1,0], market:[2,1], grainfield:[1,1], farm:[2,1], mill:[2,1], bakery:[2,1], fisher:[2,1], orchard:[1,1], vegfarm:[1,1], livestock:[2,1], forum:[2,2], firehouse:[1,2], engineer:[1,2], pottery:[2,3], claypit:[1,3], woodcutter:[1,3], quarry:[2,3], marblequarry:[2,3], workshop:[2,3],
+const LABOR={ tradepost:[2,3], well:[1,0], market:[2,1], grainfield:[1,1], farm:[2,1], mill:[2,1], bakery:[2,1], fisher:[2,1], orchard:[1,1], vegfarm:[1,1], livestock:[2,1], forum:[2,2], firehouse:[1,2], engineer:[1,2], pottery:[2,3], claypit:[1,3], woodcutter:[1,3], quarry:[2,3], marblequarry:[2,3], workshop:[2,3],
   olivegrove:[1,4], oilpress:[2,4], vineyard:[1,4], winery:[2,4], pasture:[1,4], weavery:[2,4], ironmine:[2,4], smithy:[2,4] };
 
 // 3D-Farben (Dachfläche / linke / rechte Wand) + Höhe

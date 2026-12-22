@@ -178,6 +178,7 @@ function tick(){
   if(tickCount%SEASON_TICKS===0) rollWeatherRegime();
   if(tickCount%4===0 && typeof checkGoals==='function') checkGoals();
   if(typeof tickGods==='function') tickGods();
+  if(typeof tickTrade==='function') tickTrade();
   if(tickCount%8===0||tickCount<3) markGranaries();
   computeDesire();                          // Attraktivitätsfeld für diesen Tick aufbauen (vor Steuer & Aufstieg)
   // ---- Globale Arbeitskräfte (Einwohner = Arbeiter), ohne Straßenbindung ----

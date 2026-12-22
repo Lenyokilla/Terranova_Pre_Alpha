@@ -117,7 +117,7 @@ const CATS=[
   {key:'prod',  label:'Produktion', glyph:'🏺',  items:['claypit','pottery','workshop']},
   {key:'mat',   label:'Baustoffe',  glyph:'🪵',  items:['woodcutter','quarry','marblequarry','warehouse']},
   {key:'food',  label:'Nahrung',    glyph:'🌾',  items:['grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','horreum','market']},
-  {key:'goods', label:'Güter',      glyph:'🫒',  items:['olivegrove','oilpress','vineyard','winery','pasture','weavery']},
+  {key:'goods', label:'Güter',      glyph:'🫒',  items:['olivegrove','oilpress','vineyard','winery','pasture','weavery','tradepost']},
   {key:'faith', label:'Religion',   glyph:'🏛️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='religion')},
   {key:'health',label:'Gesundheit', glyph:'⚕️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='health')},
   {key:'edu',   label:'Bildung',    glyph:'🎓', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='education')},
