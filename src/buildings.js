@@ -638,6 +638,28 @@ function hens(c, s, seed) {                                                     
     ctx.fillStyle = '#c8423a'; ctx.fillRect(p.x + 1.1 * s, p.y - 3.1 * s + peck * 1.2 * s, 0.6 * s, 0.5 * s); }
 }
 
+
+// Innenbau (Cella) hinter einer Säulenfront: zurückgesetzte Wände mit Tür und Fensterschlitzen
+function cellaWalls(b1, e2, wallCol, k) {
+  const sc = cam.scale, ctr = { x: (b1.Nt.x + b1.St.x) / 2, y: (b1.Nt.y + b1.St.y) / 2 }, ctr2 = { x: (e2.Nt.x + e2.St.x) / 2, y: (e2.Nt.y + e2.St.y) / 2 };
+  const I = (p, c0) => ({ x: c0.x + (p.x - c0.x) * k, y: c0.y + (p.y - c0.y) * k });
+  const W = I(b1.Wt, ctr), S = I(b1.St, ctr), E = I(b1.Et, ctr), Wt = I(e2.Wt, ctr2), St = I(e2.St, ctr2), Et = I(e2.Et, ctr2);
+  ctx.fillStyle = shade(wallCol, -0.10); poly([W, S, St, Wt]);
+  ctx.fillStyle = shade(wallCol, -0.32); poly([S, E, Et, St]);
+  wallBrickLines(W, S, Wt, St, 4, 'rgba(110,80,50,0.20)', sc);
+  wallBrickLines(S, E, St, Et, 4, 'rgba(80,56,36,0.26)', sc);
+  wallPatch(S, E, St, Et, 0.36, 0.64, 0, 0.62, '#2a2018');                             // Portal
+  wallPatch(S, E, St, Et, 0.32, 0.68, 0.62, 0.68, shade(wallCol, -0.45));              // Sturz
+  for (const u of [0.2, 0.8]) wallPatch(W, S, Wt, St, u - 0.05, u + 0.05, 0.45, 0.8, '#3a2e24');   // Fensterschlitze
+  ctx.fillStyle = 'rgba(20,12,6,.25)'; poly([Wt, St, { x: St.x, y: St.y + 3 * sc }, { x: Wt.x, y: Wt.y + 3 * sc }]);   // Schatten unter dem Gebälk
+  ctx.fillStyle = 'rgba(20,12,6,.30)'; poly([St, Et, { x: Et.x, y: Et.y + 3 * sc }, { x: St.x, y: St.y + 3 * sc }]);
+}
+function steam(x, y, s, seed) {
+  for (let i = 0; i < 6; i++) { const t = ((animT * 0.25 + i / 6 + seed * 0.1) % 1);
+    ctx.fillStyle = 'rgba(245,248,250,' + (0.40 * (1 - t)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(x + Math.sin(t * 4 + i) * 3 * s + (i % 3 - 1) * 4 * s, y - t * 20 * s, (2 + t * 4) * s, 0, 7); ctx.fill(); }
+}
+
 // ==== HAUPT-RENDERING FUNKTION (mit Status-Effekten für Häuser) ====
 // ===== Öl-Kette: Olivenhain & Ölpresse =====
 
@@ -1114,6 +1136,7 @@ function drawForum(gx, gy, baseLift) {
   wallBrickLines(b0.W, b0.S, b1.Wt, b1.St, 2, 'rgba(80,60,40,0.25)', s);
   wallBrickLines(b0.S, b0.E, b1.St, b1.Et, 2, 'rgba(60,40,30,0.30)', s);
   ctx.fillStyle = shade(marbleLight, -0.05); poly([b1.Nt, b1.Et, b1.St, b1.Wt]);
+  cellaWalls(b1, isoCorners(gx, gy, baseLift, hBase + colH), '#d8ccb0', 0.70);                // Innenbau hinter der Säulenfront
   const us = [0.15, 0.50, 0.85];
   for (const u of us) column(lerp(b1.Wt, b1.St, u), colH);
   for (let i = us.length - 1; i >= 0; i--) column(lerp(b1.St, b1.Et, us[i]), colH);
@@ -1139,6 +1162,9 @@ function drawForum(gx, gy, baseLift) {
   ctx.fillStyle = 'rgba(40, 28, 15, 0.45)'; poly([I(e3.St), I(e3.Et), I(apex)]);
   ctx.strokeStyle = 'rgba(40,30,16,.35)'; ctx.lineWidth = Math.max(1.5, 1.8 * s);
   ctx.beginPath(); ctx.moveTo(e3.Wt.x, e3.Wt.y); ctx.lineTo(e3.St.x, e3.St.y); ctx.lineTo(e3.Et.x, e3.Et.y); ctx.stroke();
+  { const sd = gx * 3 + gy * 7;                                                     // Bürger in der Toga vor dem Forum
+    const a = frontPt(b0,'SW',0.35,5), b = frontPt(b0,'SW',0.5,7), c2 = frontPt(b0,'SE',0.3,6);
+    drawWorker(a.x, a.y, s, sd, '#a02a2a', 'stand', true); drawWorker(b.x, b.y, s, sd + 1, '#7a5aa0', 'stand', true); drawWorker(c2.x, c2.y, s, sd + 2, '#a02a2a', 'stand', true); }
   return { cx: b0.cx, topY: apex.y };
 }
 
@@ -1174,6 +1200,7 @@ function drawTemple(gx, gy, baseLift, kind) {
 
   // ---- Plattform-Oberseite + Kolonnade ringsum (sichtbare Front) ----
   ctx.fillStyle = shade(marble, -0.04); poly([b1.Nt, b1.Et, b1.St, b1.Wt]);
+  cellaWalls(b1, isoCorners(gx, gy, baseLift, hPod + colH), '#e6dcc4', 0.70);                // Innenbau hinter der Säulenfront
   const us = [0.14, 0.38, 0.62, 0.86];
   for (const u of us) column(lerp(b1.Wt, b1.St, u), colH);
   for (let i = us.length - 1; i >= 0; i--) column(lerp(b1.St, b1.Et, us[i]), colH);
@@ -1238,6 +1265,10 @@ function drawTemple(gx, gy, baseLift, kind) {
   ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(mx, my, 2.7 * s, 0, 7); ctx.fill();
   ctx.strokeStyle = shade(roof, -0.20); ctx.lineWidth = Math.max(1, 1 * s); ctx.stroke();
 
+  { const p = frontPt(b0,'SE',0.3,6); drawWorker(p.x, p.y, s, gx + gy, accent, 'stand', true);                 // Priester
+    const a = frontPt(b0,'SE',0.55,5); ctx.fillStyle = '#d8ccb0'; ctx.fillRect(a.x - 2 * s, a.y - 4 * s, 4 * s, 4 * s);              // Opferaltar
+    ctx.fillStyle = 'rgba(255,170,60,' + (0.6 + 0.3 * Math.sin(animT * 7 + gx)).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(a.x, a.y - 4.8 * s, 1.4 * s, 1.8 * s, 0, 0, 7); ctx.fill();
+    steam(a.x, a.y - 6 * s, s * 0.5, gx); }
   return { cx: b0.cx, topY: ridgeF.y };
 }
 
@@ -1267,6 +1298,7 @@ function drawHealth(gx, gy, baseLift, kind) {
 
   // ---- Plattform-Oberseite + kleine Kolonnade an der Front ----
   ctx.fillStyle = shade(marble, -0.04); poly([b1.Nt, b1.Et, b1.St, b1.Wt]);
+  cellaWalls(b1, isoCorners(gx, gy, baseLift, hBase + colH), '#e2d6bc', 0.70);                // Innenbau hinter der Säulenfront
   const us = [0.18, 0.5, 0.82];
   for (const u of us) column(lerp(b1.Wt, b1.St, u), colH);
   for (let i = us.length - 1; i >= 0; i--) column(lerp(b1.St, b1.Et, us[i]), colH);
@@ -1297,6 +1329,15 @@ function drawHealth(gx, gy, baseLift, kind) {
   ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(mx, my, 2.6 * s, 0, 7); ctx.fill();
   ctx.strokeStyle = shade(roof, -0.20); ctx.lineWidth = Math.max(1, 1 * s); ctx.stroke();
 
+  { const sd = gx * 5 + gy * 3;
+    if (kind === 'bathhouse') { steam(apex.x - 4 * s, apex.y + 4 * s, s, sd); const w = frontPt(b0,'SW',0.4,6); drawWorker(w.x, w.y, s, sd, '#bfe4ef', 'stand', true);
+      const p = frontPt(b0,'SE',0.5,7); ctx.fillStyle = '#9a8a70'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1 * s, 4 * s, 1.8 * s, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#4f93b0'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.5 * s, 3.2 * s, 1.3 * s, 0, 0, 7); ctx.fill(); }      // Becken vor der Therme
+    else if (kind === 'doctor') { for (let i = 0; i < 3; i++) { const p = frontPt(b0,'SE',0.25 + i * 0.13, 4); potShape(p.x, p.y, '#a4593d', 'jar', s, 0.6);
+        ctx.fillStyle = '#4f7a34'; ctx.beginPath(); ctx.arc(p.x, p.y - 4 * s, 1.8 * s, 0, 7); ctx.fill(); }                        // Kräutertöpfe
+      const w = frontPt(b0,'SW',0.4,6); drawWorker(w.x, w.y, s, sd, '#b94a4a', 'stand', true); }
+    else { const p = frontPt(b0,'SE',0.4,6); ctx.fillStyle = '#6e4a2a'; ctx.fillRect(p.x - 1.6 * s, p.y - 3 * s, 3.2 * s, 3 * s);   // Barbier: Hocker + Kunde
+      drawWorker(p.x, p.y - 2 * s, s * 0.9, sd, '#c9b591', 'stand'); const b = frontPt(b0,'SE',0.55,6); drawWorker(b.x, b.y, s, sd + 1, '#7d5aa6', 'hammer'); } }
   return { cx: b0.cx, topY: apex.y };
 }
 
@@ -1327,6 +1368,7 @@ function drawEducation(gx, gy, baseLift, kind) {
 
   // ---- Plattform-Oberseite + kleine Kolonnade an der Front ----
   ctx.fillStyle = shade(marble, -0.04); poly([b1.Nt, b1.Et, b1.St, b1.Wt]);
+  cellaWalls(b1, isoCorners(gx, gy, baseLift, hBase + colH), '#e2d6bc', 0.70);                // Innenbau hinter der Säulenfront
   const us = [0.18, 0.5, 0.82];
   for (const u of us) column(lerp(b1.Wt, b1.St, u), colH);
   for (let i = us.length - 1; i >= 0; i--) column(lerp(b1.St, b1.Et, us[i]), colH);
@@ -1360,6 +1402,16 @@ function drawEducation(gx, gy, baseLift, kind) {
   ctx.strokeRect(mx - bw, my - bh, bw * 2, bh * 2);
   ctx.beginPath(); ctx.moveTo(mx, my - bh); ctx.lineTo(mx, my + bh); ctx.stroke();   // Buchrücken
 
+  { const sd = gx * 7 + gy * 5;
+    if (kind === 'school') { const t = frontPt(b0,'SW',0.45,7); drawWorker(t.x, t.y, s, sd, '#4a78b0', 'stand', true);
+      for (let i = 0; i < 3; i++) { const k = frontPt(b0,'SW',0.2 + i * 0.12, 4); drawWorker(k.x, k.y, s * 0.7, sd + i + 1, ['#c8423a', '#e0b23a', '#5a9a3a'][i], 'stand'); } }   // Lehrer + Kinder
+    else if (kind === 'library') { const r = frontPt(b0,'SE',0.3,4); ctx.fillStyle = '#6e4a2a'; ctx.fillRect(r.x - 4 * s, r.y - 8 * s, 8 * s, 8 * s);
+      ctx.fillStyle = '#3a2a1a'; ctx.fillRect(r.x - 3.4 * s, r.y - 7.4 * s, 6.8 * s, 6.8 * s);
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { ctx.fillStyle = (i + j) % 2 ? '#e8dcc0' : '#d8c8a0'; ctx.beginPath(); ctx.arc(r.x - 2.4 * s + i * 1.6 * s, r.y - 6.2 * s + j * 2.2 * s, 0.7 * s, 0, 7); ctx.fill(); }   // Schriftrollenregal
+      const w = frontPt(b0,'SW',0.4,6); drawWorker(w.x, w.y, s, sd, '#6f9c45', 'stand', true); }
+    else { const p = frontPt(b0,'SE',0.35,6); ctx.fillStyle = '#d8d0c0'; ctx.fillRect(p.x - 1.4 * s, p.y - 6 * s, 2.8 * s, 6 * s);   // Büste auf Sockel
+      ctx.beginPath(); ctx.arc(p.x, p.y - 8 * s, 1.8 * s, 0, 7); ctx.fill(); ctx.fillStyle = '#bdb5a5'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 6.3 * s, 2.4 * s, 1 * s, 0, 0, 7); ctx.fill();
+      const a = frontPt(b0,'SW',0.35,6), b = frontPt(b0,'SW',0.55,7); drawWorker(a.x, a.y, s, sd, '#9c6f3f', 'stand', true); drawWorker(b.x, b.y, s, sd + 3, '#4a78b0', 'stand', true); } }
   return { cx: b0.cx, topY: apex.y };
 }
 
