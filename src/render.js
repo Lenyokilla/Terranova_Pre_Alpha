@@ -83,6 +83,118 @@ function seasonGroundCol(base, terr){
   if(win>0) col=seasonMix(col, '#e8edf2', 0.70*win);                // Schneedecke
   return col;
 }
+// ============================================================
+//  BODEN-TEXTUR (Caesar-III-Look)
+//  Statt jede Kachel einfarbig zu füllen, wird der flache Boden der ganzen Karte als EIN
+//  Farbfeld vorberechnet: Geländearten gehen weich und unregelmäßig ineinander über
+//  (verrauschte Grenzen), großflächige Hell/Dunkel- und Trocken/Grün-Flecken brechen die
+//  Fläche auf, Ufer bekommen einen Sandsaum. Darüber liegt ein feines Korn-Muster
+//  (Grashalme, Krümel), das mit der Karte mitwandert. Kein sichtbares Raster mehr.
+//  Neu berechnet nur, wenn sich Gelände oder Jahreszeit-Farben ändern.
+// ============================================================
+const GroundTex=(function(){
+  const R=0.5;                                   // Auflösung des Farbfelds (Pixel je Welt-px); wird weich hochskaliert
+  let cvTex=null, sig='', lastBuild=0, grain=null, grainPat=null;
+  const SAND='#b8a77a', MTN_FOOT='#8f8676';
+  function hx(c){const n=parseInt(c.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
+  function h2(x,y){let h=(x*374761393+y*668265263)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967296;}
+  function vn(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+    const a=h2(ix,iy),b=h2(ix+1,iy),c=h2(ix,iy+1),d=h2(ix+1,iy+1);
+    return a+(b-a)*sx+(c-a)*sy+(a-b-c+d)*sx*sy;}
+  function fbm(x,y){return vn(x,y)*0.55+vn(x*2.1+7.3,y*2.1+1.7)*0.30+vn(x*4.3+3.1,y*4.3+9.2)*0.15;}
+  function terrCol(terr){
+    if(terr==='water') return seasonGroundCol(SAND,'sand');          // Sandsaum unter dem Wasserrand
+    if(terr==='mountain') return MTN_FOOT;
+    const td=TERR[terr]||TERR.grass; let c=td.top[0];
+    c=seasonGroundCol(c,terr);
+    if(terr==='forest') c=seasonMix(c,'#3f5a2a',0.22);                // Waldboden etwas dunkler
+    return c;
+  }
+  function terrHash(){let h=GRID; for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const t=grid[y][x].terr; h=(h*31+t.charCodeAt(0)+t.length*7)|0;} return h;}
+  function makeGrain(){
+    const N=256, c=document.createElement('canvas'); c.width=c.height=N; const g=c.getContext('2d');
+    let sd=7; const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+    const wrap=(f)=>{for(const ox of [-N,0,N])for(const oy of [-N,0,N])f(ox,oy);};
+    for(let i=0;i<40;i++){const x=r()*N,y=r()*N,rad=6+r()*14,dk=r()<0.5;      // weiche Flecken
+      wrap((ox,oy)=>{g.fillStyle=dk?'rgba(40,46,20,.05)':'rgba(255,246,210,.05)';g.beginPath();g.ellipse(x+ox,y+oy,rad,rad*0.6,0,0,7);g.fill();});}
+    for(let i=0;i<900;i++){const x=r()*N,y=r()*N,k=r();                        // Halme, Krümel, Glanzpunkte
+      wrap((ox,oy)=>{ if(k<0.45){ g.strokeStyle='rgba(44,62,22,.30)'; g.lineWidth=0.8; g.beginPath(); g.moveTo(x+ox,y+oy); g.lineTo(x+ox+(r()-0.5)*1.6,y+oy-1.8-r()*1.6); g.stroke(); }
+        else if(k<0.75){ g.fillStyle='rgba(50,40,24,.26)'; g.fillRect(x+ox,y+oy,1,1); }
+        else { g.fillStyle='rgba(255,250,225,.22)'; g.fillRect(x+ox,y+oy,1,1); } });}
+    return c;
+  }
+  // Statischer Teil (teuer, nur bei neuer Karte): je Pixel Kachel-Index, Mischgewichte, Flecken, Helligkeit.
+  // Kompakt als Uint8 gespeichert (~7 Byte/Pixel). Der Farb-Teil (Jahreszeit) läuft danach nur noch über diese Tabellen.
+  let ST=null;
+  function buildStatic(){
+    const W=Math.ceil(GRID*TW*R), H=Math.ceil(GRID*TH*R), n=W*H;
+    const I=new Uint8Array(n), J=new Uint8Array(n), FX=new Uint8Array(n), FY=new Uint8Array(n), WD=new Uint8Array(n), WL=new Uint8Array(n), BR=new Uint8Array(n);
+    const wx0=-GRID*TW/2, hw=TW/2, hh=TH/2, G1=GRID-1;
+    const sharp=f=>{f=(f-0.5)*1.7+0.5; f=f<0?0:f>1?1:f; return f*f*(3-2*f);};
+    for(let py=0;py<H;py++){ const wy=(py+0.5)/R;
+      for(let px=0;px<W;px++){ const wx=(px+0.5)/R+wx0, p=py*W+px;
+        const gx=(wx/hw+wy/hh)/2, gy=(wy/hh-wx/hw)/2;
+        if(gx<0||gy<0||gx>GRID||gy>GRID){ I[p]=255; continue; }
+        const u=gx-0.5+(fbm(gx*1.1,gy*1.1)-0.5)*0.9, v=gy-0.5+(fbm(gx*1.1+31,gy*1.1+17)-0.5)*0.9;   // verrauschte Grenzen
+        const i0=Math.floor(u), j0=Math.floor(v);
+        I[p]=Math.min(G1,Math.max(-1,i0))+1; J[p]=Math.min(G1,Math.max(-1,j0))+1;               // +1: -1 passt in Uint8
+        FX[p]=Math.round(sharp(u-i0)*255); FY[p]=Math.round(sharp(v-j0)*255);
+        const m=fbm(gx*0.32+50,gy*0.32+80);
+        WD[p]=Math.round(Math.max(0,(m-0.56)*0.8)*255); WL[p]=Math.round(Math.max(0,(0.44-m)*0.55)*255);
+        BR[p]=Math.max(0,Math.min(255,Math.round(128+((fbm(gx*0.55+9,gy*0.55+3)-0.5)*0.09+(vn(gx*3.1,gy*3.1)-0.5)*0.05)*1000)));
+      } }
+    ST={W,H,I,J,FX,FY,WD,WL,BR};
+  }
+  function build(){
+    const {W,H,I,J,FX,FY,WD,WL,BR}=ST;
+    if(!cvTex){cvTex=document.createElement('canvas');}
+    if(cvTex.width!==W||cvTex.height!==H){cvTex.width=W;cvTex.height=H;}
+    const g=cvTex.getContext('2d'), img=g.createImageData(W,H), d=img.data;
+    const cols={}, tc=new Array(GRID*GRID);
+    for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const t=grid[y][x].terr; if(!cols[t])cols[t]=hx(terrCol(t)); tc[y*GRID+x]=cols[t];}
+    const dry=hx(seasonGroundCol('#a99a5a','field')), lush=hx(seasonGroundCol('#6f9440','grass'));
+    const G1=GRID-1, n=W*H;
+    for(let p=0,o=0;p<n;p++,o+=4){
+      if(I[p]===255){ d[o+3]=0; continue; }
+      const ri=I[p]-1, rj=J[p]-1;
+      const i0=ri<0?0:ri, j0=rj<0?0:rj, i1=ri+1>G1?G1:ri+1, j1=rj+1>G1?G1:rj+1;
+      const a=tc[j0*GRID+i0], b=tc[j0*GRID+i1], c=tc[j1*GRID+i0], e=tc[j1*GRID+i1];
+      const fx=FX[p]/255, fy=FY[p]/255, wd=WD[p]/255, wl=WL[p]/255, br=1+(BR[p]-128)/1000;
+      for(let k=0;k<3;k++){ const top=a[k]+(b[k]-a[k])*fx, bot=c[k]+(e[k]-c[k])*fx; let v=top+(bot-top)*fy;
+        v+=(dry[k]-v)*wd+(lush[k]-v)*wl; d[o+k]=v*br; }
+      d[o+3]=255;
+    }
+    g.putImageData(img,0,0);
+  }
+  function update(){
+    const cs=['grass','meadow','field','forest','rock','marble','ironrock','water','hill'].map(t=>t==='water'?seasonGroundCol(SAND,'sand'):seasonGroundCol((TERR[t]||TERR.grass).top[0],t)).join(',');
+    const th=terrHash(), s=th+'|'+cs, now=performance.now();
+    const terrChanged = !sig || sig.split('|')[0]!==String(th);
+    if(terrChanged||!ST) buildStatic();
+    if(s!==sig && (terrChanged || now-lastBuild>1500)){ build(); sig=s; lastBuild=now; }
+  }
+  function draw(){
+    try{ update(); }catch(e){ return false; }
+    if(!cvTex) return false;
+    const s=cam.scale, x=cam.x-GRID*TW/2*s, y=cam.y;
+    ctx.imageSmoothingEnabled=true;
+    ctx.drawImage(cvTex, x, y, GRID*TW*s, GRID*TH*s);
+    // feines Korn, nur auf dem eben gezeichneten Boden, wandert mit der Karte
+    const ga=Math.max(0,Math.min(1,(s-0.28)/0.5));
+    if(ga>0 && typeof DOMMatrix!=='undefined'){
+      if(!grain){ grain=makeGrain(); grainPat=ctx.createPattern(grain,'repeat'); }
+      if(grainPat && grainPat.setTransform){
+        const k=s*0.5; grainPat.setTransform(new DOMMatrix([k,0,0,k,cam.x,cam.y]));
+        ctx.save(); ctx.globalCompositeOperation='source-atop'; ctx.globalAlpha=ga;
+        ctx.fillStyle=grainPat; ctx.fillRect(x,y,GRID*TW*s,GRID*TH*s); ctx.restore();
+      }
+    }
+    return true;
+  }
+  return {draw};
+})();
+let groundTexOn=false;   // in diesem Frame liegt die Boden-Textur bereits unter den flachen Kacheln
+
 function drawGround(x,y){
   const c=grid[y][x], td=TERR[c.terr]||TERR.grass, e=td.elev;
   if(c.terr==='mountain'){ drawMountain(x,y); return; }   // echte Bergform statt Kasten
@@ -101,7 +213,11 @@ function drawGround(x,y){
   const sL = td.side? td.side[1] : shade(topCol,-0.10);   // SW (links) heller
   const sR = td.side? td.side[0] : shade(topCol,-0.26);   // SE (rechts) dunkler
   const seam = roadLike ? null : topCol;                  // gleiche Farbe -> Kacheln verschmelzen zur Fläche
-  const g=terrainBlock(x,y,e,topCol,sL,sR,seam);
+  let g;
+  if(groundTexOn && !roadLike && e===0){                    // Textur liegt schon: nur Geometrie für die Deko
+    const t=project(x,y),r=project(x+1,y),b=project(x+1,y+1),l=project(x,y+1);
+    g={tt:t,rt:r,bt:b,lt:l, cx:(t.x+b.x)/2, cy:(t.y+b.y)/2, topY:t.y, lift:0};
+  } else g=terrainBlock(x,y,e,topCol,sL,sR,seam);
   if(roadLike){ drawRoad(x,y,g); return; }                // Sperre bekommt das Sperr-Objekt im Pass 2
   if(c.type==='empty'){
     if(td.water) waterDeco(g);
@@ -415,6 +531,7 @@ function render(){
   const r=cv.parentElement.getBoundingClientRect();
   setViewRect(r);                         // ein Rect/Frame -> onScreen liest den Cache
   ctx.clearRect(0,0,r.width,r.height);
+  groundTexOn=GroundTex.draw();             // durchgehende Boden-Textur (ersetzt die Einzelkachel-Füllung)
   // Pass 1 — nur FLACHES Terrain (Gras, Feld, Wald-Boden, Straße, Wasser) in einem tiefen-sortierten Durchgang.
   // Erhöhtes Terrain (Hügel, Berge) und Bäume kommen in den Objekt-Pass, damit sie korrekt
   // VOR bzw. HINTER Gebäuden liegen statt pauschal überzeichnet zu werden.
