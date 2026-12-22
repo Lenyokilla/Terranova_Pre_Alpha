@@ -61,6 +61,7 @@
 #sys.open #sysToggle{border-color:var(--gold);color:var(--gold);background:#2c2012;}
 /* eingeklappt: nur der ☰-Knopf ist sichtbar */
 #sys:not(.open) button:not(#sysToggle){display:none;}
+#sys.open{flex-wrap:wrap-reverse;max-height:calc(100% - 130px);align-content:flex-start;column-gap:6px;}   /* viele Knöpfe: in Spalten nach links umbrechen */
 /* aufgeklappt: Einträge sanft einblenden (gilt auch für dynamisch ergänzte Buttons) */
 #sys.open button:not(#sysToggle){animation:sysIn .16s ease both;}
 @keyframes sysIn{from{opacity:0;transform:translateY(-7px) scale(.9);}to{opacity:1;transform:none;}}

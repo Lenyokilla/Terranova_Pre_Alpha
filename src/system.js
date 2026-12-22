@@ -10,7 +10,7 @@ function hasSave(){ try{return !!localStorage.getItem(SAVE_KEY);}catch(e){return
 function saveGame(silent){
   try{
     const data={ v:1, grid:GRID, money, pop, tickCount, won, lost,
-      cam:{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day}, goals:(typeof GOALSTATE!=='undefined'?GOALSTATE.done:[]), gods:(typeof GODSTATE!=='undefined'?GODSTATE:null), trade:(typeof TRADESTATE!=='undefined'?TRADESTATE:null), raid:(typeof RAIDSTATE!=='undefined'?{next:RAIDSTATE.next}:null), tiles:grid };
+      cam:{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day}, goals:(typeof GOALSTATE!=='undefined'?GOALSTATE.done:[]), gods:(typeof GODSTATE!=='undefined'?GODSTATE:null), trade:(typeof TRADESTATE!=='undefined'?TRADESTATE:null), raid:(typeof RAIDSTATE!=='undefined'?{next:RAIDSTATE.next}:null), policy:(typeof POLICY!=='undefined'?POLICY:null), tiles:grid };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     if(!silent)flash('Spiel gespeichert ✓');
     return true;
@@ -34,6 +34,7 @@ function loadGame(silent){
     if(typeof GODSTATE!=='undefined'){ if(d.gods&&d.gods.fav){ Object.assign(GODSTATE.fav,d.gods.fav); GODSTATE.fest=d.gods.fest||null; GODSTATE.marsShield=d.gods.marsShield||0; } else { for(const k in GODSTATE.fav) GODSTATE.fav[k]=(typeof godTarget==='function')?godTarget(k):50; GODSTATE.fest=null; } GODSTATE.grace=240; }
     if(typeof TRADESTATE!=='undefined'){ TRADESTATE.mode=(d.trade&&d.trade.mode)||{}; TRADESTATE.year=(d.trade&&d.trade.year)||{exp:0,imp:0}; }
     if(typeof RAIDSTATE!=='undefined'){ RAIDSTATE.bands=[]; RAIDSTATE.fx=[]; RAIDSTATE.warned=false; RAIDSTATE.next=(d.raid&&d.raid.next)||0; }
+    if(typeof POLICY!=='undefined'){ POLICY.tax=(d.policy&&d.policy.tax!=null)?d.policy.tax:1; POLICY.wage=(d.policy&&d.policy.wage!=null)?d.policy.wage:1; }
     if(d.env){ ENV.regime=d.env.regime||null; if(typeof d.env.day==='number') ENV.day=d.env.day; }
     if(typeof initAllWildlife==='function') try{ initAllWildlife(); }catch(e){}
     closePanel();

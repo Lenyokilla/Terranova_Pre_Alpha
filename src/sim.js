@@ -129,7 +129,7 @@ function freeHousing(){
 function spawnSettlerBatch(){
   const free=freeHousing(); if(free<=0)return;
   let n=Math.min(IMMIG_BATCH_MAX, Math.max(1, Math.ceil(free/IMMIG_PER_SETTLER)));
-  n=Math.max(1, Math.round(n*SEASON_IMMIG[seasonIndex(tickCount)]));   // Zuzug schwankt mit der Jahreszeit
+  n=Math.max(1, Math.round(n*SEASON_IMMIG[seasonIndex(tickCount)]*(typeof immigMult==='function'?immigMult():1)));   // Zuzug: Jahreszeit, Steuern, Löhne
   for(let i=0;i<n;i++){ if(!spawnSettler())break; }
 }
 function settlerArrive(w){ const [hx,hy]=w.dest; if(!inBounds(hx,hy))return; const h=grid[hy][hx];
@@ -179,6 +179,7 @@ function tick(){
   if(tickCount%4===0 && typeof checkGoals==='function') checkGoals();
   if(typeof tickGods==='function') tickGods();
   if(typeof tickTrade==='function') tickTrade();
+  if(typeof tickPolicy==='function') tickPolicy();
   if(tickCount%8===0||tickCount<3) markGranaries();
   computeDesire();                          // Attraktivitätsfeld für diesen Tick aufbauen (vor Steuer & Aufstieg)
   // ---- Globale Arbeitskräfte (Einwohner = Arbeiter), ohne Straßenbindung ----
@@ -375,7 +376,7 @@ function tick(){
               + ((t.bath>0&&t.doctor>0)?HEALTH_BONUS:0)+((t.entertain>0)?ENTERTAIN_BONUS:0)
               + ((t.schul>0&&t.biblio>0)?(EDU_BONUS+(t.akad>0?EDU_BONUS:0)):0)
               + (((t.desire||0)>=ATTRACT_MIN)?ATTRACT_BONUS:0);
-            money+=amt; t.taxed=SERVICE_LIFE; if(typeof statInc==='function')statInc(amt); if(typeof floatText==='function')floatText(nx,ny,'+'+amt+' D','#ffd24a'); } }
+            const ta=Math.max(1,Math.round(amt*(typeof taxMult==='function'?taxMult():1))); money+=ta; t.taxed=SERVICE_LIFE; if(typeof statInc==='function')statInc(ta); if(typeof floatText==='function')floatText(nx,ny,'+'+ta+' D','#ffd24a'); } }
           else if(w.service==='religion')t.faith=SERVICE_LIFE;   // Priester segnet Haus (Haken für spätere Götter-Gunst)
           else if(w.service==='health'){ if(w.need)t[w.need]=SERVICE_LIFE; }   // Therme→bath, Arzt→doctor, Barbier→barber
           else if(w.service==='entertain')t.entertain=SERVICE_LIFE;   // Theater/Arena/Kolosseum unterhalten das Haus

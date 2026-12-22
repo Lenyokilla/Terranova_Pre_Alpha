@@ -90,7 +90,7 @@ const elSeason=document.getElementById('season');
 function updateHUD(){elMoney.textContent=money;elPop.textContent=pop;elGoal.textContent='/'+GOAL_POP;
   if(elSeason&&typeof seasonIndex==='function'){ const si=seasonIndex(tickCount);
     const yr=Math.floor(tickCount/YEAR_TICKS)+1;
-    elSeason.textContent=SEASON_GLYPH[si]+' '+SEASONS[si]+' · J'+yr+(ENV.dayOn&&typeof dayClock==='function'?' · '+dayClock():''); }
+    const narrow=window.innerWidth<420; elSeason.textContent=SEASON_GLYPH[si]+(narrow?'':' '+SEASONS[si])+' · J'+yr+(ENV.dayOn&&typeof dayClock==='function'?' · '+dayClock():''); elSeason.title=SEASONS[si]+', Jahr '+yr; }
   if(lost){banner.textContent='💸 Bankrott! Tippe +500 zum Weiterspielen';banner.className='lose';}
   else banner.className='hide';
   if(typeof refreshPanel==='function')refreshPanel();
