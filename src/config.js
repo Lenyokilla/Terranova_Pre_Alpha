@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.7.0  Ufer weich (Flachwasser, Schaum, nasser Sand), Hügel als schattierte Kuppen, Berge neu modelliert
 //  0.6.0  Boden-Textur: weiche Gelände-Übergänge, Flecken, Korn, kein Raster
 //  0.5.4  Icon: Würfel mittig zentriert
 //  0.5.3  App-Name TERRANOVA + Würfel-Icon vom alten Prototyp
@@ -14,7 +15,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.6.0';
+const GAME_VERSION='0.7.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -182,7 +183,7 @@ const TERR={
   field:   {top:['#cdb85c','#c5b052'], elev:0, build:true, furrow:true},
   forest:  {top:['#6f9047','#688843'], elev:0, build:true, trees:true},
   water:   {top:['#3f7d9c','#3b7796'], elev:0, build:false, water:true},
-  hill:    {top:['#94ad58','#8ba751'], side:['#7c5d38','#8c6c43'], elev:1, build:true},
+  hill:    {top:['#94ad58','#8ba751'], side:['#7c5d38','#8c6c43'], elev:0, hill:true, build:true},   // Relief kommt schattiert aus der Boden-Textur
   mountain:{top:['#9b9387','#928a7e'], side:['#5f594f','#6f685c'], elev:2, build:false, peak:true},
   // Felsige Rohstoff-Aufschlüsse: flacher Boden, Brocken kommen tiefensortiert im Objekt-Pass (rocks-Flag)
   rock:    {top:['#9a948a','#918b81'], elev:0, build:false, rocks:'stone'},   // Stein

@@ -68,7 +68,7 @@ function placeMulti(gx,gy,type){
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){ const tx=gx+i, ty=gy+j;
     if(!inBounds(tx,ty)){ flash(def.label+' braucht '+w+'×'+h+' freie, flache Felder'); return; }
     const t=grid[ty][tx];
-    if(!buildableTerr(t) || (TERR[t.terr]&&TERR[t.terr].elev>0)){ flash('Untergrund ungeeignet — '+w+'×'+h+' flache Felder nötig'); return; }
+    if(!buildableTerr(t) || (TERR[t.terr]&&(TERR[t.terr].elev>0||TERR[t.terr].hill))){ flash('Untergrund ungeeignet — '+w+'×'+h+' flache Felder nötig'); return; }
     if(t.type!=='empty'){ flash(w+'×'+h+'-Fläche nicht frei'); return; }
     cells.push([tx,ty]);
   }

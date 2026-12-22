@@ -135,62 +135,85 @@ function clipAbove(v,lvl){
   }
   return out;
 }
-// Gebirge als zusammenhängende Geländefläche: Eckpunkthöhen heben die Kachel,
-// Felsflanken nur an Außenkanten, glatte Schneegrenze als Höhenlinie übers ganze Massiv.
+// Gebirge als zusammenhängende Geländefläche (Caesar-III-Stil):
+// • Rand des Massivs liegt auf Höhe 0 -> keine Felswände/Pyramiden, der Fuß läuft weich ins Gelände
+// • jede Kachel 3×3-fach unterteilt, Höhen mit Rauschen (global stetig -> nahtlos über Kachelgrenzen)
+// • Licht je Dreieck aus der echten Hangneigung (von links oben), Farbe nach Höhe: Grasfuß -> Fels -> Schnee
+// • Schneegrenze verrauscht, im Winter tiefer; keine Konturlinien
+function mtnCornerH(vx,vy){
+  let s=0;
+  for(const [dx,dy] of [[-1,-1],[0,-1],[-1,0],[0,0]]){ const x=vx+dx, y=vy+dy;
+    if(x<0||y<0||x>=GRID||y>=GRID) return 0;
+    const t=grid[y][x]; if(t.terr!=='mountain') return 0;              // Außenkante -> Fuß auf Bodenniveau
+    s+=(t.mh||0); }
+  return s/4;
+}
+function _mtnNoise(X,Y){ // stetiges Wertrauschen (global), 0..1
+  const ix=Math.floor(X),iy=Math.floor(Y),fx=X-ix,fy=Y-iy,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
+  const h=(x,y)=>{let v=(x*374761393+y*668265263)|0; v=(v^(v>>>13))*1274126177|0; return ((v^(v>>>16))>>>0)/4294967296;};
+  const A=h(ix,iy),B=h(ix+1,iy),C=h(ix,iy+1),D=h(ix+1,iy+1);
+  return A+(B-A)*sx+(C-A)*sy+(A-B-C+D)*sx*sy;
+}
+const _MTN_RAMP=[[0,[122,138,84]],[0.18,[128,126,98]],[0.42,[138,129,113]],[0.75,[166,158,143]],[1,[184,177,164]]];
+function _mtnRamp(u){ for(let i=1;i<_MTN_RAMP.length;i++){ const [u1,c1]=_MTN_RAMP[i]; if(u<=u1){ const [u0,c0]=_MTN_RAMP[i-1], t=(u-u0)/(u1-u0);
+  return [c0[0]+(c1[0]-c0[0])*t, c0[1]+(c1[1]-c0[1])*t, c0[2]+(c1[2]-c0[2])*t]; } } return _MTN_RAMP[_MTN_RAMP.length-1][1]; }
 function drawMountain(gx,gy){
   if(grid[gy][gx].mh===undefined) computeMountainHeights();          // alte Spielstände nachrüsten
-  const s=cam.scale, k=STEP*s;
-  const T=project(gx,gy), R=project(gx+1,gy), B=project(gx+1,gy+1), L=project(gx,gy+1);
-  const hT=cornerH(gx,gy), hR=cornerH(gx+1,gy), hB=cornerH(gx+1,gy+1), hL=cornerH(gx,gy+1);
-  const tT={x:T.x,y:T.y-hT*k,h:hT}, tR={x:R.x,y:R.y-hR*k,h:hR},
-        tB={x:B.x,y:B.y-hB*k,h:hB}, tL={x:L.x,y:L.y-hL*k,h:hL};
-  const isM=(x,y)=> inBounds(x,y)&&grid[y][x].terr==='mountain';
-  ctx.fillStyle='rgba(24,20,12,.16)'; poly([T,R,B,L]);              // Bodenschatten (Fußabdruck)
-  // Felsflanken nur an Kanten zum Flachland (innere Kanten sind koplanar -> nahtlos)
-  if(!isM(gx-1,gy)){ ctx.fillStyle='#675f4e'; poly([L,T,tT,tL]); }   // NW (hinten)
-  if(!isM(gx,gy-1)){ ctx.fillStyle='#6f6756'; poly([T,R,tR,tT]); }   // NE (hinten)
-  if(!isM(gx,gy+1)){ ctx.fillStyle='#8a8073'; poly([L,B,tB,tL]); }   // SW (vorn, hell)
-  if(!isM(gx+1,gy)){ ctx.fillStyle='#5e564b'; poly([B,R,tR,tB]); }   // SE (vorn, dunkel)
-  // Deckfläche: zwei Facetten (SW hell / SE dunkel), Felston steigt mit der Höhe
-  const u=Math.min(1,((hT+hR+hB+hL)/4)/Math.max(1,mountainMaxH));    // 0 Fuß .. 1 Gipfel
-  const bR=124+(168-124)*u, bG=120+(160-120)*u, bB=96+(146-96)*u;
-  const fac=f=>{const m=v=>Math.max(0,Math.min(255,v*(1+f)))|0; return 'rgb('+m(bR)+','+m(bG)+','+m(bB)+')';};
-  ctx.fillStyle=fac(0.07);  poly([tT,tL,tB]);                        // SW-Hälfte
-  ctx.fillStyle=fac(-0.10); poly([tT,tB,tR]);                        // SE-Hälfte
-  const mx=(tT.x+tR.x+tB.x+tL.x)/4, my=(tT.y+tR.y+tB.y+tL.y)/4;      // gehobene Deckmitte
-  // Grasüberwuchs: am Fuß dicht, nach oben ausdünnend (bis ~u=0.45 verschwunden)
-  const grass=Math.max(0, 1-u/0.45);
-  if(grass>0.02){
-    ctx.fillStyle='rgba(104,140,60,'+(0.5*grass).toFixed(3)+')'; poly([tT,tR,tB,tL]);
-    if(grass>0.45) for(let i=0;i<3;i++){                            // ein paar dunklere Grasbüschel
-      const px=mx+(rng2(gx*5+i,gy*3)-0.5)*TW*0.34*s, py=my+(rng2(gx*3,gy*5+i)-0.5)*TH*0.34*s;
-      ctx.fillStyle='rgba(70,104,40,'+(0.32*grass).toFixed(3)+')';
-      ctx.beginPath();ctx.ellipse(px,py,2.4*s,1.2*s,0,0,7);ctx.fill();
-    }
+  const s=cam.scale, k=STEP*s, N=3, MH=Math.max(1,mountainMaxH);
+  const c0=mtnCornerH(gx,gy), c1=mtnCornerH(gx+1,gy), c2=mtnCornerH(gx+1,gy+1), c3=mtnCornerH(gx,gy+1);
+  const win=(typeof winterAmount==='function')?winterAmount(tickCount):0;
+  const snowLine=MH*(0.62-0.30*win);
+  // Gitterpunkte der Unterteilung
+  const V=[];
+  for(let j=0;j<=N;j++){ V[j]=[]; for(let i=0;i<=N;i++){
+    const u=i/N, v=j/N, X=gx+u, Y=gy+v;
+    let h=(c0*(1-u)+c1*u)*(1-v)+(c3*(1-u)+c2*u)*v;
+    const rough=Math.min(1,h/1.2);                                   // Rauschen erst ab etwas Höhe (Fuß bleibt glatt)
+    h+=((_mtnNoise(X*2.3,Y*2.3)-0.5)*0.9+(_mtnNoise(X*5.1+7,Y*5.1+3)-0.5)*0.35)*rough;
+    if(h<0)h=0;
+    const p=project(X,Y); V[j][i]={x:p.x,y:p.y-h*k,h,X,Y};
+  } }
+  // Licht: Richtung im Gitter (von -X = links oben), leicht von oben
+  const L=[-0.62,-0.22,0.75];
+  const tri=(A,B,C)=>{
+    const ax=(B.X-A.X)*45, ay=(B.Y-A.Y)*45, az=(B.h-A.h)*STEP, bx=(C.X-A.X)*45, by=(C.Y-A.Y)*45, bz=(C.h-A.h)*STEP;
+    let nx=ay*bz-az*by, ny=az*bx-ax*bz, nz=ax*by-ay*bx; if(nz<0){nx=-nx;ny=-ny;nz=-nz;}
+    const nl=Math.hypot(nx,ny,nz)||1, lam=Math.max(0,(nx*L[0]+ny*L[1]+nz*L[2])/nl);
+    const hm=(A.h+B.h+C.h)/3, u=Math.min(1,hm/MH);
+    const sn=snowLine+(_mtnNoise(A.X*3.7+B.X,A.Y*3.7+C.Y)-0.5)*0.9;  // verrauschte Schneegrenze
+    let col=hm>sn ? [232,236,236] : _mtnRamp(u);
+    const j=1+(_mtnNoise(A.X*9.1+C.X*3,A.Y*9.1+B.Y*3)-0.5)*0.08;    // leichte Fels-Unregelmäßigkeit
+    const snow=hm>sn, li=(snow?(0.80+0.24*lam):(0.58+0.62*lam))*j;   // Schnee weicher schattiert
+    const cs='rgb('+Math.min(255,col[0]*li|0)+','+Math.min(255,col[1]*li|0)+','+Math.min(255,col[2]*li|0)+')';
+    const alpha=Math.min(1,hm/0.35+0.15);                            // ganz unten durchscheinend -> weicher Übergang zur Bodentextur
+    ctx.globalAlpha=alpha; ctx.fillStyle=cs; ctx.strokeStyle=cs; ctx.lineWidth=0.7;
+    ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.lineTo(C.x,C.y); ctx.closePath(); ctx.fill();
+    if(alpha>=1) ctx.stroke();                                       // schließt Haarfugen zwischen Dreiecken
+  };
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const a=V[j][i], b=V[j][i+1], c=V[j+1][i+1], d=V[j+1][i];
+    tri(a,b,c); tri(a,c,d);
   }
-  ctx.strokeStyle='rgba(40,34,24,.18)'; ctx.lineWidth=Math.max(1,1*s);  // Grat
-  ctx.beginPath(); ctx.moveTo(tT.x,tT.y); ctx.lineTo(tB.x,tB.y); ctx.stroke();
-  // Schneedecke: glatte Höhenlinie quer übers Massiv (nur die hohen Gipfel)
-  const SL=mountainMaxH*0.6, snow=clipAbove([tT,tR,tB,tL],SL);
-  if(snow.length>=3){
-    ctx.fillStyle='#eef1ef'; poly(snow);
-    ctx.strokeStyle='rgba(206,219,228,.55)'; ctx.lineWidth=Math.max(1,1*s); ctx.stroke();
-  }
+  ctx.globalAlpha=1;
+  const tT=V[0][0], tR=V[0][N], tB=V[N][N], tL=V[N][0];
+  const mx=(tT.x+tR.x+tB.x+tL.x)/4, my=(tT.y+tR.y+tB.y+tL.y)/4;
+  const u=Math.min(1,((c0+c1+c2+c3)/4)/MH);
   // Bewuchs nach Höhe: unten Bäume -> Mitte nur Sträucher -> Vegetationsgrenze (u>=0.55: nackter Fels)
   if(u<0.55){
     const pick=rng2(gx*7+1,gy*5+3);
-    if(u<0.30){                                                      // Baumzone, nach oben ausdünnend
-      const d=1-u/0.30;                                              // 1 Fuß .. 0 Baumgrenze
+    if(u<0.30){
+      const d=1-u/0.30;
       if(pick<0.30+0.55*d){ const n=1+(rng2(gx*3,gy*9)<d*0.7?1:0);
         for(let i=0;i<n;i++){ const px=mx+(rng2(gx*9+i,gy*4)-0.5)*TW*0.32*s, py=my+(rng2(gx*4,gy*9+i)-0.5)*TH*0.32*s;
           drawTree(rng2(gx+i,gy)<0.5?'fir':'pine', px,py,(0.55+0.35*d)*s, gx*2+gy+i); } }
-    } else {                                                         // Strauchzone (mittlere Höhe)
-      const d=1-(u-0.30)/0.25;                                       // 1 Baumgrenze .. 0 Vegetationsgrenze
+    } else {
+      const d=1-(u-0.30)/0.25;
       if(pick<0.22+0.5*d){ const n=1+(rng2(gx*5,gy*7)<d*0.6?1:0);
         for(let i=0;i<n;i++){ const px=mx+(rng2(gx*11+i,gy*6)-0.5)*TW*0.28*s, py=my+(rng2(gx*6,gy*11+i)-0.5)*TH*0.28*s;
           drawShrub(px,py,(0.7+0.4*d)*s, gx+gy*3+i); } }
     }
   }
+  const T=project(gx,gy), B=project(gx+1,gy+1);
   return {cx:(tT.x+tB.x)/2, cy:(T.y+B.y)/2, topY:Math.min(tT.y,tR.y,tB.y,tL.y)};
 }
 function waterDeco(g){const s=cam.scale;                                  // fließende Wellen

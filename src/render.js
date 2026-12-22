@@ -72,7 +72,7 @@ function seasonGroundCol(base, terr){
   if(typeof seasonLerpCol!=='function') return base;
   if(terr==='water'||terr==='mountain') return base;
   let col=base;
-  if(terr==='grass'||terr==='meadow'||terr==='field'||terr==='forest'){
+  if(terr==='grass'||terr==='meadow'||terr==='field'||terr==='forest'||terr==='hill'){
     // Mischstärke über die Saisongrenze hinweg mitführen (gleiche Überblendung wie die Farbe)
     const ph=seasonPhase(tickCount), i=Math.floor(ph)%4, j=(i+1)%4;
     let f=ph-Math.floor(ph); f=f<0.7?0:(f-0.7)/0.3;
@@ -96,6 +96,7 @@ const GroundTex=(function(){
   const R=0.5;                                   // Auflösung des Farbfelds (Pixel je Welt-px); wird weich hochskaliert
   let cvTex=null, sig='', lastBuild=0, grain=null, grainPat=null;
   const SAND='#b8a77a', MTN_FOOT='#8f8676';
+  const WSHAL=[86,148,164], WDEEP=[58,116,146], WFOAM=[222,232,226];   // Flach-/Tiefwasser, Schaum
   function hx(c){const n=parseInt(c.slice(1),16);return [(n>>16)&255,(n>>8)&255,n&255];}
   function h2(x,y){let h=(x*374761393+y*668265263)|0; h=(h^(h>>>13))*1274126177|0; return ((h^(h>>>16))>>>0)/4294967296;}
   function vn(x,y){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);
@@ -110,7 +111,7 @@ const GroundTex=(function(){
     if(terr==='forest') c=seasonMix(c,'#3f5a2a',0.22);                // Waldboden etwas dunkler
     return c;
   }
-  function terrHash(){let h=GRID; for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const t=grid[y][x].terr; h=(h*31+t.charCodeAt(0)+t.length*7)|0;} return h;}
+  function terrHash(){let h=GRID; for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const t=grid[y][x].terr; h=(h*31+t.charCodeAt(0)+t.length*7+t.charCodeAt(1)*3)|0;} return h;}
   function makeGrain(){
     const N=256, c=document.createElement('canvas'); c.width=c.height=N; const g=c.getContext('2d');
     let sd=7; const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
@@ -129,6 +130,10 @@ const GroundTex=(function(){
   function buildStatic(){
     const W=Math.ceil(GRID*TW*R), H=Math.ceil(GRID*TH*R), n=W*H;
     const I=new Uint8Array(n), J=new Uint8Array(n), FX=new Uint8Array(n), FY=new Uint8Array(n), WD=new Uint8Array(n), WL=new Uint8Array(n), BR=new Uint8Array(n);
+    const WA=new Uint8Array(n), SH=new Uint8Array(n).fill(128), HT=new Float32Array(n);
+    const isW=(x,y)=>{x=x<0?0:x>G1?G1:x; y=y<0?0:y>G1?G1:y; return grid[y][x].terr==='water'?1:0;};
+    const isH=(x,y)=>{x=x<0?0:x>G1?G1:x; y=y<0?0:y>G1?G1:y; return grid[y][x].terr==='hill'?1:0;};
+    const smooth=f=>f*f*(3-2*f);
     const wx0=-GRID*TW/2, hw=TW/2, hh=TH/2, G1=GRID-1;
     const sharp=f=>{f=(f-0.5)*1.7+0.5; f=f<0?0:f>1?1:f; return f*f*(3-2*f);};
     for(let py=0;py<H;py++){ const wy=(py+0.5)/R;
@@ -142,11 +147,26 @@ const GroundTex=(function(){
         const m=fbm(gx*0.32+50,gy*0.32+80);
         WD[p]=Math.round(Math.max(0,(m-0.56)*0.8)*255); WL[p]=Math.round(Math.max(0,(0.44-m)*0.55)*255);
         BR[p]=Math.max(0,Math.min(255,Math.round(128+((fbm(gx*0.55+9,gy*0.55+3)-0.5)*0.09+(vn(gx*3.1,gy*3.1)-0.5)*0.05)*1000)));
+        // Wasser: weiche, leicht verrauschte Küstenlinie (geringere Auslenkung als Gelände -> Uferkacheln bleiben Land)
+        { const uw=gx-0.5+(fbm(gx*1.6+5,gy*1.6+2)-0.5)*0.5, vw=gy-0.5+(fbm(gx*1.6+12,gy*1.6+40)-0.5)*0.5;
+          const a0=Math.floor(uw), b0=Math.floor(vw), fu=smooth(uw-a0), fv=smooth(vw-b0);
+          const w=(isW(a0,b0)*(1-fu)+isW(a0+1,b0)*fu)*(1-fv)+(isW(a0,b0+1)*(1-fu)+isW(a0+1,b0+1)*fu)*fv;
+          WA[p]=Math.round(w*255); }
+        // Relief: Hügel als sanfte Kuppen + leichtes Gelände-Wellen überall
+        { const hu=gx-0.5+(fbm(gx*1.1,gy*1.1)-0.5)*0.7, hv=gy-0.5+(fbm(gx*1.1+31,gy*1.1+17)-0.5)*0.7;
+          const a0=Math.floor(hu), b0=Math.floor(hv), fu=smooth(hu-a0), fv=smooth(hv-b0);
+          const h=(isH(a0,b0)*(1-fu)+isH(a0+1,b0)*fu)*(1-fv)+(isH(a0,b0+1)*(1-fu)+isH(a0+1,b0+1)*fu)*fv;
+          HT[p]=h*(0.85+fbm(gx*0.9+3,gy*0.9+8)*0.5)+(fbm(gx*0.7+70,gy*0.7+20)-0.5)*0.35; }
       } }
-    ST={W,H,I,J,FX,FY,WD,WL,BR};
+    // Schattierung aus dem Höhengefälle: Licht von oben links (Hänge nach links oben hell, nach rechts unten dunkel)
+    const K=1.8/R;
+    for(let py=1;py<H-1;py++)for(let px=1;px<W-1;px++){ const p=py*W+px; if(I[p]===255)continue;
+      const dx=(HT[p+1]-HT[p-1])*0.5, dy=(HT[p+W]-HT[p-W])*0.5;
+      SH[p]=Math.max(0,Math.min(255,Math.round(128+(dx*0.55+dy*1.0)*K*128))); }
+    ST={W,H,I,J,FX,FY,WD,WL,BR,WA,SH};
   }
   function build(){
-    const {W,H,I,J,FX,FY,WD,WL,BR}=ST;
+    const {W,H,I,J,FX,FY,WD,WL,BR,WA,SH}=ST;
     if(!cvTex){cvTex=document.createElement('canvas');}
     if(cvTex.width!==W||cvTex.height!==H){cvTex.width=W;cvTex.height=H;}
     const g=cvTex.getContext('2d'), img=g.createImageData(W,H), d=img.data;
@@ -160,8 +180,16 @@ const GroundTex=(function(){
       const i0=ri<0?0:ri, j0=rj<0?0:rj, i1=ri+1>G1?G1:ri+1, j1=rj+1>G1?G1:rj+1;
       const a=tc[j0*GRID+i0], b=tc[j0*GRID+i1], c=tc[j1*GRID+i0], e=tc[j1*GRID+i1];
       const fx=FX[p]/255, fy=FY[p]/255, wd=WD[p]/255, wl=WL[p]/255, br=1+(BR[p]-128)/1000;
+      const sh=1+(SH[p]-128)/128*0.55, w=WA[p]/255;
+      // Ufer: nasser Sand kurz vor der Linie, dann Schaumkante, Flachwasser, Tiefwasser
+      const wet=w<0.34?0:w<0.5?(w-0.34)/0.16:1, edge=w<0.46?0:w>0.56?0:1-Math.abs(w-0.51)/0.05;
+      const water=w<0.47?0:w>0.53?1:(w-0.47)/0.06, deep=w<0.55?0:w>0.9?1:(w-0.55)/0.35;
       for(let k=0;k<3;k++){ const top=a[k]+(b[k]-a[k])*fx, bot=c[k]+(e[k]-c[k])*fx; let v=top+(bot-top)*fy;
-        v+=(dry[k]-v)*wd+(lush[k]-v)*wl; d[o+k]=v*br; }
+        v+=(dry[k]-v)*wd+(lush[k]-v)*wl; v*=br*sh;
+        v*=1-0.22*wet;                                                        // nasser, dunklerer Sand
+        const wc=WSHAL[k]+(WDEEP[k]-WSHAL[k])*deep; v+= (wc-v)*water;          // Wasser
+        v+=(WFOAM[k]-v)*edge*0.55;                                            // helle Schaumkante
+        d[o+k]=v; }
       d[o+3]=255;
     }
     g.putImageData(img,0,0);
@@ -200,8 +228,9 @@ function drawGround(x,y){
   if(c.terr==='mountain'){ drawMountain(x,y); return; }   // echte Bergform statt Kasten
   const roadLike = c.type==='road'||c.type==='roadblock';  // Sperre liegt auf der Straße
   if(roadLike && c.terr==='water'){                        // BRÜCKE: Wasser + Brückendeck statt Pflaster
-    const base=td.top[0];
-    const g=terrainBlock(x,y,0,base,shade(base,-0.10),shade(base,-0.26),base);
+    const base=td.top[0], t0=project(x,y), b0=project(x+1,y+1);
+    const g=groundTexOn ? {tt:t0,rt:project(x+1,y),bt:b0,lt:project(x,y+1),cx:(t0.x+b0.x)/2,cy:(t0.y+b0.y)/2,topY:t0.y,lift:0}
+                        : terrainBlock(x,y,0,base,shade(base,-0.10),shade(base,-0.26),base);
     waterDeco(g);
     drawBridge(x,y,g);
     return;
@@ -224,7 +253,7 @@ function drawGround(x,y){
     else if(td.furrow) furrowDeco(g);
     else if(td.trees){ /* Bäume kommen im tiefensortierten Objekt-Pass (drawTreesAt) */ }
     else if(td.rocks){ rockFloorDeco(x,y,g); /* Brocken kommen im Objekt-Pass (drawRocksAt) */ }
-    else if(c.terr==='grass'||c.terr==='meadow'){           // lebendige Bodentextur
+    else if(c.terr==='grass'||c.terr==='meadow'||c.terr==='hill'){   // lebendige Bodentextur
       const s=cam.scale;
       ctx.fillStyle='rgba(54,80,34,.15)';                   // dunkle Tupfer
       for(let i=0;i<3;i++){const rx=(rng2(x*5+i,y*3)-0.5)*TW*0.5*s, ry=(rng2(x*3,y*5+i)-0.5)*TH*0.5*s;
@@ -540,8 +569,7 @@ function render(){
   ground.sort((a,b)=>a.d-b.d);
   for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
     if(c.terr==='water'){
-      waterDiamond(g.x,g.y,1.04,'#3f7d9c');   // verschmolzene Fläche
-      waterBlob(g.x,g.y,1.14,'#3f7d9c');       // weiche, leicht überfließende Küste
+      if(!groundTexOn){ waterDiamond(g.x,g.y,1.04,'#3f7d9c'); waterBlob(g.x,g.y,1.14,'#3f7d9c'); }   // ohne Textur: alte Rauten
       const t=project(g.x,g.y),b=project(g.x+1,g.y+1); waterDeco({cx:(t.x+b.x)/2,cy:(t.y+b.y)/2});
       if(c.school) drawFishSchool((t.x+b.x)/2,(t.y+b.y)/2);
     } else if(c.terr==='mountain' || td.elev>0){ /* erhöht -> Pass 2 (tiefensortiert) */ }
