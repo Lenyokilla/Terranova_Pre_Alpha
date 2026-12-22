@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.31.0 Tempel wieder als klassische Giebeltempel mit gemeinsamer Bauform; Unterschiede nur in Nuancen (dorische/ionische/korinthische Säulen, Anzahl, Größe, Podium oder Stufen, Fries, Giebelschmuck, Statue/Altar/Becken davor)
 //  0.30.0 Tempel: jede Gottheit mit eigener Bauform – Jupiter (Kapitol mit Freitreppe & Quadriga), Juno (Gewölbe mit Apsis im Pfauengarten), Minerva (Ringhalle mit Kolossalstatue), Mars (Türme, Zinnen, Feldzeichen), Neptun (offenes Wasserheiligtum)
 //  0.29.0 Architektur: jeder Bautyp mit eigener Silhouette (Therme mit Gewölbe+Kuppel, Rotunde, Säulenplatz, Wachturm, Tretradkran, Rundmühle …) statt Pyramidendach; Wohnhäuser mit wechselnden Dachformen (Sattel-, Pult-, Flachdach, Altane, Atrium, Dachgarten), Farben und Höhen, Firste folgen der Häuserzeile; Fix: Kornspeicher zeigt wieder Status-Symbole
 //  0.28.0 Geröll (Steinfelder) ist bebaubar: Gebäude, Straßen, Mauern & Aquädukte räumen es weg; Marmor/Eisenerz bleiben Rohstoff-Vorkommen
@@ -56,7 +57,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.30.0';
+const GAME_VERSION='0.31.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
