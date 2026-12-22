@@ -1,21 +1,71 @@
 /* TERRA · render.js */
 // ---- Rendering ----
-// antike Pflasterstraße: unregelmäßige Steinplatten mit Fugen + helle Bordsteine
-function drawRoad(x,y,g){
-  const A=g.tt,B=g.rt,C=g.bt,D=g.lt, n=3, s=cam.scale;
-  const P=(u,v)=>{const t=lerp(A,B,u),b=lerp(D,C,u);return lerp(t,b,v);};
-  const node=(i,j)=>{let p=P(i/n,j/n);
-    if(i>0&&i<n&&j>0&&j<n){p={x:p.x+(rng2(x*9+i,y*9+j)-0.5)*5*s, y:p.y+(rng2(x*9+i+50,y*9+j)-0.5)*2.5*s};}
-    return p;};
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-    const a=node(i,j),b=node(i+1,j),c=node(i+1,j+1),d=node(i,j+1);
-    const t=0.72+rng2(x*7+i,y*7+j)*0.45;
-    ctx.fillStyle='rgb('+((150*t)|0)+','+((142*t)|0)+','+((122*t)|0)+')';
-    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='rgba(70,60,44,.5)';ctx.lineWidth=1;ctx.stroke();
+// ---- Antike Pflasterstraße (Caesar-III-Stil) ----
+// Vorgerenderte Kachel-Sprites je Nachbar-Maske (wo grenzt Straße an?) und Steinmuster-Variante:
+// unregelmäßige Basaltplatten mit Licht-/Schattenkante, Fahrspuren in Laufrichtung, Bordsteine NUR an
+// Außenkanten (Straßen verschmelzen nahtlos), Gras in den Randfugen, Schnee im Winter.
+const RoadSprites=(function(){
+  const RS=3, PAD=4, W=TW+PAD*2, H=TH+PAD*2, cache=new Map();
+  function rnd(seed){ let v=(seed*7919+1013)%2147483647; if(v<=0)v+=2147483646; return ()=>{ v=(v*16807)%2147483647; return v/2147483647; }; }
+  // Diamant-Ecken im Sprite (Welt-px): oben, rechts, unten, links
+  const T={x:W/2,y:PAD}, R={x:W/2+TW/2,y:PAD+TH/2}, B={x:W/2,y:PAD+TH}, L={x:W/2-TW/2,y:PAD+TH/2};
+  const P=(u,v)=>{ const a=lerp(T,R,u), b=lerp(L,B,u); return lerp(a,b,v); };   // u: entlang +x, v: entlang +y
+  function build(mask,variant,snow){
+    const c=document.createElement('canvas'); c.width=W*RS; c.height=H*RS; const g=c.getContext('2d'); g.scale(RS,RS);
+    const r=rnd(variant*101+mask*7+3);
+    const poly=(pts)=>{ g.beginPath(); g.moveTo(pts[0].x,pts[0].y); for(let i=1;i<pts.length;i++) g.lineTo(pts[i].x,pts[i].y); g.closePath(); };
+    // Fugen-/Kiesbett
+    g.fillStyle='#7d7262'; poly([T,R,B,L]); g.fill();
+    // Platten: 4×4 verzerrtes Raster, jeder Stein leicht eingerückt -> sichtbare Fugen
+    const n=4, node=[];
+    for(let j=0;j<=n;j++){ node[j]=[]; for(let i=0;i<=n;i++){ let u=i/n, v=j/n;
+      if(i>0&&i<n) u+=(r()-0.5)*0.11; if(j>0&&j<n) v+=(r()-0.5)*0.11; node[j][i]=[u,v]; } }
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const q=[node[j][i],node[j][i+1],node[j+1][i+1],node[j+1][i]].map(([u,v])=>P(u,v));
+      const cx=(q[0].x+q[1].x+q[2].x+q[3].x)/4, cy=(q[0].y+q[1].y+q[2].y+q[3].y)/4;
+      const ins=q.map(p=>({x:cx+(p.x-cx)*0.86, y:cy+(p.y-cy)*0.82}));
+      const t=0.80+r()*0.32, warm=r()<0.3;
+      const base=[(warm?150:138)*t,(warm?138:134)*t,(warm?118:122)*t];
+      g.fillStyle='rgb('+(base[0]|0)+','+(base[1]|0)+','+(base[2]|0)+')'; poly(ins); g.fill();
+      g.strokeStyle='rgba(255,250,235,.28)'; g.lineWidth=0.7;                         // Lichtkante oben links
+      g.beginPath(); g.moveTo(ins[3].x,ins[3].y); g.lineTo(ins[0].x,ins[0].y); g.lineTo(ins[1].x,ins[1].y); g.stroke();
+      g.strokeStyle='rgba(30,24,16,.38)';                                              // Schattenkante unten rechts
+      g.beginPath(); g.moveTo(ins[1].x,ins[1].y); g.lineTo(ins[2].x,ins[2].y); g.lineTo(ins[3].x,ins[3].y); g.stroke();
+      if(r()<0.35){ g.fillStyle='rgba(40,32,22,.18)'; g.beginPath(); g.ellipse(cx+(r()-0.5)*3,cy+(r()-0.5)*1.5,1.6,0.8,0,0,7); g.fill(); }   // Fleck/Abnutzung
+    }
+    // Fahrspuren in Laufrichtung (Wagenrillen)
+    const ax=(mask&2)||(mask&8), ay=(mask&1)||(mask&4);
+    g.strokeStyle='rgba(40,32,22,.16)'; g.lineWidth=1.1;
+    if(ax||(!ax&&!ay)) for(const v of [0.38,0.62]){ const a=P(0,v), b=P(1,v); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); }
+    if(ay) for(const u of [0.38,0.62]){ const a=P(u,0), b=P(u,1); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); }
+    // Bordsteine + Gras an Kanten ohne Nachbarstraße. Bits: 1=NO(y-1) 2=SO(x+1) 4=SW(y+1) 8=NW(x-1)
+    const edges=[[1,T,R],[2,R,B],[4,B,L],[8,L,T]];
+    for(const [bit,A,C] of edges){ if(mask&bit) continue;
+      const m={x:(T.x+B.x)/2,y:(T.y+B.y)/2}, inA=lerp(A,m,0.10), inC=lerp(C,m,0.10);
+      g.fillStyle='#b9ae96'; poly([A,C,inC,inA]); g.fill();                             // Bordstein-Band
+      g.strokeStyle='rgba(60,50,36,.45)'; g.lineWidth=0.6;
+      for(let k=1;k<6;k++){ const p=lerp(A,C,k/6), q=lerp(inA,inC,k/6); g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(q.x,q.y); g.stroke(); }   // Stoßfugen
+      g.strokeStyle='rgba(255,250,235,.35)'; g.lineWidth=0.6; g.beginPath(); g.moveTo(inA.x,inA.y); g.lineTo(inC.x,inC.y); g.stroke();
+      g.strokeStyle='rgba(40,30,18,.40)'; g.lineWidth=0.9; g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(C.x,C.y); g.stroke();   // Außenkante
+      for(let k=0;k<5;k++){ const p=lerp(A,C,0.1+r()*0.8);                             // Grasbüschel in der Randfuge
+        g.strokeStyle=r()<0.5?'rgba(84,116,48,.85)':'rgba(110,140,62,.85)'; g.lineWidth=0.6;
+        for(let t=0;t<3;t++){ g.beginPath(); g.moveTo(p.x+(t-1)*0.6,p.y); g.lineTo(p.x+(t-1)*1.0+(r()-0.5),p.y-1.6-r()*1.2); g.stroke(); } }
+    }
+    if(snow>0){ g.globalCompositeOperation='source-atop'; g.fillStyle='rgba(236,240,244,'+(0.55*snow/4).toFixed(2)+')'; poly([T,R,B,L]); g.fill();
+      g.fillStyle='rgba(250,252,255,'+(0.5*snow/4).toFixed(2)+')'; for(let k=0;k<30;k++){ const p=P(r(),r()); g.beginPath(); g.ellipse(p.x,p.y,1.5+r()*2,0.8+r(),0,0,7); g.fill(); } }
+    return c;
   }
-  ctx.strokeStyle='rgba(228,219,193,.55)';ctx.lineWidth=Math.max(1,1.2*s);     // Bordsteine
-  ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.lineTo(B.x,B.y);ctx.lineTo(C.x,C.y);ctx.lineTo(D.x,D.y);ctx.closePath();ctx.stroke();
+  function get(mask,variant,snow){ const k=mask+'|'+variant+'|'+snow; let c=cache.get(k);
+    if(!c){ if(cache.size>200) cache.clear(); c=build(mask,variant,snow); cache.set(k,c); } return c; }
+  return {get, W, H, PAD};
+})();
+function roadNbr(x,y){ if(!inBounds(x,y))return false; const t=grid[y][x].type; return t==='road'||t==='roadblock'||t==='gate'; }
+function drawRoad(x,y,g){
+  const s=cam.scale;
+  const mask=(roadNbr(x,y-1)?1:0)|(roadNbr(x+1,y)?2:0)|(roadNbr(x,y+1)?4:0)|(roadNbr(x-1,y)?8:0);
+  const win=(typeof winterAmount==='function')?winterAmount(tickCount):0;
+  const sp=RoadSprites.get(mask,((x*7+y*13)%4+4)%4,Math.round(win*4));
+  ctx.drawImage(sp, g.tt.x-(RoadSprites.W/2)*s, g.tt.y-RoadSprites.PAD*s, RoadSprites.W*s, RoadSprites.H*s);
 }
 // ---- Brücke: Steindeck über Wasser ---------------------------------------
 // Eine Brücke ist eine Straße (type='road') auf einer Wasserkachel. Sie wird
@@ -464,31 +514,64 @@ function drawFishSchool(cx,cy){const s=cam.scale;
     ctx.fillStyle='rgba(150,190,205,0.8)';ctx.beginPath();ctx.ellipse(fx,fy,1.7*s,0.8*s,a,0,7);ctx.fill();
     ctx.fillStyle='rgba(60,90,105,0.7)';ctx.beginPath();ctx.ellipse(fx-Math.cos(a)*1.4*s,fy-Math.sin(a)*0.8*s,0.7*s,0.5*s,a,0,7);ctx.fill(); }
 }
+// Bewohner/Läufer: Figur mit Blickrichtung, Gelenk-Beinen, Sandalen, schattierter Tunika (Frauen: lange Stola
+// + Kopftuch), Gürtel/Umhang in Dienstfarbe, Armen mit Händen, Gesicht mit Haar. Träger halten die Last mit einer Hand.
+const WALK_SKIN=['#e0b994','#caa07a','#b98a63','#9c7050'], WALK_HAIR=['#2e2016','#4a3220','#6e4a2a','#8a8278','#1e1610'];
+const WALK_TUNIC=['#dccfb4','#c9b591','#b8a27a','#a8b0a0','#c4a888','#d8c8a8'];
 function drawWalker(w,gx,gy){
   const s=cam.scale*1.2;
   if(w.kind==='boat'){ drawBoat(w,gx,gy,s); return; }
   const td=TERR[grid[Math.floor(gy)]?.[Math.floor(gx)]?.terr]||TERR.grass, e=td.elev;
   const p=project(gx+0.5,gy+0.5), g0=p.y-e*STEP*s;
-  if(w.ph===undefined){w.ph=Math.random()*6.283; w.sk=['#caa07a','#b98a63','#d8b48c'][(Math.random()*3)|0]; w.tu=Math.random()<0.5;}
-  const sw=Math.sin(animT*9+w.ph), bob=Math.abs(Math.cos(animT*9+w.ph))*0.8*s;
-  ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(p.x,g0,4.6*s,2.2*s,0,0,7);ctx.fill();   // Schatten
-  const hipY=g0-6.5*s+bob, headY=g0-11.5*s+bob;
-  ctx.lineCap='round';
-  ctx.strokeStyle='#5b4636';ctx.lineWidth=Math.max(1.2,1.5*s);                                        // Beine
-  ctx.beginPath();ctx.moveTo(p.x,hipY);ctx.lineTo(p.x+sw*2.3*s,g0);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(p.x,hipY);ctx.lineTo(p.x-sw*2.3*s,g0);ctx.stroke();
-  const tunic=w.tu?'#daccb0':'#c9b591';                                                               // Tunika
-  ctx.fillStyle=tunic;ctx.beginPath();
-  ctx.moveTo(p.x-2.4*s,hipY+0.5*s);ctx.lineTo(p.x+2.4*s,hipY+0.5*s);ctx.lineTo(p.x+1.6*s,headY+2.4*s);ctx.lineTo(p.x-1.6*s,headY+2.4*s);ctx.closePath();ctx.fill();
-  ctx.strokeStyle=shade(tunic,-0.3);ctx.lineWidth=Math.max(1,0.8*s);                                  // Gürtel
-  ctx.beginPath();ctx.moveTo(p.x-2*s,hipY-0.8*s);ctx.lineTo(p.x+2*s,hipY-0.8*s);ctx.stroke();
-  ctx.strokeStyle=shade(tunic,-0.12);ctx.lineWidth=Math.max(1.1,1.3*s);                               // Arme (gegengleich)
-  ctx.beginPath();ctx.moveTo(p.x,headY+3.2*s);ctx.lineTo(p.x-sw*1.7*s,hipY+1*s);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(p.x,headY+3.2*s);ctx.lineTo(p.x+sw*1.7*s,hipY+1*s);ctx.stroke();
-  ctx.fillStyle=w.sk;ctx.beginPath();ctx.arc(p.x,headY,2*s,0,7);ctx.fill();                            // Kopf
-  ctx.fillStyle='#3b2a1c';ctx.beginPath();ctx.arc(p.x,headY-0.7*s,2*s,Math.PI,0);ctx.closePath();ctx.fill(); // Haar
-  drawLoad(w,p.x,headY-3.2*s,s);                                                                       // Last auf dem Kopf
-  ctx.lineCap='butt';
+  if(w.ph===undefined){ const R=Math.random;
+    w.ph=R()*6.283; w.sk=WALK_SKIN[(R()*4)|0]; w.hr=WALK_HAIR[(R()*5)|0]; w.tc=WALK_TUNIC[(R()*6)|0];
+    w.fem = w.service==='market' ? R()<0.7 : (!w.cargo && !w.service && R()<0.35);
+    w.tu=R()<0.5; }
+  const sdx=(w.dx||0)-(w.dy||0); if(sdx!==0) w.face=sdx>0?1:-1; const f=w.face||1;   // Blickrichtung (Bildschirm)
+  const moving=(w.dx||w.dy)?1:0.25;
+  const ph=animT*9+w.ph, sw=Math.sin(ph)*moving, bob=Math.abs(Math.cos(ph))*0.7*s*moving;
+  ctx.fillStyle='rgba(0,0,0,.24)';ctx.beginPath();ctx.ellipse(p.x+0.8*s,g0,4.2*s,1.9*s,0,0,7);ctx.fill();   // Schatten
+  const X=p.x, hipY=g0-6.3*s+bob, shY=g0-10.4*s+bob, headY=g0-12.6*s+bob;
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  const skinD=shade(w.sk,-0.22), tun=w.tc, tunL=shade(tun,0.10), tunD=shade(tun,-0.22);
+  const carry = !!(w.cargo||w.kind==='settler'||w.service==='market'||w.service==='water');
+  // Beine (Oberschenkel -> Knie -> Fuß), hinteres Bein dunkler
+  const leg=(phase,col)=>{ const fx=X+phase*2.6*s, kx=X+phase*1.6*s+f*0.5*s, ky=hipY+(g0-hipY)*0.5-Math.max(0,-phase)*0.6*s;
+    ctx.strokeStyle=col; ctx.lineWidth=Math.max(1.1,1.35*s);
+    ctx.beginPath(); ctx.moveTo(X,hipY); ctx.lineTo(kx,ky); ctx.lineTo(fx,g0-0.4*s); ctx.stroke();
+    ctx.fillStyle='#4a3424'; ctx.beginPath(); ctx.ellipse(fx+f*0.5*s,g0-0.2*s,1.1*s,0.55*s,0,0,7); ctx.fill(); };   // Sandale
+  if(!w.fem){ leg(-sw,skinD); leg(sw,w.sk); }
+  else { ctx.fillStyle='#4a3424'; for(const ph2 of [-sw,sw]){ ctx.beginPath(); ctx.ellipse(X+ph2*1.4*s+f*0.4*s,g0-0.3*s,1.1*s,0.55*s,0,0,7); ctx.fill(); } }
+  // hinterer Arm (hinter dem Körper)
+  const armBack = carry ? null : -sw;
+  if(armBack!==null){ ctx.strokeStyle=skinD; ctx.lineWidth=Math.max(1,1.1*s);
+    ctx.beginPath(); ctx.moveTo(X-f*0.6*s,shY+0.6*s); ctx.lineTo(X-f*0.4*s+armBack*1.6*s,hipY+0.6*s); ctx.stroke(); }
+  // Körper: Tunika (Mann, knielang) bzw. Stola (Frau, knöchellang), Lichtseite links
+  const hemY = w.fem ? g0-0.9*s : hipY+2.6*s, hemW = w.fem ? 2.9*s : 2.6*s;
+  ctx.fillStyle=tun; ctx.beginPath();
+  ctx.moveTo(X-1.9*s,shY); ctx.lineTo(X+1.9*s,shY); ctx.lineTo(X+hemW+sw*0.3*s,hemY); ctx.lineTo(X-hemW+sw*0.3*s,hemY); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=tunD; ctx.beginPath(); ctx.moveTo(X+0.4*s,shY); ctx.lineTo(X+1.9*s,shY); ctx.lineTo(X+hemW+sw*0.3*s,hemY); ctx.lineTo(X+0.6*s,hemY); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle=tunL; ctx.lineWidth=Math.max(0.8,0.6*s); ctx.beginPath(); ctx.moveTo(X-1.2*s,shY+1*s); ctx.lineTo(X-1.8*s+sw*0.2*s,hemY-0.5*s); ctx.stroke();   // Faltenlicht
+  ctx.strokeStyle=w.color||shade(tun,-0.4); ctx.lineWidth=Math.max(1,0.9*s);                                        // Gürtel in Dienstfarbe
+  ctx.beginPath(); ctx.moveTo(X-1.9*s,hipY-0.6*s); ctx.lineTo(X+1.9*s,hipY-0.6*s); ctx.stroke();
+  if(w.service && !w.fem){ ctx.fillStyle=w.color||'#8a5a3a'; ctx.beginPath();                                        // kurzer Umhang (Dienstläufer)
+    ctx.moveTo(X-2.1*s,shY-0.3*s); ctx.lineTo(X+2.1*s,shY-0.3*s); ctx.lineTo(X+1.2*s-f*1*s,shY+3.6*s); ctx.lineTo(X-1.2*s-f*1*s,shY+3.6*s); ctx.closePath(); ctx.fill(); }
+  // Kopf: Hals, Gesicht, Nase in Blickrichtung, Haar bzw. Kopftuch
+  ctx.fillStyle=w.sk; ctx.fillRect(X-0.6*s,headY+1.2*s,1.2*s,1.4*s);
+  ctx.beginPath(); ctx.arc(X,headY,1.9*s,0,7); ctx.fill();
+  ctx.fillStyle=skinD; ctx.beginPath(); ctx.arc(X,headY,1.9*s,-Math.PI/2*f+(f>0?Math.PI:0),Math.PI/2*f+(f>0?Math.PI:0)); ctx.fill();   // Schattenseite (vom Licht abgewandt)
+  ctx.fillStyle=w.sk; ctx.beginPath(); ctx.arc(X+f*1.9*s,headY+0.3*s,0.45*s,0,7); ctx.fill();                       // Nase
+  if(w.fem){ ctx.fillStyle=w.tu?'#a85a4a':'#d8cfb8'; ctx.beginPath(); ctx.arc(X-f*0.2*s,headY-0.4*s,2.2*s,Math.PI*0.95,Math.PI*2.05); ctx.lineTo(X-f*2.2*s,headY+2.6*s); ctx.closePath(); ctx.fill(); }   // Kopftuch
+  else { ctx.fillStyle=w.hr; ctx.beginPath(); ctx.arc(X-f*0.25*s,headY-0.5*s,2.0*s,Math.PI,0); ctx.lineTo(X-f*2*s,headY+0.6*s); ctx.closePath(); ctx.fill(); }
+  // vorderer Arm: schwingt beim Gehen bzw. hält die Last auf dem Kopf
+  ctx.strokeStyle=w.sk; ctx.lineWidth=Math.max(1,1.15*s);
+  if(carry){ ctx.beginPath(); ctx.moveTo(X+f*0.8*s,shY+0.4*s); ctx.lineTo(X+f*2.2*s,shY-1.6*s); ctx.lineTo(X+f*1.2*s,headY-2.6*s); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.moveTo(X+f*0.6*s,shY+0.6*s); ctx.lineTo(X+f*0.4*s+sw*1.8*s,hipY+0.8*s); ctx.stroke();
+    ctx.fillStyle=w.sk; ctx.beginPath(); ctx.arc(X+f*0.4*s+sw*1.8*s,hipY+1*s,0.6*s,0,7); ctx.fill(); }
+  if(w.kind==='settler'){ ctx.strokeStyle='#6e4a2a'; ctx.lineWidth=Math.max(1,0.8*s);                               // Wanderstab
+    ctx.beginPath(); ctx.moveTo(X-f*2.2*s,shY-1.6*s); ctx.lineTo(X-f*2.6*s+sw*0.5*s,g0); ctx.stroke(); }
+  drawLoad(w,X,headY-3.2*s,s);                                                                              // Last auf dem Kopf
+  ctx.lineCap='butt'; ctx.lineJoin='miter';
 }
 // Fischerboot: kleiner Kahn mit Angler, leichtes Schaukeln + Kielwasser
 function drawBoat(w,gx,gy,s){
