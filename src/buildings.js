@@ -3407,3 +3407,47 @@ function drawRuin(gx, gy, baseLift) {
       ctx.arc(q.x + tt * (6 + 26 * ENV.wind) * s + Math.sin(tt * 6 + i) * 2 * s, q.y - tt * 40 * s, (2 + tt * 7) * s, 0, 7); ctx.fill(); } }
   return { cx: c.cx, topY: P(0.5, 0.5, wallH).y };
 }
+
+
+// ============================================================
+//  SEUCHE & VERFALL (sichtbare Zustände)
+// ============================================================
+// Seuche: fahlgrüne Miasma-Schwaden, gelbes Warntuch am Fenster, ein Kranker liegt vor dem Haus
+function drawPlague(gx, gy) {
+  const t = grid[gy][gx], s = cam.scale, e = ((TERR[t.terr] || TERR.grass).elev || 0) * STEP * s;
+  const H = (typeof _occH === 'function') ? _occH(t.type, t) : 30, p = project(gx + 0.5, gy + 0.5), cx = p.x, base = p.y - e;
+  const f = project(gx + 0.6, gy + 0.96), fy = f.y - e - H * 0.45 * s, fl = Math.sin(animT * 2.5 + gx) * 0.8 * s;   // gelbes Tuch
+  ctx.fillStyle = '#d8b630'; ctx.beginPath(); ctx.moveTo(f.x, fy); ctx.lineTo(f.x + 4 * s, fy + 0.6 * s); ctx.lineTo(f.x + 4 * s + fl, fy + 5 * s); ctx.lineTo(f.x + fl * 0.5, fy + 4.5 * s); ctx.closePath(); ctx.fill();
+  const q = project(gx + 0.55, gy + 1.08), qy = q.y - e;                                          // Kranker auf einer Matte
+  ctx.fillStyle = '#8a7a5a'; ctx.beginPath(); ctx.ellipse(q.x, qy, 5 * s, 1.8 * s, 0.15, 0, 7); ctx.fill();
+  ctx.fillStyle = '#d8cfb8'; ctx.beginPath(); ctx.ellipse(q.x + 0.5 * s, qy - 0.8 * s, 3.4 * s, 1.2 * s, 0.15, 0, 7); ctx.fill();
+  ctx.fillStyle = '#c8a07a'; ctx.beginPath(); ctx.arc(q.x - 3 * s, qy - 1.3 * s, 1.2 * s, 0, 7); ctx.fill();
+}
+// Verfall (Einsturzgefahr): Risse im Mauerwerk, bröckelnde Ecke, gelegentlich rieselnder Staub
+function drawDecay(gx, gy) {
+  const t = grid[gy][gx], s = cam.scale, e = ((TERR[t.terr] || TERR.grass).elev || 0) * STEP * s;
+  const H = (typeof _occH === 'function') ? _occH(t.type, t) : 30;
+  const P = (u, v, h) => { const p = project(gx + u, gy + v); return { x: p.x, y: p.y - e - h * s }; };
+  const R = (i) => rng2(gx * 19 + i * 5, gy * 23 + i * 11);
+  ctx.strokeStyle = 'rgba(40,28,18,.7)'; ctx.lineWidth = Math.max(0.7, 0.55 * s); ctx.lineJoin = 'round';
+  for (let k = 0; k < 3; k++) {                                       // Zickzack-Risse auf beiden Sichtwänden
+    const se = k % 2 === 1, u = 0.2 + R(k) * 0.6, h0 = H * (0.25 + R(k + 5) * 0.4);
+    let p = se ? P(0.94, u, h0) : P(u, 0.94, h0); ctx.beginPath(); ctx.moveTo(p.x, p.y);
+    for (let j = 0; j < 4; j++) { p = { x: p.x + (R(k * 7 + j) - 0.5) * 3 * s, y: p.y - (2.5 + R(k * 9 + j) * 2) * s }; ctx.lineTo(p.x, p.y); }
+    ctx.stroke(); }
+  const c = P(0.94, 0.94, H * 0.62);                                  // abgebrochene Ecke
+  ctx.fillStyle = 'rgba(60,44,30,.55)'; ctx.beginPath(); ctx.moveTo(c.x - 3 * s, c.y); ctx.lineTo(c.x, c.y + 2 * s); ctx.lineTo(c.x + 3 * s, c.y - 0.5 * s); ctx.lineTo(c.x, c.y - 3 * s); ctx.closePath(); ctx.fill();
+  const ph = (animT * 0.25 + R(30)) % 1;                              // Staub rieselt
+  if (ph < 0.3) { const d = P(0.94, 0.94, 0); ctx.fillStyle = 'rgba(190,175,150,' + (0.5 * (1 - ph / 0.3)).toFixed(2) + ')';
+    for (let i = 0; i < 6; i++) ctx.fillRect(c.x + (R(40 + i) - 0.5) * 4 * s, c.y + ph / 0.3 * (d.y - c.y) * (0.3 + R(50 + i) * 0.7), 0.8 * s, 0.8 * s); }
+}
+
+// Miasma-Schwaden über einem Seuchenhaus (eigener Durchgang über den Dächern, damit sie nicht verdeckt werden)
+const _sickTiles = [];
+function drawMiasma(gx, gy) {
+  const t = grid[gy][gx], s = cam.scale, e = ((TERR[t.terr] || TERR.grass).elev || 0) * STEP * s;
+  const H = (typeof _occH === 'function') ? _occH(t.type, t) : 30, p = project(gx + 0.5, gy + 0.5);
+  for (let i = 0; i < 10; i++) { const tt = (animT * 0.1 + i / 10) % 1, a = i / 10 * Math.PI * 2 + animT * 0.25;
+    const x = p.x + Math.cos(a) * (8 + tt * 10) * s + tt * ENV.wind * 12 * s, y = p.y - e - H * 0.75 * s - tt * 22 * s + Math.sin(a) * 4 * s;
+    ctx.fillStyle = 'rgba(140,165,80,' + (0.3 * Math.sin(tt * Math.PI)).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(x, y, (6 + tt * 9) * s, (3 + tt * 4.5) * s, 0, 0, 7); ctx.fill(); }
+}

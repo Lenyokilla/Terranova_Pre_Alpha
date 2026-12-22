@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.20.0 Seuchen & Verfall: Seuchenausbruch statt Einzeltod (Miasma, Warntuch, Kranke), Ausbreitung auf ungeschützte Nachbarhäuser, Arzt heilt schneller; Verfall sichtbar (Risse, bröckelnde Ecke, Staub) vor dem Einsturz zur Ruine
 //  0.19.0 Aufgaben & Ränge: 20 Ziele in einer Kette mit Denar-Belohnungen, 7 Ränge (Siedlungsvorsteher … Imperator), 🎯-Fenster, Aufgaben auch im Statistikfenster; alte Spielstände werden still abgeglichen
 //  0.18.0 Brände: Feuer brennt sichtbar (Flammen, Ruß, Funken, Rauchsäule, nachts helles Feuerlicht), springt auf Nachbarn über, Feuerwache schickt Löschtrupps, Feuerwehrleute löschen im Vorbeigehen; abgebrannte/eingestürzte Gebäude werden zu Ruinen (schwelen, mindern Attraktivität, abreißbar)
 //  0.17.1 Licht: Gebäude und Bäume am Feuer verdecken mit ihrer echten Silhouette (Maske) statt mit Kastenformen; Streiflicht nur innerhalb der Silhouette; Lichtkarte in voller Auflösung
@@ -44,7 +45,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.19.0';
+const GAME_VERSION='0.20.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -161,6 +162,8 @@ const FIRE_SPREAD=0.07;     // Chance/Tick, dass ein Brand auf ein Nachbargebäu
 const FIREHOUSE_REACH=6;    // Löschtrupps der Feuerwache rücken bis hierhin aus
 const FIRE_CHANCE=0.0018;   // Wahrscheinlichkeit/Tick für Brand (nach Warnung + Schonfrist)
 const COLLAPSE_CHANCE=0.0012;// Wahrscheinlichkeit/Tick für Einsturz (nach Warnung + Schonfrist)
+const PLAGUE_TICKS=70;       // so lange wütet eine Seuche in einem Haus (Arzt verkürzt stark)
+const PLAGUE_SPREAD=0.035;   // Chance/Tick, dass sie auf ein ungeschütztes Nachbarhaus (≤2 Felder) übergreift
 const PLAGUE_CHANCE=0.0014; // Wahrscheinlichkeit/Tick für einen Seuchen-Toten in einem ungesunden Haus (nach Warnung + Schonfrist)
 // ---- Arbeitskräfte (global, ohne Straße): Gebäude -> [benötigte Arbeiter, Priorität (klein=zuerst)] ----
 const LABOR={ well:[1,0], market:[2,1], grainfield:[1,1], farm:[2,1], mill:[2,1], bakery:[2,1], fisher:[2,1], orchard:[1,1], vegfarm:[1,1], livestock:[2,1], forum:[2,2], firehouse:[1,2], engineer:[1,2], pottery:[2,3], claypit:[1,3], woodcutter:[1,3], quarry:[2,3], marblequarry:[2,3], workshop:[2,3],

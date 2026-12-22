@@ -539,6 +539,7 @@ function renderPanel(){
   const {x,y}=selectedTile;
   const d=describeTile(x,y);
   const tt=grid[y][x];
+  if(tt.sick>0){ d.warns=d.warns||[]; d.warns.unshift('🤒 Seuche im Haus! Bewohner sterben oder fliehen – ein Arzt in Reichweite heilt schneller, Therme + Arzt schützen die Nachbarn.'); }
   if(tt.burning>0){ d.warns=d.warns||[]; d.warns.unshift('🔥 Brennt! Noch etwa '+tt.burning+' Ticks bis zur Ruine – eine Feuerwache in '+FIREHOUSE_REACH+' Feldern schickt Löschtrupps.'); }
   if(BUILD[tt.type]&&BUILD[tt.type].jobs){                       // globale Arbeitskräfte
     d.rows.push({k:'Arbeitskräfte', v: tt.staffed?('besetzt ('+BUILD[tt.type].jobs+')'):'keine', cls: tt.staffed?'ok':'bad'});

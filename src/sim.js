@@ -438,11 +438,19 @@ function tick(){
     else { h.rP=(h.rP||0)+1;
       if(h.rP>=RISK_GRACE){ h.plagueRisk=true;
         const ch = PLAGUE_CHANCE*(h.barber>0?0.5:1);          // Barbier halbiert die Seuchengefahr
-        if(h.rP>=RISK_GRACE+RISK_FUSE && Math.random()<ch){
-          h.res--; h.rP=RISK_GRACE;                           // ein Bewohner erliegt der Seuche; der Druck bleibt bestehen
-          if(typeof flash==='function')flash('🤒 Seuche: ein Bewohner ist erkrankt und gestorben!');
+        if(h.rP>=RISK_GRACE+RISK_FUSE && Math.random()<ch && !(h.sick>0)){
+          h.sick=PLAGUE_TICKS; h.rP=RISK_GRACE;               // Ausbruch!
+          if(typeof fireNews==='function') fireNews('🤒 Seuche bricht aus! Therme, Arzt und Barbier schützen die Nachbarschaft');
         }
       }
+    }
+    // laufende Seuche: Bewohner sterben oder fliehen, die Krankheit greift auf ungeschützte Nachbarn über; ein Arzt heilt schneller
+    if(h.sick>0){
+      h.sick -= (h.doctor>0 ? 3 : 1);
+      if(h.res>0 && Math.random()<0.06) h.res--;
+      if(Math.random()<PLAGUE_SPREAD){ const nx=x+((Math.random()*5)|0)-2, ny=y+((Math.random()*5)|0)-2;
+        if(inBounds(nx,ny)){ const n=grid[ny][nx]; if(n.type==='house' && !(n.sick>0) && n.res>0 && !(n.bath>0&&n.doctor>0) && Math.random()<(n.barber>0?0.5:1)) n.sick=PLAGUE_TICKS; } }
+      if(h.sick<=0){ h.sick=0; h.rP=0; }
     }
     pop+=h.res;
   }
