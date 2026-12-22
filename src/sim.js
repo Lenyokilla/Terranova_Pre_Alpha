@@ -1,7 +1,8 @@
 /* TERRA · sim.js */
 // ---- Simulation ----
 function neighbors(x,y){return [[x,y-1],[x+1,y],[x,y+1],[x-1,y]];}
-function riskable(tp){return tp==='house'||tp==='market'||tp==='forum'||tp==='pottery'||tp==='workshop'||tp==='claypit'||tp==='mill'||tp==='farm'||tp==='bakery'||tp==='oilpress'||tp==='winery'||tp==='weavery'||tp==='smithy'||tp==='olivegrove'||tp==='vineyard'||tp==='pasture'||tp==='orchard'||tp==='vegfarm'||tp==='livestock';}
+// Brand-/Einsturzgefahr nur für echte Gebäude – Haine, Weinberge, Weiden, Gärten und Gruben können weder brennen noch einstürzen
+function riskable(tp){return tp==='house'||tp==='market'||tp==='forum'||tp==='pottery'||tp==='workshop'||tp==='mill'||tp==='farm'||tp==='bakery'||tp==='oilpress'||tp==='winery'||tp==='weavery'||tp==='smithy'||tp==='livestock';}
 function roadish(x,y){ const b=grid[y][x].type; return b==='road'||b==='roadblock'; }   // Träger/Siedler queren Sperren
 function adjRoad(x,y){return neighbors(x,y).find(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].type==='road');}
 // Mehrfeld-Gebäude: eine Footprint-Kachel ist "Sklave", wenn sie zu einem Anker
@@ -397,7 +398,8 @@ function tick(){
   if(typeof tickRaids==='function') tickRaids();   // Barbarenüberfälle
   // Gefahren: Brand & Einsturz (Abdeckung durch Feuerwache / Bauingenieur)
   const fh=[]; for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x]; if(t.type==='firehouse'&&t.staffed) fh.push([x,y]); if(t.smolder>0)t.smolder--; if(t.charred>0)t.charred--; }
-  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x]; if(!riskable(t.type))continue;
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x];
+    if(!riskable(t.type)){ if(t.fireRisk||t.collapseRisk||t.burning>0){ t.fireRisk=false; t.collapseRisk=false; t.burning=0; t.rF=0; t.rC=0; } continue; }   // alte Warnungen auf Feldern/Hainen löschen
     if(t.burning>0){                                                    // brennt gerade
       t.burning--;
       const near=fh.some(([fx,fy])=>Math.max(Math.abs(fx-x),Math.abs(fy-y))<=FIREHOUSE_REACH);

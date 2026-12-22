@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.27.1 Fix: Olivenhaine, Weinberge, Weiden, Obsthaine, Gemüsegärten und Lehmgruben können nicht mehr brennen oder einstürzen (alte Warnungen werden gelöscht)
 //  0.27.0 Wasserleitung: Reservoir (am Wasser), Aquäduktbögen (per Ziehen, mit fließendem Kanal), Brunnenhaus versorgt Häuser in 5 Feldern dauerhaft mit Wasser
 //  0.26.0 Atmosphäre: Klangkulisse (Hämmern aus Werkstätten, Marktgewirr, Arena-Jubel, Vogelgezwitscher, Grillen nachts, Knistern bei Bränden – je nach Nähe und Tageszeit), Sternenhimmel und Mond mit Phasen (Vollmond hellt die Nacht auf)
 //  0.25.0 Technik: 3 Speicherplätze + Autosave (alle 3 Min.) mit Übersicht (Jahr/Einwohner/Geld/Datum), Leistungsmodus ⚡ Auto / 💎 Hoch / 🔋 Sparsam (30 fps, weniger Effekte; Auto schaltet bei Überlast selbst), Offline-Spiel (alle Dateien vorab gecacht, 3,5 s Netz-Zeitlimit)
@@ -52,7 +53,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.27.0';
+const GAME_VERSION='0.27.1';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
