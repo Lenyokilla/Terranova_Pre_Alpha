@@ -255,12 +255,27 @@ function templeColumn(A, u, v, h0, h1, T) {
 }
 function templeAltar(A, u, v, seed) { const { s, P } = A; A.box(u - 0.045, v - 0.045, u + 0.045, v + 0.045, 0, 5, '#e0d4b8'); const p = P(u, v, 5);
   ctx.fillStyle = 'rgba(255,170,60,' + (0.65 + 0.3 * Math.sin(animT * 7 + seed)).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.6 * s, 1.5 * s, 2.3 * s, 0, 0, 7); ctx.fill(); if (!SILH) steam(p.x, p.y - 3 * s, s * 0.5, seed); }
+// Zeichenhelfer mit vertauschten Achsen: der Bau wird an der Kachel-Diagonale gespiegelt, die Schauseite (u = 1) zeigt nach links unten.
+// box/hall geben weiter sw = Langseite und se = Front zurück; Licht und Schatten bleiben an der echten Himmelsrichtung.
+function _turned(A) {
+  const flip = r => ({ ...r, sw: r.se, se: r.sw });
+  return { ...A, P: (u, v, h) => A.P(v, u, h),
+    box: (u0, v0, u1, v1, ...a) => flip(A.box(v0, u0, v1, u1, ...a)), hall: (u0, v0, u1, v1, ...a) => flip(A.hall(v0, u0, v1, u1, ...a)),
+    gable: (u0, v0, u1, v1, h, rise, axis, ...a) => A.gable(v0, u0, v1, u1, h, rise, axis === 'u' ? 'v' : 'u', ...a),
+    floor: (u0, v0, u1, v1, c) => A.floor(v0, u0, v1, u1, c), man: (u, v, ...a) => A.man(v, u, ...a) };
+}
+// Blickrichtung des Eingangs: 'se' = rechts unten (Standard, auch alte Spielstände), 'sw' = links unten
+function templeFace(x, y) { return grid[y][x].face === 'sw' ? 'sw' : 'se'; }
+function templeAutoFace(x, y) {                                              // beim Bauen: Eingang zur Straße
+  const R = (a, b) => inBounds(a, b) && /^(road|roadblock)$/.test(grid[b][a].type);
+  return !R(x + 1, y) && R(x, y + 1) ? 'sw' : 'se';
+}
 function drawTemple(gx, gy, baseLift, kind) {
-  const A = _arch(gx, gy, baseLift), { s, P } = A, T = TEMPLES[kind] || TEMPLES.temple_jupiter, g = GODS[kind] || GODS.temple_jupiter, M = T.marble, u0 = 0.04, u1 = T.u1, v0 = T.v, v1 = 1 - T.v, z0 = T.pod, z1 = z0 + T.colH, z2 = z1 + T.ent;
+  const L = templeFace(gx, gy) === 'sw', A = L ? _turned(_arch(gx, gy, baseLift)) : _arch(gx, gy, baseLift), { s, P } = A, T = TEMPLES[kind] || TEMPLES.temple_jupiter, g = GODS[kind] || GODS.temple_jupiter, M = T.marble, u0 = 0.04, u1 = T.u1, v0 = T.v, v1 = 1 - T.v, z0 = T.pod, z1 = z0 + T.colH, z2 = z1 + T.ent;
   _groundShadow(gx, gy, baseLift, 0.48); A.floor(0.02, 0.02, 0.98, 0.98, '#cdbd96');
   // Unterbau: Podium mit Freitreppe oder umlaufende Stufen
   if (T.krepis) for (let i = 0; i < 3; i++) A.box(u0 - 0.04 + i * 0.02, v0 - 0.04 + i * 0.02, u1 + 0.04 - i * 0.02, v1 + 0.04 - i * 0.02, i * z0 / 3, (i + 1) * z0 / 3, T.stone);
-  else { const b = A.hall(u0, v0, u1, v1, 0, z0, T.stone, { rows: 2 }); A.patch(b.sw, 0, 1, 0.84, 1, shade(M, -0.04)); A.patch(b.se, 0, 1, 0.84, 1, shade(M, -0.24));
+  else { const b = A.hall(u0, v0, u1, v1, 0, z0, T.stone, { rows: 2 }); A.patch(b.sw, 0, 1, 0.84, 1, shade(M, L ? -0.24 : -0.04)); A.patch(b.se, 0, 1, 0.84, 1, shade(M, L ? -0.04 : -0.24));
     const n = Math.max(4, Math.round(z0 / 1.6)), d = 0.17, a = v0 + 0.13, e = v1 - 0.13; A.box(u1, v0 + 0.03, u1 + d * 0.8, a, 0, z0 * 0.9, T.stone); for (let i = 0; i < n; i++) A.box(u1, a, u1 + d * (1 - i / n), e, i * z0 / n, (i + 1) * z0 / n, shade2(M, -0.03)); A.box(u1, e, u1 + d * 0.8, v1 - 0.03, 0, z0 * 0.9, T.stone); }
   // Cella: Ringhalle (peri) oder Vorhalle mit Halbsäulen an den Langseiten
   const cu = u1 - (T.peri ? 0.17 : 0.27), cv = T.peri ? 0.15 : 0.07, c = A.hall(u0 + (T.peri ? 0.14 : 0.03), v0 + cv, cu, v1 - cv, z0, z1, shade2(M, -0.09), { rows: 4, noTop: true, joint: 'rgba(110,84,52,.24)' });
@@ -271,7 +286,7 @@ function drawTemple(gx, gy, baseLift, kind) {
   for (let i = 0; i < T.n - 1; i++) templeColumn(A, u1 - 0.04, cV(i), z0, z1, T);
   for (let i = 0; i < T.m; i++) if (T.peri || cU(i) >= cu) templeColumn(A, cU(i), v1 - 0.04, z0, z1, T);
   // Gebälk mit Fries
-  const e = A.box(u0 - 0.01, v0, u1, v1, z1, z2, M), F = [[e.sw, 0, 12], [e.se, -0.2, 9]];
+  const e = A.box(u0 - 0.01, v0, u1, v1, z1, z2, M), F = [[e.sw, L ? -0.2 : 0, 12], [e.se, L ? 0 : -0.2, 9]];
   for (const [f, k, n] of F) { A.patch(f, 0, 1, 0.26, 0.34, 'rgba(90,70,44,.3)'); for (let i = 0; i < n; i++) { const a = (i + 0.2) / n, b = (i + 0.7) / n , q = lerp(lerp(f[0], f[1], (i + 0.5) / n), lerp(f[3], f[2], (i + 0.5) / n), 0.64);
       if (T.fries === 'triglyphen') A.patch(f, a, b, 0.4, 0.94, shade(i % 2 ? '#5c6a8c' : '#a5533c', k));
       else if (T.fries === 'gold') A.patch(f, a, b, 0.5, 0.8, shade('#d2a53c', k));
@@ -285,8 +300,9 @@ function drawTemple(gx, gy, baseLift, kind) {
   const a = P(u1, 0.5, z2 + T.rise), cl = P(u1, v1 + 0.02, z2), cr = P(u1, v0 - 0.02, z2); let topY = a.y - 11 * s;
   const palm = (p, k, col) => { ctx.fillStyle = col; for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(p.x + i * 0.9 * k * s, p.y - (3 - Math.abs(i) * 0.55) * k * s, 0.65 * k * s, 2.1 * k * s, i * 0.38, 0, 7); ctx.fill(); } };
   if (T.akro === 'quadriga') { A.box(u1 - 0.17, 0.42, u1 - 0.01, 0.58, z2 + T.rise - 2, z2 + T.rise + 1, M); const q = P(u1 - 0.09, 0.5, z2 + T.rise + 1);
+    ctx.save(); if (L) { ctx.translate(2 * q.x, 0); ctx.scale(-1, 1); }                       // Gespann schaut immer zum Eingang
     for (let i = 0; i < 4; i++) { const x = q.x + (i * 1.4 - 0.4) * s, y = q.y + (1.8 - i * 0.7) * s; A.line({ x: x - 1 * s, y: y - 2 * s }, { x: x - 1.2 * s, y }, '#8a6418', 0.6); A.line({ x: x + 1 * s, y: y - 2 * s }, { x: x + 1.8 * s, y: y - 0.4 * s }, '#8a6418', 0.6); ctx.fillStyle = i % 2 ? '#c8962c' : '#edc65a'; ctx.beginPath(); ctx.ellipse(x, y - 2.8 * s, 1.9 * s, 1.1 * s, 0.2, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 1.8 * s, y - 4.3 * s, 0.75 * s, 1.4 * s, 0.5, 0, 7); ctx.fill(); }
-    ctx.fillStyle = '#d8a83a'; ctx.fillRect(q.x - 5 * s, q.y - 3.4 * s, 3.2 * s, 3.4 * s); ctx.fillRect(q.x - 4.2 * s, q.y - 7.4 * s, 1.6 * s, 4 * s); ctx.beginPath(); ctx.arc(q.x - 3.4 * s, q.y - 8.4 * s, 1.1 * s, 0, 7); ctx.fill(); palm(cl, 0.8, '#d8a83a'); palm(cr, 0.8, '#d8a83a'); topY = q.y - 9 * s; }
+    ctx.fillStyle = '#d8a83a'; ctx.fillRect(q.x - 5 * s, q.y - 3.4 * s, 3.2 * s, 3.4 * s); ctx.fillRect(q.x - 4.2 * s, q.y - 7.4 * s, 1.6 * s, 4 * s); ctx.beginPath(); ctx.arc(q.x - 3.4 * s, q.y - 8.4 * s, 1.1 * s, 0, 7); ctx.fill(); ctx.restore(); palm(cl, 0.8, '#d8a83a'); palm(cr, 0.8, '#d8a83a'); topY = q.y - 9 * s; }
   else if (T.akro === 'palmette') { palm(a, 1.15, shade(M, 0.03)); palm(cl, 0.8, M); palm(cr, 0.8, M); topY = a.y - 6 * s; }
   else if (T.akro === 'viktoria') { marbleFigure(a.x, a.y, s * 0.95, 'nikeR', gx); palm(cl, 0.7, M); palm(cr, 0.7, M); }
   else if (T.akro === 'dreizack') { const G = '#d8b45a'; A.line(a, { x: a.x, y: a.y - 10 * s }, G, 1); A.line({ x: a.x - 2 * s, y: a.y - 6.6 * s }, { x: a.x + 2 * s, y: a.y - 6.6 * s }, G, 0.9); for (const d of [-2, 2]) A.line({ x: a.x + d * s, y: a.y - 6.6 * s }, { x: a.x + d * s, y: a.y - 10 * s }, G, 0.9); }

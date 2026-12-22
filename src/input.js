@@ -42,7 +42,9 @@ function place(gx,gy){
   if(tool==='reservoir' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='water')){
     flash('Reservoir muss an einen Fluss oder See grenzen');return;}
   if(money<def.cost){flash('Zu wenig Denar — nutze +500');return;}
-  money-=def.cost; buildOn(c,tool,def.service); updateHUD();
+  money-=def.cost; buildOn(c,tool,def.service);
+  if(tool.indexOf('temple_')===0) c.face=templeAutoFace(gx,gy);          // Eingang zeigt zur Straße (drehbar im Info-Fenster)
+  updateHUD();
   if(typeof statExp==='function')statExp(def.cost);
   if(typeof floatText==='function')floatText(gx,gy,'-'+def.cost+' D','#e8916a');
   if(typeof sfxBuild==='function')sfxBuild();

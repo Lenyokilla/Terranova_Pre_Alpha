@@ -87,6 +87,10 @@
 #infoClose{position:absolute;top:8px;right:10px;width:30px;height:30px;border-radius:9px;
   border:1px solid var(--panel-line);background:#1c150d;color:var(--paper);font-size:15px;font-weight:700;}
 #infoClose:active{background:#b1542d;}
+#infoTurn{position:absolute;top:8px;right:48px;height:30px;padding:0 11px;border-radius:9px;
+  border:1px solid var(--gold);background:#1c150d;color:var(--gold);font-size:13px;font-weight:700;}
+#infoTurn[hidden]{display:none;}
+#infoTurn:active{background:#b1542d;color:var(--paper);}
 #infoHead{display:flex;align-items:center;gap:9px;margin:0 0 9px;}
 #infoGlyph{font-size:24px;line-height:1;}
 #infoTitle{font-family:'Cinzel',serif;font-weight:700;font-size:16px;letter-spacing:1px;color:var(--gold);}

@@ -65,7 +65,8 @@ function holdFestival(k,i){
 // ---- Festschmuck an den Tempeln des gefeierten Gottes (Girlanden, Wimpel, tanzende Menge) ----
 function drawFestival(gx,gy){
   const F=GODSTATE.fest; if(!F||grid[gy][gx].type!=='temple_'+F.god) return;
-  const s=cam.scale, p=project(gx+0.5,gy+1.25), q=project(gx,gy+1), r=project(gx+1,gy+1);
+  const s=cam.scale, L=templeFace(gx,gy)==='sw';                                             // Schmuck immer auf der Eingangsseite
+  const p=L?project(gx+0.5,gy+1.25):project(gx+1.25,gy+0.5), q=L?project(gx,gy+1):project(gx+1,gy+1), r=L?project(gx+1,gy+1):project(gx+1,gy);
   const COL=['#c8423a','#e0b23a','#4a78b0','#5a9a3a','#f2efe6'];
   ctx.strokeStyle='rgba(60,40,20,.6)'; ctx.lineWidth=Math.max(0.6,0.4*s);                      // Wimpelkette quer vor der Front
   ctx.beginPath(); ctx.moveTo(q.x,q.y-26*s); ctx.quadraticCurveTo((q.x+r.x)/2,(q.y+r.y)/2-18*s,r.x,r.y-26*s); ctx.stroke();

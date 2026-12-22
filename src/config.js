@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.33.0 Tempel drehbar: Eingang nach rechts oder links unten (🔄 im Info-Fenster), neue Tempel richten sich zur Straße aus; eigenes Info-Fenster für Tempel; Festschmuck hängt an der Eingangsseite
 //  0.32.1 Tempel: Feuerschalen stehen links und rechts vom Eingang statt an der Längsseite; Bauten davor verdecken sie richtig
 //  0.32.0 Triumphbogen neu: 3 Felder breit, Straße führt durch die Mitte (Läufer & Karren fahren hindurch), reich gegliedert mit Säulen, Reliefs, Dakerstatuen, Weiheinschrift und goldener Quadriga (arch.js)
 //  0.31.1 Ehrensäule: lateinische Weiheinschriften auf beiden Sockelseiten, Schriftfelder liegen perspektivisch richtig auf der Wand
@@ -60,7 +61,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.32.1';
+const GAME_VERSION='0.33.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;

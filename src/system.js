@@ -558,8 +558,25 @@ function describeTile(x,y){
       {k:'Trägerintervall', v:'alle '+g.every+' Ticks'},
     ], warns: road?[]:['Keine Straße am Footprint — die Besucher-Läufer können nicht losziehen.']};
   }
+  if(t.type.indexOf('temple_')===0){
+    const k=t.type.slice(7), g=DEITIES[k], f=GODSTATE.fav[k];
+    return {glyph:g.g, title:'Tempel · '+g.n, rows:[
+      {k:'Funktion', v:'Priester bringen den Glauben in nahe Häuser'},
+      {k:'Gunst', v:godMood(f), cls:f<40?'bad':f>=65?'ok':''},
+      {k:'Eingang', v:templeFace(x,y)==='sw'?'nach links unten':'nach rechts unten'},
+      roadRow,
+    ], warns: hasRoad?[]:['Keine angrenzende Straße — die Priester können nicht losziehen.']};
+  }
   if(typeof describeMilitary==='function'){ const md=describeMilitary(x,y); if(md) return md; }
   return {glyph:'❔', title:'Gebäude', rows:[], warns:[]};
+}
+
+// Tempel drehen: Eingang wechselt zwischen rechts unten und links unten (kostenlos)
+function turnSelected(){
+  if(!selectedTile) return; const {x,y}=selectedTile, t=grid[y][x];
+  if(t.type.indexOf('temple_')!==0) return;
+  t.face=templeFace(x,y)==='sw'?'se':'sw'; _lastSig=null;              // auch bei Pause sofort neu zeichnen
+  renderPanel();
 }
 
 function renderPanel(){
@@ -574,6 +591,7 @@ function renderPanel(){
     d.rows.push({k:'Arbeiter (Stadt)', v: workersFree+' frei / '+workersTotal+' gesamt'});
     if(!tt.staffed) d.warns.push('Keine freien Arbeitskräfte — mehr Einwohner/Häuser bringen Arbeiter.');
   }
+  const tb=document.getElementById('infoTurn'); if(tb) tb.hidden=tt.type.indexOf('temple_')!==0;   // Dreh-Knopf nur bei Tempeln
   _infoGlyph().textContent=d.glyph;
   _infoHead().textContent=d.title;
   _infoBody().innerHTML=d.rows.map(r=>
@@ -604,6 +622,7 @@ function initSystemUI(){
 
   const cl=document.getElementById('infoClose');
   if(cl)cl.onclick=()=>closePanel();
+  const tb=document.getElementById('infoTurn'); if(tb)tb.onclick=()=>turnSelected();
 
   // Auto-Speichern: regelmäßig + beim Verlassen/Schließen
   setInterval(()=>{ if(grid&&grid.length===GRID) saveGame(true); }, 20000);
