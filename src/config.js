@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.15.1 Nachtlicht: einheitliche sanfte Öllampen an/in Gebäuden, Tempel mit 2 hellen Feuerschalen, keine Laternen mehr bei Bewohnern
 //  0.15.0 Spielinhalt: Spielstand-Export/-Import als Datei (📤/📥), Kornspeicher (halber Nahrungsverbrauch, mildert Dürre), Monumente (Triumphbogen, Ehrensäule), Wetterlagen Dürre/Regenzeit mit Ernte-Folgen, Blitzeinschläge
 //  0.14.0 Stadtleben: Vogelschwärme in V-Formation mit Schatten, Möwen am Wasser, Lastkähne mit Segel, Ochsenkarren für schwere Lasten, Wäsche + Herdrauch an Wohnhäusern
 //  0.13.0 Wasser: wandernde Wellenkämme (windabhängig), Sonnen-/Mondglitzern, pulsierender Uferschaum
@@ -34,7 +35,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.15.0';
+const GAME_VERSION='0.15.1';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;

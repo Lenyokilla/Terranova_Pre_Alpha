@@ -94,59 +94,62 @@ function drawLighting(w,h){
     ctx.fillStyle='rgba(255,244,214,'+(0.05+0.015*Math.sin(animT*3)).toFixed(3)+')'; ctx.fillRect(0,0,w,h); ctx.restore(); }
 }
 
-// ---- Nachtbeleuchtung: Fenster, Fackeln, Laternen ----
+// ---- Nachtbeleuchtung: kleine Öllampen in/an Gebäuden, Feuerschalen vor Tempeln ----
 const _lights=[];
 function resetLights(){ _lights.length=0; }
-const _TORCH={wall:1,tower:1,gate:1,barracks:1,forum:1,temple_jupiter:1,temple_juno:1,temple_minerva:1,temple_mars:1,temple_venus:1,temple_neptune:1,theater:1,amphitheater:1,colosseum:1,bathhouse:1,statue:1,well:0};
+const _NOLAMP=/^(road|roadblock|bridge|garden|statue|arch|column|wall|well)$|field|grove|vineyard|pasture|orchard|vegfarm|livestock|quarry|mine|claypit/;
 function collectLights(x,y){
   if(ENV.night<0.08) return;
   const t=grid[y][x], tp=t.type, B=BUILD[tp], s=cam.scale;
+  if(!B||_NOLAMP.test(tp)) return;
   const f=(B&&B.foot)||[1,1], e=((TERR[t.terr]||TERR.grass).elev||0)*STEP*s;
-  const p=project(x+f[0]/2,y+f[1]/2); const cy=p.y-e;
-  const hsh=((x*2654435761)^(y*40503))>>>0;
-  // späte Nacht: weniger erleuchtete Fenster
-  const late=ENV.day>0.9||ENV.day<0.2;
-  if(tp==='house'){ const lv=t.lvl|0, nwin=1+Math.min(3,lv);
-    for(let k=0;k<nwin;k++){ if(((hsh>>(k*3))%10)<(late?3:7)) {
-      const side=(k%2?1:-1), up=(k>>1);
-      _lights.push({x:p.x+side*(5+(hsh>>k)%4)*s, y:cy-(6+up*7+lv*1.5)*s, r:9*s, k:'win', ph:hsh%7}); } }
+  const hsh=((x*2654435761)^(y*40503))>>>0, late=ENV.day>0.9||ENV.day<0.2;
+  // Tempel: zwei Feuerschalen vorn an den Stufen
+  if(tp.indexOf('temple_')===0){
+    for(const u of [0.22,0.78]){ const p=project(x+f[0]*u, y+f[1]+0.12); _lights.push({x:p.x, y:p.y-e, k:'brazier', ph:(hsh>>(u*10|0))%17}); }
     return; }
-  if(_TORCH[tp]){ const n=f[0]*f[1]>=4?3:1;
-    for(let k=0;k<n;k++){ const ang=k/n*Math.PI*2+0.6, rr=(f[0]>1?f[0]*TW*0.22:6)*s;
-      _lights.push({x:p.x+Math.cos(ang)*rr, y:cy-(tp==='tower'?24:tp==='wall'?14:12)*s+Math.sin(ang)*rr*0.45, r:15*s, k:'torch', ph:(hsh>>k)%13}); }
-    return; }
-  if(B && tp!=='road'&&tp!=='roadblock'&&tp!=='bridge'&&tp!=='garden'&&!/field|grove|vineyard|pasture|orchard|vegfarm|quarry|mine|claypit/.test(tp)){
-    if(hsh%10<(late?4:8)) _lights.push({x:p.x+((hsh%5)-2)*2*s, y:cy-8*s, r:10*s, k:'win', ph:hsh%7}); }
+  // sonst: kleine Öllampen hinter einzelnen Fenstern (Wohnhäuser je nach Stufe 1–3)
+  const p=project(x+f[0]/2,y+f[1]/2), cy=p.y-e;
+  const n = tp==='house' ? 1+Math.min(2,(t.lvl|0)>>1) : (f[0]*f[1]>=4?2:1);
+  const hgt = tp==='house' ? 6+(t.lvl|0)*2.5 : 8;
+  for(let k=0;k<n;k++){ if(((hsh>>(k*3))%10)>=(late?3:7)) continue;
+    const side=(k%2?1:-1)*(k?1:((hsh>>9)&1?1:-1));
+    _lights.push({x:p.x+side*(4+(hsh>>(k+4))%4)*s*(f[0]>1?1.8:1), y:cy-(hgt+(k>>1)*6)*s, k:'lamp', ph:(hsh>>k)%11}); }
 }
-function collectWalkerLight(w,gx,gy){
-  if(ENV.night<0.35||!w||w.kind==='boat') return;
-  const hsh=((w.id||0)*2654435761>>>0)||((Math.floor(gx*7+gy*13))>>>0);
-  if(hsh%3) return;
-  const p=project(gx+0.5,gy+0.5), s=cam.scale;
-  _lights.push({x:p.x+3*s, y:p.y-9*s, r:8*s, k:'lamp', ph:hsh%11});
-}
+function collectWalkerLight(){}            // Bewohner tragen kein eigenes Licht mehr
 let _glowSpr=null;
 function _glow(){ if(_glowSpr) return _glowSpr;
   const c=document.createElement('canvas'); c.width=c.height=64; const g=c.getContext('2d');
   const gr=g.createRadialGradient(32,32,0,32,32,32);
-  gr.addColorStop(0,'rgba(255,214,140,1)'); gr.addColorStop(0.25,'rgba(255,170,80,0.55)'); gr.addColorStop(1,'rgba(255,140,50,0)');
+  gr.addColorStop(0,'rgba(255,200,120,1)'); gr.addColorStop(0.3,'rgba(255,160,70,0.45)'); gr.addColorStop(1,'rgba(255,130,40,0)');
   g.fillStyle=gr; g.fillRect(0,0,64,64); return _glowSpr=c; }
 function drawNightLights(){
   if(ENV.night<0.08||!_lights.length) return;
   const a=_smooth(0.08,0.6,ENV.night), spr=_glow(), s=cam.scale;
-  ctx.save(); ctx.globalCompositeOperation='lighter';
+  ctx.save();
+  // Leuchtschein (additiv)
+  ctx.globalCompositeOperation='lighter';
   for(const L of _lights){
-    const fl=L.k==='torch'? 0.75+0.25*Math.sin(animT*11+L.ph)*Math.sin(animT*7.3+L.ph*2) : L.k==='lamp'?0.85+0.15*Math.sin(animT*9+L.ph):1;
-    const R=L.r*(L.k==='torch'?1.5:1.1)*fl;
-    ctx.globalAlpha=a*(L.k==='win'?0.55:0.8)*fl;
-    ctx.drawImage(spr,L.x-R,L.y-R,R*2,R*2);
+    if(L.k==='lamp'){ const fl=0.93+0.07*Math.sin(animT*3+L.ph);           // ruhige Öllampe: kleiner, sanfter Schein
+      const R=5.5*s*fl; ctx.globalAlpha=a*0.45; ctx.drawImage(spr,L.x-R,L.y-R,R*2,R*2); }
+    else { const fl=0.85+0.15*Math.sin(animT*9+L.ph)*Math.sin(animT*5.7+L.ph*2);   // Feuerschale: großer, heller Schein + Lichtfleck am Boden
+      let R=30*s*fl; ctx.globalAlpha=a*0.8; ctx.drawImage(spr,L.x-R,L.y-8*s-R,R*2,R*2);
+      R=22*s*fl; ctx.globalAlpha=a*0.35; ctx.save(); ctx.translate(L.x,L.y); ctx.scale(1,0.5); ctx.drawImage(spr,-R,-R,R*2,R*2); ctx.restore(); }
   }
   ctx.globalCompositeOperation='source-over';
-  for(const L of _lights){                                            // heller Kern: Fenster-Rechteck / Flamme
+  for(const L of _lights){
     ctx.globalAlpha=a;
-    if(L.k==='win'){ ctx.fillStyle='rgba(255,214,130,0.95)'; ctx.fillRect(L.x-0.9*s,L.y-1.4*s,1.8*s,2.6*s); }
-    else { const fl=0.8+0.2*Math.sin(animT*13+L.ph); ctx.fillStyle='rgba(255,236,170,'+fl.toFixed(2)+')';
-      ctx.beginPath(); ctx.ellipse(L.x,L.y,0.9*s,1.6*s*fl,0,0,7); ctx.fill(); }
+    if(L.k==='lamp'){ ctx.fillStyle='rgba(255,206,130,0.9)'; ctx.beginPath(); ctx.arc(L.x,L.y,0.75*s,0,7); ctx.fill(); continue; }
+    // Feuerschale: Dreibein, Bronzeschale, lodernde Flammen
+    const x=L.x, y=L.y; ctx.globalAlpha=1;
+    ctx.strokeStyle='#3a2a1c'; ctx.lineWidth=Math.max(1,0.8*s);
+    ctx.beginPath(); ctx.moveTo(x-2.6*s,y); ctx.lineTo(x-1.2*s,y-6*s); ctx.moveTo(x+2.6*s,y); ctx.lineTo(x+1.2*s,y-6*s); ctx.moveTo(x,y+0.8*s); ctx.lineTo(x,y-6*s); ctx.stroke();
+    ctx.fillStyle='#5a4428'; ctx.beginPath(); ctx.ellipse(x,y-6.5*s,3.4*s,1.3*s,0,0,Math.PI); ctx.fill();
+    ctx.globalAlpha=a;
+    for(let k=0;k<4;k++){ const ph=animT*(7+k)+L.ph+k*1.7, hgt=(5+2.5*Math.sin(ph)+k%2)*s, ox=(k-1.5)*1.1*s+Math.sin(ph*1.3)*0.5*s+ENV.wind*0.8*s;
+      ctx.fillStyle=k<2?'rgba(255,140,40,0.9)':'rgba(255,214,120,0.95)';
+      ctx.beginPath(); ctx.moveTo(x+ox-1.3*s,y-7*s); ctx.quadraticCurveTo(x+ox-0.8*s,y-7*s-hgt*0.6,x+ox+ENV.wind*1.2*s,y-7*s-hgt); ctx.quadraticCurveTo(x+ox+0.9*s,y-7*s-hgt*0.5,x+ox+1.3*s,y-7*s); ctx.fill(); }
+    ctx.fillStyle='rgba(255,246,200,0.95)'; ctx.beginPath(); ctx.ellipse(x,y-7.4*s,1.6*s,0.9*s,0,0,7); ctx.fill();
   }
   ctx.restore(); ctx.globalAlpha=1;
 }
