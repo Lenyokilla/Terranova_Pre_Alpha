@@ -233,14 +233,14 @@ function drawAcademy(gx, gy, baseLift) {
 
 // ===== Tempel: EINE klassische Bauform (Podium, Säulen, Gebälk, Giebel) – je Gottheit nur in Nuancen anders =====
 // ord = Säulenordnung ('dor' | 'ion' | 'kor'), peri = Säulen ringsum (sonst Vorhalle + Halbsäulen), krepis = Stufen ringsum statt Freitreppe
-// n/m = Säulen vorn/seitlich, w = Säulenstärke, front = Ausstattung des Vorplatzes, akro = Giebelschmuck
+// n/m = Säulen vorn/seitlich, w = Säulenstärke, front = Ausstattung des Vorplatzes, fire = Lage der Feuerschalen neben dem Eingang, akro = Giebelschmuck
 const TEMPLES = {
-  temple_jupiter: { v: 0.03, u1: 0.8,  pod: 12, colH: 26, ent: 5, rise: 14, ord: 'kor', n: 6, m: 6, w: 2.6, stone: '#ddd0b0', marble: '#f3ecdb', tymp: '#7a4a2a', fries: 'gold', akro: 'quadriga', front: 'altar' },
-  temple_juno:    { v: 0.1,  u1: 0.76, pod: 8,  colH: 23, ent: 4, rise: 11, ord: 'ion', n: 4, m: 5, w: 2.7, stone: '#e3d9c2', marble: '#f4eee2', tymp: '#2d6f6a', fries: 'ranke', akro: 'palmette', front: 'pfau' },
-  temple_minerva: { v: 0.05, u1: 0.8,  pod: 5,  colH: 19, ent: 5, rise: 9,  ord: 'dor', n: 6, m: 8, w: 3.1, peri: true, krepis: true, stone: '#ddd0b0', marble: '#ece0c4', tymp: '#4f5e84', fries: 'triglyphen', akro: 'palmette', front: 'minerva' },
-  temple_mars:    { v: 0.07, u1: 0.78, pod: 9,  colH: 20, ent: 5, rise: 12, ord: 'dor', n: 4, m: 5, w: 3.5, stone: '#c6ab8e', marble: '#e6d6bd', tymp: '#5a1f18', rot: true, fries: 'schilde', akro: 'viktoria', front: 'feldzeichen' },
-  temple_neptune: { v: 0.07, u1: 0.74, pod: 7,  colH: 22, ent: 4, rise: 10, ord: 'ion', n: 5, m: 6, w: 2.5, peri: true, stone: '#d5d6cc', marble: '#eef0ea', tymp: '#28527a', fries: 'wellen', akro: 'dreizack', front: 'becken' },
-  temple_venus:   { v: 0.15, u1: 0.72, pod: 6,  colH: 20, ent: 4, rise: 11, ord: 'kor', n: 4, m: 5, w: 2.2, stone: '#e6d3c6', marble: '#f7ebe2', tymp: '#8a4460', fries: 'ranke', akro: 'gottheit', front: 'venus' },
+  temple_jupiter: { v: 0.03, u1: 0.8,  pod: 12, colH: 26, ent: 5, rise: 14, ord: 'kor', n: 6, m: 6, w: 2.6, stone: '#ddd0b0', marble: '#f3ecdb', tymp: '#7a4a2a', fries: 'gold', akro: 'quadriga', front: 'altar', fire: 0.14 },
+  temple_juno:    { v: 0.1,  u1: 0.76, pod: 8,  colH: 23, ent: 4, rise: 11, ord: 'ion', n: 4, m: 5, w: 2.7, stone: '#e3d9c2', marble: '#f4eee2', tymp: '#2d6f6a', fries: 'ranke', akro: 'palmette', front: 'pfau', fire: 0.29 },
+  temple_minerva: { v: 0.05, u1: 0.8,  pod: 5,  colH: 19, ent: 5, rise: 9,  ord: 'dor', n: 6, m: 8, w: 3.1, peri: true, krepis: true, stone: '#ddd0b0', marble: '#ece0c4', tymp: '#4f5e84', fries: 'triglyphen', akro: 'palmette', front: 'minerva', fire: 0.15 },
+  temple_mars:    { v: 0.07, u1: 0.78, pod: 9,  colH: 20, ent: 5, rise: 12, ord: 'dor', n: 4, m: 5, w: 3.5, stone: '#c6ab8e', marble: '#e6d6bd', tymp: '#5a1f18', rot: true, fries: 'schilde', akro: 'viktoria', front: 'feldzeichen', fire: 0.27 },
+  temple_neptune: { v: 0.07, u1: 0.74, pod: 7,  colH: 22, ent: 4, rise: 10, ord: 'ion', n: 5, m: 6, w: 2.5, peri: true, stone: '#d5d6cc', marble: '#eef0ea', tymp: '#28527a', fries: 'wellen', akro: 'dreizack', front: 'becken', fire: 0.17 },
+  temple_venus:   { v: 0.15, u1: 0.72, pod: 6,  colH: 20, ent: 4, rise: 11, ord: 'kor', n: 4, m: 5, w: 2.2, stone: '#e6d3c6', marble: '#f7ebe2', tymp: '#8a4460', fries: 'ranke', akro: 'gottheit', front: 'venus', fire: 0.24 },
 };
 function templeColumn(A, u, v, h0, h1, T) {
   const { s, P } = A, p = P(u, v, h0), H = (h1 - h0) * s, w = T.w * s, x = p.x, y = p.y, top = y - H, c = T.marble, cap = (T.ord === 'kor' ? 3.6 : 1.9) * s, k = 0.86;
@@ -303,7 +303,7 @@ function drawTemple(gx, gy, baseLift, kind) {
   else if (T.front === 'becken') { A.box(0.92, 0.3, 1.05, 0.7, 0, 3, '#e6e0d0'); const w = [P(0.94, 0.33, 2.6), P(1.03, 0.33, 2.6), P(1.03, 0.67, 2.6), P(0.94, 0.67, 2.6)]; ctx.fillStyle = A.win > 0.6 ? '#a9cfe0' : '#3f8db4'; poly(w);
     if (A.win < 0.6) for (const v of [0.4, 0.5, 0.6]) { const p = P(0.985, v, 2.6), k = 4 + Math.sin(animT * 2.4 + v * 20) * 0.7; A.line(p, { x: p.x, y: p.y - k * s }, 'rgba(225,244,252,.9)', 0.9); } }
   else if (T.front === 'venus') { const p = st(0.98, 0.5, 5); marbleFigure(p.x, p.y + 1.2 * s, s * 1.25, 'god', gx); for (const [u, v] of [[0.92, 0.1], [0.3, 0.93], [0.62, 0.93], [0.9, 0.92]]) { const q = P(u, v, 0); ctx.fillStyle = '#4f7a38'; ctx.beginPath(); ctx.arc(q.x, q.y - 2 * s, 2.5 * s, 0, 7); ctx.fill(); if (A.win < 0.5) { ctx.fillStyle = '#d8688e'; for (const [x, y] of [[-1.2, 1.8], [1, 2.6], [0, 3.8]]) { ctx.beginPath(); ctx.arc(q.x + x * s, q.y - y * s, 0.75 * s, 0, 7); ctx.fill(); } } } }
-  A.man(1.03, 0.8, 1, g.accent, 'stand', true);
+  A.man(T.front === 'becken' ? 1.1 : 1.05, 0.63, 1, g.accent, 'stand', true);                        // zwischen Altar und linker Feuerschale
   return A.done(Math.min(top, topY));
 }
 

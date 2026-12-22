@@ -766,7 +766,7 @@ function render(){
       else if(BUILD[c.type]&&BUILD[c.type].foot){ const f=BUILD[c.type].foot;
         items.push({d:(x+f[0]-1)+(y+f[1]-1)+0.02,k:'bld',x,y}); }     // große Spielstätte: Tiefe = vordere Ecke des Footprints
       else items.push({d:x+y,k:'bld',x,y});
-      if(c.type.indexOf('temple_')===0&&!(c.anchor&&!c.master)) for(const b of templeBraziers(x,y)) items.push({d:b.gx+b.gy,k:'brazier',b});
+      if(c.type.indexOf('temple_')===0&&!(c.anchor&&!c.master)) templeBraziers(x,y).forEach((b,i)=>items.push({d:x+y+0.03+i*0.001,k:'brazier',x,y,b}));   // direkt nach dem Tempel, hinter allem auf dem Nachbarfeld
     }
   }
   for(const w of walkers){const gx=w.x+(w.dx||0)*w.prog, gy=w.y+(w.dy||0)*w.prog;

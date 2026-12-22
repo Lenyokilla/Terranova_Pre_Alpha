@@ -161,10 +161,11 @@ function _occH(tp,t){
   if(/road|roadblock|bridge|garden|field|grove|vineyard|pasture|quarry|mine|claypit/.test(tp)) return 0;
   return 32;
 }
-// Feuerschalen-Positionen eines Tempels (vorn an den Stufen)
+// Feuerschalen-Positionen eines Tempels: links und rechts vom Eingang (Freitreppe an der SE-Front, u = 1)
+// fire = Abstand vom Tempelrand entlang der Front (TEMPLES), damit Altar, Feldzeichen & Pfauen frei bleiben
 function templeBraziers(x,y){
-  const f=(BUILD[grid[y][x].type]&&BUILD[grid[y][x].type].foot)||[1,1];
-  return [0.22,0.78].map((u,k)=>({gx:x+f[0]*u, gy:y+f[1]+0.12, ph:((x*31+y*17)>>k)%17}));
+  const T=TEMPLES[grid[y][x].type], v=(T&&T.fire)||0.2;
+  return [v,1-v].map((q,k)=>({gx:x+0.99, gy:y+q, ph:((x*31+y*17)>>k)%17}));
 }
 // nach dem Zeichnen eines Gebäudes: Umriss + Lampen merken (Lampenkern gleich in richtiger Tiefe zeichnen)
 function collectLights(x,y){
