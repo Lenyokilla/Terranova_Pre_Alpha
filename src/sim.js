@@ -176,6 +176,7 @@ function rollWeatherRegime(){
 function tick(){
   tickCount++;
   if(tickCount%SEASON_TICKS===0) rollWeatherRegime();
+  if(tickCount%4===0 && typeof checkGoals==='function') checkGoals();
   if(tickCount%8===0||tickCount<3) markGranaries();
   computeDesire();                          // Attraktivitätsfeld für diesen Tick aufbauen (vor Steuer & Aufstieg)
   // ---- Globale Arbeitskräfte (Einwohner = Arbeiter), ohne Straßenbindung ----

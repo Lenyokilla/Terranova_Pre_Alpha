@@ -10,7 +10,7 @@ function hasSave(){ try{return !!localStorage.getItem(SAVE_KEY);}catch(e){return
 function saveGame(silent){
   try{
     const data={ v:1, grid:GRID, money, pop, tickCount, won, lost,
-      cam:{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day}, tiles:grid };
+      cam:{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day}, goals:(typeof GOALSTATE!=='undefined'?GOALSTATE.done:[]), tiles:grid };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     if(!silent)flash('Spiel gespeichert ✓');
     return true;
@@ -30,6 +30,7 @@ function loadGame(silent){
     walkers=[];                                   // Läufer entstehen neu
     if(typeof units!=='undefined')units=[]; if(typeof selectedUnit!=='undefined')selectedUnit=null;   // Kohorten neu aufstellen
     if(d.cam){ cam.x=d.cam.x; cam.y=d.cam.y; cam.scale=d.cam.scale; }
+    if(typeof GOALSTATE!=='undefined'){ GOALSTATE.done=Array.isArray(d.goals)?d.goals.slice():[]; if(!Array.isArray(d.goals)&&typeof syncGoalsSilently==='function') syncGoalsSilently(); if(typeof updateRankTitle==='function') updateRankTitle(); }
     if(d.env){ ENV.regime=d.env.regime||null; if(typeof d.env.day==='number') ENV.day=d.env.day; }
     if(typeof initAllWildlife==='function') try{ initAllWildlife(); }catch(e){}
     closePanel();
@@ -73,6 +74,7 @@ function importGame(){
 function newGame(){
   if(!confirm('Neue Karte starten? Der aktuelle Aufbau geht verloren.'))return;
   money=START_MONEY; pop=0; won=false; lost=false; tickCount=0; walkers=[]; tool='hand';
+  if(typeof GOALSTATE!=='undefined'){ GOALSTATE.done=[]; if(typeof updateRankTitle==='function') updateRankTitle(); }
   if(typeof units!=='undefined')units=[]; if(typeof selectedUnit!=='undefined')selectedUnit=null;
   if(typeof statReset==='function') statReset();   // Statistik-Historie für neue Karte leeren
   closePanel();

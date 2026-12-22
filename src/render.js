@@ -831,7 +831,7 @@ function drawFloaters(){ if(!floaters.length)return; const s=cam.scale;
   ctx.restore();
 }
 // ---- Zieleübersicht (erreichte Ziele werden abgehakt und verschwinden) ----
-const GOALS=[
+const OLD_GOALS=[
   {id:'g1', t:'Erste Siedler: 8 Einwohner', f:()=>pop>=8,         p:()=>pop/8},
   {id:'g2', t:'Einen Markt errichten',       f:()=>anyType('market')},
   {id:'g3', t:'Nahrung: eine Bäckerei bauen', f:()=>anyType('bakery')},
@@ -843,7 +843,7 @@ function anyType(tp){ for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++)if(grid[y][x
 function _rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 function drawGoals(){
   const now=animT, rows=[];
-  for(const g of GOALS){ const done=g.f();
+  for(const g of OLD_GOALS){ const done=g.f();
     if(done && _goalAt[g.id]===undefined){ _goalAt[g.id]=now; if(typeof flash==='function')flash('✓ Ziel erreicht: '+g.t); }
     if(!done) rows.push({g,done:false});
     else if(now-_goalAt[g.id]<2.6) rows.push({g,done:true});

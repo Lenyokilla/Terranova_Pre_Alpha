@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.19.0 Aufgaben & Ränge: 20 Ziele in einer Kette mit Denar-Belohnungen, 7 Ränge (Siedlungsvorsteher … Imperator), 🎯-Fenster, Aufgaben auch im Statistikfenster; alte Spielstände werden still abgeglichen
 //  0.18.0 Brände: Feuer brennt sichtbar (Flammen, Ruß, Funken, Rauchsäule, nachts helles Feuerlicht), springt auf Nachbarn über, Feuerwache schickt Löschtrupps, Feuerwehrleute löschen im Vorbeigehen; abgebrannte/eingestürzte Gebäude werden zu Ruinen (schwelen, mindern Attraktivität, abreißbar)
 //  0.17.1 Licht: Gebäude und Bäume am Feuer verdecken mit ihrer echten Silhouette (Maske) statt mit Kastenformen; Streiflicht nur innerhalb der Silhouette; Lichtkarte in voller Auflösung
 //  0.17.0 Nahzoom bis 3,6×: Bäume/Straßen in scharfer Auflösungsstufe, Bodendetails (Grashalme, Blüten, Kiesel, Herbstlaub, Ähren), Gesichter bei Bewohnern
@@ -43,7 +44,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.18.0';
+const GAME_VERSION='0.19.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;

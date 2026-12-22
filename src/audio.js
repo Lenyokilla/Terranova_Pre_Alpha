@@ -88,6 +88,7 @@ function sfxThunder(delay,vol){
   src.connect(lp); lp.connect(g); g.connect(_master);
   try{ src.start(t0, Math.random()*1.5); src.stop(t0+dur+0.1); }catch(e){}
 }
+function sfxFanfare(){ audioInit(); [523,659,784,1047].forEach((f,i)=>setTimeout(()=>_tone(f,0.22,'triangle',0.12),i*110)); }
 function sfxClick(){ audioInit(); _tone(620,0.07,'sine',0.16,520); }
 function sfxBuild(){ audioInit(); _tone(150,0.13,'square',0.16,90); _tone(440,0.10,'triangle',0.10,300); }
 

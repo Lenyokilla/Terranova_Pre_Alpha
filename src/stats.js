@@ -59,10 +59,7 @@
 
     // einmalige Ziel-Meldung (statt Dauer-Banner)
     try{
-      if(typeof GOALS!=='undefined'){
-        for(const g of GOALS){ if(!_goalDone[g.id] && g.f && g.f()){ _goalDone[g.id]=true;
-          if(typeof flash==='function') flash('✓ Ziel erreicht: '+g.t); } }
-      }
+      /* Ziel-Meldungen kommen jetzt aus goals.js */
     }catch(e){}
 
     if(_open) scheduleRender();
@@ -107,16 +104,15 @@
 
   // ---------- Ziele ----------
   function goalsHTML(){
-    if(typeof GOALS==='undefined') return '';
-    let rows='';
-    for(const g of GOALS){ let done=false, pr=null;
-      try{ done=!!(g.f&&g.f()); }catch(e){}
-      if(!done&&g.p){ try{ pr=Math.max(0,Math.min(1,g.p())); }catch(e){} }
-      rows+='<div class="gRow '+(done?'gDone':'')+'"><div class="gT">'+(done?'✓ ':'• ')+g.t+'</div>';
+    if(typeof MISSIONS==='undefined') return '';
+    let rows='<div class="gRow"><div class="gT">🏛 Rang: <b>'+rankName()+'</b> · '+GOALSTATE.done.length+' von '+MISSIONS.length+' Aufgaben erfüllt</div></div>';
+    for(const g of MISSIONS){ const done=GOALSTATE.done.includes(g.id); let pr=null;
+      if(!done){ try{ const [v,n]=g.p(); pr=Math.max(0,Math.min(1,v/n)); }catch(e){} }
+      rows+='<div class="gRow '+(done?'gDone':'')+'"><div class="gT">'+(done?'✓ ':'• ')+g.t+' – '+g.d+'</div>';
       if(pr!=null){ rows+='<div class="gBar"><i style="width:'+(pr*100).toFixed(0)+'%"></i></div>'; }
       rows+='</div>';
     }
-    return '<div class="rSec">ZIELE</div>'+rows;
+    return '<div class="rSec">AUFGABEN</div>'+rows;
   }
 
   function renderBody(){
