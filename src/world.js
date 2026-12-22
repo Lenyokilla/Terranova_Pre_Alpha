@@ -1,6 +1,6 @@
 /* TERRA · world.js */
 // ---- Zustand ----
-let money=3000, pop=0, tool='hand';
+let money=START_MONEY, pop=0, tool='hand';
 let won=false, lost=false;
 let grid=[], walkers=[], tickCount=0;
 let speed=1;                 // 0=Pause · 1× · 2× · 3× (Zeitraffer)
@@ -10,8 +10,8 @@ let animT=0; const clouds=[];   // Wetter-Animation
 const floaters=[];              // schwebende Feedback-Texte (+Denar)
 const sheep=[]; const birds=[]; let herdAnchor=null;   // Tierwelt
 function blankTile(){return {type:'empty',terr:'grass',lvl:0,water:0,food:0,taxed:0,goods:0,res:0,decay:0,spawn:0,wood:0,stone:0,marble:0,iron:0};}
-function buildOn(t,type,service){t.type=type;t.lvl=0;t.water=0;t.food=0;t.taxed=0;t.goods=0;t.res=0;t.decay=0;t.spawn=0;t.dspawn=0;t.clay=0;t.cer=0;t.furn=0;t.grain=0;t.bread=0;t.fish=0;t.conv=0;t.fireSafe=0;t.engSafe=0;t.rF=0;t.rC=0;t.fireRisk=false;t.collapseRisk=false;t.staffed=false;t.wood=0;t.stone=0;t.marble=0;t.iron=0;t.olive=0;t.oil=0;t.grape=0;t.wine=0;t.wool=0;t.cloth=0;t.weapon=0;t.wh=undefined;t.bay=undefined;t.whMaster=false;t.bath=0;t.doctor=0;t.barber=0;t.rP=0;t.plagueRisk=false;t.entertain=0;t.fq={};t.gq={};t.mkF=0;t.mkG=0;t.anchor=undefined;t.master=false;t.service=service||undefined;}
-function razeTile(t){t.type='empty';t.service=undefined;t.lvl=0;t.water=0;t.food=0;t.taxed=0;t.goods=0;t.res=0;t.decay=0;t.spawn=0;t.dspawn=0;t.clay=0;t.cer=0;t.furn=0;t.grain=0;t.bread=0;t.fish=0;t.fireSafe=0;t.engSafe=0;t.rF=0;t.rC=0;t.fireRisk=false;t.collapseRisk=false;t.staffed=false;t.wood=0;t.stone=0;t.marble=0;t.iron=0;t.olive=0;t.oil=0;t.grape=0;t.wine=0;t.wool=0;t.cloth=0;t.weapon=0;t.wh=undefined;t.bay=undefined;t.whMaster=false;t.bath=0;t.doctor=0;t.barber=0;t.rP=0;t.plagueRisk=false;t.entertain=0;t.fq={};t.gq={};t.mkF=0;t.mkG=0;t.anchor=undefined;t.master=false;}
+function buildOn(t,type,service){t.schul=0;t.biblio=0;t.akad=0;t.faith=0;t.dg=0;t.milTrain=0;t.type=type;t.lvl=0;t.water=0;t.food=0;t.taxed=0;t.goods=0;t.res=0;t.decay=0;t.spawn=0;t.dspawn=0;t.clay=0;t.cer=0;t.furn=0;t.grain=0;t.bread=0;t.fish=0;t.conv=0;t.fireSafe=0;t.engSafe=0;t.rF=0;t.rC=0;t.fireRisk=false;t.collapseRisk=false;t.staffed=false;t.wood=0;t.stone=0;t.marble=0;t.iron=0;t.olive=0;t.oil=0;t.grape=0;t.wine=0;t.wool=0;t.cloth=0;t.weapon=0;t.wh=undefined;t.bay=undefined;t.whMaster=false;t.bath=0;t.doctor=0;t.barber=0;t.rP=0;t.plagueRisk=false;t.entertain=0;t.fq={};t.gq={};t.mkF=0;t.mkG=0;t.anchor=undefined;t.master=false;t.service=service||undefined;}
+function razeTile(t){t.schul=0;t.biblio=0;t.akad=0;t.faith=0;t.dg=0;t.milTrain=0;t.type='empty';t.service=undefined;t.lvl=0;t.water=0;t.food=0;t.taxed=0;t.goods=0;t.res=0;t.decay=0;t.spawn=0;t.dspawn=0;t.clay=0;t.cer=0;t.furn=0;t.grain=0;t.bread=0;t.fish=0;t.fireSafe=0;t.engSafe=0;t.rF=0;t.rC=0;t.fireRisk=false;t.collapseRisk=false;t.staffed=false;t.wood=0;t.stone=0;t.marble=0;t.iron=0;t.olive=0;t.oil=0;t.grape=0;t.wine=0;t.wool=0;t.cloth=0;t.weapon=0;t.wh=undefined;t.bay=undefined;t.whMaster=false;t.bath=0;t.doctor=0;t.barber=0;t.rP=0;t.plagueRisk=false;t.entertain=0;t.fq={};t.gq={};t.mkF=0;t.mkG=0;t.anchor=undefined;t.master=false;}
 
 // --- Landschafts-Generierung ---
 function clampg(v){return Math.max(0,Math.min(GRID-1,v));}

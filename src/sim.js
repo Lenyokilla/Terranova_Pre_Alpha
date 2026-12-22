@@ -2,6 +2,7 @@
 // ---- Simulation ----
 function neighbors(x,y){return [[x,y-1],[x+1,y],[x,y+1],[x-1,y]];}
 function riskable(tp){return tp==='house'||tp==='market'||tp==='forum'||tp==='pottery'||tp==='workshop'||tp==='claypit'||tp==='mill'||tp==='farm'||tp==='bakery'||tp==='oilpress'||tp==='winery'||tp==='weavery'||tp==='smithy'||tp==='olivegrove'||tp==='vineyard'||tp==='pasture';}
+function roadish(x,y){ const b=grid[y][x].type; return b==='road'||b==='roadblock'; }   // Träger/Siedler queren Sperren
 function adjRoad(x,y){return neighbors(x,y).find(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].type==='road');}
 // Mehrfeld-Gebäude: eine Footprint-Kachel ist "Sklave", wenn sie zu einem Anker
 // gehört, aber selbst nicht der Master ist (keine eigene Logik/Job/Unterhalt).
@@ -15,7 +16,7 @@ function footAdjRoad(ax,ay,foot){ const [w,h]=foot;
   return null; }
 // kürzester Straßenweg vom Quellgebäude zum nächsten Zielgebäude (BFS)
 function findPath(sx,sy,destType){
-  const starts=neighbors(sx,sy).filter(([x,y])=>inBounds(x,y)&&grid[y][x].type==='road');
+  const starts=neighbors(sx,sy).filter(([x,y])=>inBounds(x,y)&&roadish(x,y));
   if(!starts.length)return null;
   const q=[],prev={},seen=new Set();
   for(const [x,y] of starts){const k=x+','+y;seen.add(k);prev[k]=null;q.push([x,y]);}
@@ -23,7 +24,7 @@ function findPath(sx,sy,destType){
   while(q.length){const [x,y]=q.shift();
     const d=neighbors(x,y).find(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].type===destType);
     if(d){road=[x,y];dest=d;break;}
-    for(const [nx,ny] of neighbors(x,y)){if(inBounds(nx,ny)&&grid[ny][nx].type==='road'){const k=nx+','+ny;
+    for(const [nx,ny] of neighbors(x,y)){if(inBounds(nx,ny)&&roadish(nx,ny)){const k=nx+','+ny;
       if(!seen.has(k)){seen.add(k);prev[k]=[x,y];q.push([nx,ny]);}}}
   }
   if(!road)return null;
@@ -84,10 +85,11 @@ function deliverCargo(w){const [dx,dy]=w.dest;if(!inBounds(dx,dy))return;const t
     const m=whMaster(dx,dy); m[w.cargo]=Math.min(WH_CAP,(m[w.cargo]||0)+1); }}
 
 // ---- Einwanderung vom Kartenrand ----
-function landWalk(x,y){ if(!inBounds(x,y))return false; const t=grid[y][x];
-  if((TERR[t.terr]||TERR.grass).build===false) return false;             // Wasser/Berg blockieren
-  const b=t.type; if(b==='house'||b==='well'||b==='market'||b==='forum'||b==='claypit'||b==='pottery'||b==='grainfield'||b==='farm'||b==='mill'||b==='bakery'||b==='wall'||b==='tower'||b==='barracks'||b==='olivegrove'||b==='oilpress'||b==='vineyard'||b==='winery'||b==='pasture'||b==='weavery'||b==='ironmine'||b==='smithy') return false;
-  return true; }
+function landWalk(x,y){ if(!inBounds(x,y))return false; const t=grid[y][x], b=t.type;
+  if(b==='road'||b==='roadblock') return true;                           // Straße/Sperre/Brücke (auch auf Wasser)
+  if((TERR[t.terr]||TERR.grass).build===false) return false;             // Wasser/Berg/Fels blockieren
+  return b==='empty'||b==='gate';                                        // freies Land oder Stadttor — Gebäude blockieren
+}
 function houseCap(h){return HOUSE[h.lvl].pop;}
 // Vielfalt = Anzahl Sorten mit noch laufendem Vorrat (Timer > 0)
 function foodVar(h){ let n=0; if(h.fq) for(const k in h.fq){ if(h.fq[k]>0)n++; } return n; }
@@ -384,7 +386,10 @@ function tick(){
     let baseLvl=0;
     if(h.water>0){ baseLvl=1;
       for(let L=2; L<=3; L++){ if(fv>=TIER_FOOD[L] && gv>=TIER_GOODS[L]) baseLvl=L; else break; } }
-    h.lvl = (baseLvl===3 && fv>=TIER_FOOD[4] && gv>=TIER_GOODS[4] && (h.desire||0)>=DESIRE_LVL4) ? 4 : baseLvl;
+    const target = (baseLvl===3 && fv>=TIER_FOOD[4] && gv>=TIER_GOODS[4] && (h.desire||0)>=DESIRE_LVL4) ? 4 : baseLvl;
+    // Aufstieg sofort; Abstieg erst nach DOWNGRADE_GRACE Ticks Unterversorgung (kurze Lieferlücken verzeihen)
+    if(target>=h.lvl){ h.lvl=target; h.dg=0; }
+    else { h.dg=(h.dg||0)+1; if(h.dg>=DOWNGRADE_GRACE){ h.lvl=target; h.dg=0; } }
     const cap=houseCap(h);
     if(h.res>cap) h.res=cap;                                  // Rückstufung -> Abwanderung
     if(h.water>0){ h.decay=0; }

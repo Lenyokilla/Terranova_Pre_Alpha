@@ -64,7 +64,7 @@ function milWalkable(x, y) {
   const t = grid[y][x], td = TERR[t.terr] || TERR.grass;
   if (td.build === false) return false;                 // Wasser/Berg/Fels/Marmor
   const b = t.type;
-  return b === 'empty' || b === 'road' || b === 'gate';  // frei · Straße · Tor (Mauer/Turm/Gebäude blocken)
+  return b === 'empty' || b === 'road' || b === 'roadblock' || b === 'gate';  // frei · Straße · Tor (Mauer/Turm/Gebäude blocken)
 }
 
 // nächstgelegenes begehbares Ziel finden (falls auf ein Gebäude/Mauer getippt wird)

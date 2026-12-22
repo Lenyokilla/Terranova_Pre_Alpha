@@ -65,6 +65,7 @@ const EDU_BONUS=4;          // Extra-Steuer für gebildete Häuser (Schule + Bib
 const WAGE=1;               // Lohn je beschäftigtem Arbeiter und Monat (laufender Abfluss neben dem Gebäude-Unterhalt)
 // ---- Spiel-Regeln ----
 const GOAL_POP=60;          // Ziel: so viele Einwohner
+const START_MONEY=3000;     // Startkapital (erster Start UND 'Neue Karte')
 const LOSE_MONEY=-60;       // darunter = Bankrott
 const MONTH=24;             // Ticks pro Unterhalts-Abrechnung
 const IMMIG_EVERY=5;        // Tick-Intervall für Zuwanderer-Schub (kleiner = häufiger)
@@ -301,4 +302,5 @@ const UGLY_RANGE   = 2;
 // ---- Schwellen ----
 const ATTRACT_BONUS = 4;   // Extra-Steuer für Häuser auf attraktivem Grund (analog zu Keramik/Gesundheit/Kultur/Bildung)
 const ATTRACT_MIN   = 3;   // ab dieser Attraktivität greift der Steuerbonus
-const DESIRE_LVL4   = 8;   // ab dieser Attraktivität steigt ein voll versorgtes Haus (Villa) zum Palast (Stufe 4) auf
+const DESIRE_LVL4   = 8;
+const DOWNGRADE_GRACE = 40;  // Ticks, die ein Haus unterversorgt sein darf, bevor es eine Stufe absteigt (verhindert Flackern)   // ab dieser Attraktivität steigt ein voll versorgtes Haus (Villa) zum Palast (Stufe 4) auf
