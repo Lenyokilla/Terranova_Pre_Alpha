@@ -35,6 +35,18 @@ function _installDayButton(){
   host.appendChild(b);
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',_installDayButton); else _installDayButton();
+// ---- Tagesplan: wann ist was los? (0..1 mit weichem Übergang; ohne Tag/Nacht immer 1) ----
+//   work     Höfe, Werkstätten, Märkte, Leute vor Tempeln/Foren   06:00–19:30
+//   arena    Gladiatoren & Tierhatzen (Amphitheater, Kolosseum)   09:30–17:00
+//   theater  Theatervorstellungen                                 13:00–20:30
+const SCHEDULE={ work:[0.25,0.81], arena:[0.395,0.71], theater:[0.54,0.855] };
+function activity(kind){
+  if(!ENV.dayOn) return 1;
+  const r=SCHEDULE[kind]||SCHEDULE.work, d=ENV.day, fd=0.025;
+  return _smooth(r[0]-fd,r[0]+fd,d)*(1-_smooth(r[1]-fd,r[1]+fd,d));
+}
+// eine einzelne Figur ist da, wenn die Aktivität über ihrer persönlichen Schwelle liegt (so leert sich der Platz allmählich)
+function present(kind,seed){ const a=activity(kind); if(a>=0.999) return true; const h=Math.sin(seed*12.9898+4.1)*43758.5453; return a>(h-Math.floor(h))*0.9+0.05; }
 // Uhrzeit für die Anzeige (z.B. „06:40“)
 function dayClock(){ const m=Math.floor(ENV.day*24*60); return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60/10)*10).padStart(2,'0'); }
 

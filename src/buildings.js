@@ -625,6 +625,7 @@ function chimneySmoke(x, y, s, seed, hot) {
 }
 // Arbeiter: action = 'hammer' | 'carry' | 'hoe' | 'sweep' | 'stand' (toga = Bürger im Gewand)
 function drawWorker(x, y, s, seed, col, action, toga) {
+  if (typeof present === 'function' && !present(_workKind, seed)) return;       // Feierabend / noch nicht da
   const ph = animT * 4 + seed, sk = ['#d8b48c', '#caa07a', '#b98a63'][seed % 3 | 0] || '#caa07a';
   ctx.fillStyle = 'rgba(20,14,8,.24)'; ctx.beginPath(); ctx.ellipse(x + 0.8 * s, y, 3.2 * s, 1.3 * s, 0, 0, 7); ctx.fill();
   const walk = action === 'carry' ? Math.sin(ph * 1.5) : 0;
@@ -660,7 +661,8 @@ function clothLine(a, b, s, cols, seed) {                                       
     ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p.x - 1.6 * s, py); ctx.lineTo(p.x + 1.6 * s, py); ctx.lineTo(p.x + 1.6 * s + fl, py + 4.6 * s); ctx.lineTo(p.x - 1.6 * s + fl, py + 4.2 * s); ctx.closePath(); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(p.x + 0.4 * s + fl * 0.5, py, 1.2 * s, 4.4 * s); });
 }
-function hens(c, s, seed) {                                                         // pickende Hühner vor dem Hof
+function hens(c, s, seed) {
+  if (typeof activity === 'function' && activity('work') < 0.3) return;            // Hühner sind nachts im Stall                                                         // pickende Hühner vor dem Hof
   for (let i = 0; i < 3; i++) { const p = frontPt(c, i % 2 ? 'SE' : 'SW', 0.25 + i * 0.25, 5 + (i % 2) * 2), peck = Math.max(0, Math.sin(animT * 5 + seed + i * 2));
     ctx.fillStyle = 'rgba(20,14,8,.2)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 1.6 * s, 0.6 * s, 0, 0, 7); ctx.fill();
     ctx.fillStyle = i === 1 ? '#a8744a' : '#f0ebe0'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.4 * s, 1.5 * s, 1.1 * s, 0, 0, 7); ctx.fill();
@@ -1498,10 +1500,13 @@ function actor(x, y, s, col, ph) {
   ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 1 * s); ctx.lineCap = 'round';                                     // Gestik
   ctx.beginPath(); ctx.moveTo(x + 1.2 * s, y - 8.6 * s); ctx.lineTo(x + 3.4 * s, y - 10.6 * s - g * 2 * s); ctx.moveTo(x - 1.2 * s, y - 8.6 * s); ctx.lineTo(x - 2.8 * s, y - 7 * s + g * 1.4 * s); ctx.stroke(); ctx.lineCap = 'butt';
 }
+let _workKind = 'work';
 function venueVisitors(P, s, gx, gy) {                                                     // Besucher + Verkaufsstand am Eingang (vordere Ecke)
   const st = P(0.97, 0.9); if (typeof marketStall === 'function') marketStall(st.x, st.y, s * 1.1, ['bread', 'wine', 'fruit'][(gx + gy) % 3], gx + gy);
   const pts = [[0.86, 0.98], [0.92, 0.97], [0.80, 0.96], [0.99, 0.76]];
+  const vk = (grid[gy][gx].type === 'theater') ? 'theater' : 'arena'; _workKind = vk;
   pts.forEach(([u, v], i) => { const p = P(u, v); drawWorker(p.x, p.y, s, gx * 3 + gy + i, ['#c8423a', '#4a78b0', '#e0b23a', '#5a9a3a'][i], i === 3 ? 'carry' : 'stand', i === 1); });
+  _workKind = 'work';
 }
 
 function drawVenue(gx, gy, baseLift, kind) {
@@ -1551,7 +1556,8 @@ function drawVenue(gx, gy, baseLift, kind) {
     }
 
     // 1b) Publikum: sitzende Zuschauer je Reihe (voll, wenn die Spielstätte besetzt ist), gelegentlicher Jubel
-    { const tile = grid[gy] && grid[gy][gx], occ = (tile && tile.staffed) ? 0.82 : 0.14, lod = s < 0.5;
+    { const tile = grid[gy] && grid[gy][gx], showA = (typeof activity === 'function') ? activity(tile && tile.type === 'theater' ? 'theater' : 'arena') : 1;
+      const occ = (tile && tile.staffed) ? 0.04 + 0.78 * showA : 0.14 * ((typeof activity === 'function') ? activity('work') : 1), lod = s < 0.5;
       const PAL = ['#c8423a', '#e0b23a', '#4a78b0', '#e8e2d0', '#5a9a3a', '#8a5aa0', '#d8c8a8', '#b87a4a'], SK = ['#e0b994', '#caa07a', '#b98a63'];
       const nPer = Math.round(NPt * (closed ? 1.5 : 1.15));
       for (let r = 0; r < rows; r++) {
@@ -1755,7 +1761,7 @@ function drawVenue(gx, gy, baseLift, kind) {
     arcStroke(rIn, 1.5, 'rgba(88,68,38,0.5)', Math.max(1, 0.9 * s));
 
     { const tile = grid[gy] && grid[gy][gx], ph = animT * 3 + gx;                                   // Schauspieler mit Masken
-      if (tile && tile.staffed) { const o = raise(P(0.5, 0.40), 1.5);
+      if (tile && tile.staffed && (typeof activity !== 'function' || activity('theater') > 0.5)) { const o = raise(P(0.5, 0.40), 1.5);
         actor(o.x - 6 * s, o.y, s, '#7a5aa0', ph); actor(o.x + 1 * s, o.y - 1.5 * s, s, '#c8423a', ph + 2); actor(o.x + 7 * s, o.y + 0.5 * s, s, '#e0b23a', ph + 4); } }
     // 5) Bühne (pulpitum) + niedrige scaenae frons, vorne (S) mittig vor der Orchestra
     const stageH = 4, scH = wallH * 0.52;            // Podesthöhe / Höhe der Bühnenwand
@@ -2022,7 +2028,7 @@ function drawVenue(gx, gy, baseLift, kind) {
     ctx.strokeStyle = 'rgba(40,20,12,0.5)'; ctx.lineWidth = Math.max(1, 1.0 * s);
     ctx.beginPath(); bot.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke();
   }
-  { const tile = grid[gy] && grid[gy][gx], on = tile && tile.staffed, c0 = raise(P(0.43, 0.43), 2), ph = animT * 5 + gx;
+  { const tile = grid[gy] && grid[gy][gx], on = tile && tile.staffed && (typeof activity !== 'function' || activity('arena') > 0.5), c0 = raise(P(0.43, 0.43), 2), ph = animT * 5 + gx;
     if (on) { gladiator(c0.x - 4.5 * s, c0.y + 1 * s, s, 1, ph, true); gladiator(c0.x + 4.5 * s, c0.y - 0.5 * s, s, -1, ph + Math.PI, false);
       if (kind === 'colosseum') { const a = animT * 0.9 + gx, lp = raise(P(0.45 + 0.09 * Math.cos(a), 0.45 + 0.08 * Math.sin(a)), 2);
         lion(lp.x, lp.y, s, Math.sin(a) > 0 ? -1 : 1, animT * 6); } }
@@ -2059,6 +2065,8 @@ function drawVenue(gx, gy, baseLift, kind) {
     else if (ph < 0.80) vel = 1;
     else if (ph < 0.90) vel = 1 - sm((ph - 0.80) / 0.10);
     else vel = 0;
+    // mit Tag & Nacht: Segel ist während der Spiele aufgespannt, abends wird es eingeholt
+    if (typeof activity === 'function' && ENV.dayOn) vel = activity('arena') * (grid[gy][gx].staffed ? 1 : 0);
 
     if (vel > 0.001) {                                     // Segeltuch ringförmig nach innen aufspannen (Mitte offen)
       ctx.save();
@@ -2479,8 +2487,11 @@ function marketStall(x,y,s,kind,seed){
   // Tisch
   ctx.fillStyle='#6e4a2a'; ctx.fillRect(x-4*s,y-2.4*s,0.9*s,2.6*s); ctx.fillRect(x+3.1*s,y-2.4*s,0.9*s,2.6*s);
   ctx.fillStyle='#9c6a3a'; ctx.fillRect(x-4.4*s,y-3.4*s,8.8*s,1.4*s);
-  // Ware auf dem Tisch
-  if(kind){
+  // Ware auf dem Tisch – nach Ladenschluss mit Tuch abgedeckt
+  const open_=(typeof activity!=='function')||activity('work')>0.4;
+  if(kind&&!open_){ ctx.fillStyle='#8a7a5e'; ctx.beginPath(); ctx.moveTo(x-4.4*s,y-3.4*s); ctx.quadraticCurveTo(x,y-6.4*s,x+4.4*s,y-3.4*s); ctx.lineTo(x+4.6*s,y-2.2*s); ctx.lineTo(x-4.6*s,y-2.2*s); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(50,36,20,.4)'; ctx.lineWidth=Math.max(0.6,0.4*s); ctx.stroke(); }
+  if(kind&&open_){
     if(kind==='cer'||kind==='oil'||kind==='wine'){ for(const ox of [-2.6,0,2.6]) potShape(x+ox*s,y-3.4*s,col,'amph',s,0.55); }
     else if(kind==='cloth'){ for(const [ox,c2] of [[-2.2,col],[0.4,shade(col,0.2)],[2.8,shade(col,-0.2)]]){ ctx.fillStyle=c2; ctx.fillRect(x+(ox-1.1)*s,y-5.2*s,2.2*s,1.9*s); } }
     else if(kind==='furn'){ ctx.fillStyle=col; ctx.fillRect(x-2.6*s,y-4.6*s,2.8*s,1.1*s); ctx.fillRect(x-0.2*s,y-6.6*s,0.9*s,3.2*s); ctx.fillRect(x+1.4*s,y-4.9*s,2.4*s,1.4*s); }
