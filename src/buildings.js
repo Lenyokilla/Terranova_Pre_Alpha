@@ -302,6 +302,9 @@ function drawGrainfield(gx, gy, baseLift) {
 }
 
 // Römisches Mietshaus (Insula): hoher Putzbau, Fensterreihen je Stockwerk, flaches Terrakottadach
+// Wohnhaus in 5 Stufen: Hütte (Stroh) -> Wohnhaus/Mietshaus (Ziegel-Walmdach) -> Villa/Palast (Atrium-Dach)
+// Details: Fensterläden, Fensterbänke, Blumenkästen, Holzbalkone, Sonnensegel über Läden,
+// Schmutz am Mauerfuß, Traufschatten, Putzflecken (fest je Haus, kein Flackern).
 function drawInsula(gx, gy, lvl, baseLift) {
   const s = cam.scale;
   const L = Math.max(0, Math.min(4, lvl | 0));
@@ -310,10 +313,12 @@ function drawInsula(gx, gy, lvl, baseLift) {
   const wallCol = ['#b58a5c', '#cbae84', '#dccaa6', '#e6d8b8', '#f2ecd6'][L];
   const roofCol = L >= 4 ? '#9c5230' : '#b15f3a';
   const c = isoCorners(gx, gy, baseLift, h);
+  const R = (i) => rng2(gx * 13 + i * 7, gy * 11 + i * 3);           // feste Zufallswerte je Haus
+  const SWo = { x: -0.894, y: 0.447 }, SEo = { x: 0.894, y: 0.447 };  // Außen-Normalen der Sichtwände (Bildschirm)
 
   // weicher Schlagschatten
   ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
+  ctx.shadowColor = 'rgba(25,15,5,0.24)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
   ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
 
   // Putzwände mit Verlauf (Licht oben-links)
@@ -324,116 +329,188 @@ function drawInsula(gx, gy, lvl, baseLift) {
   gSE.addColorStop(0, shade(wallCol, -0.20)); gSE.addColorStop(1, shade(wallCol, -0.36));
   ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
 
-  // Putzstruktur (dezentes Noise)
-  ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = 'rgba(255,255,255,0.06)';
-  for (let i = 0; i < 12; i++) ctx.fillRect(c.bx + (Math.random() - 0.5) * 30 * s, c.by - Math.random() * h * s, 1.1 * s, 1.1 * s);
-  ctx.restore();
+  // Putzflecken / abgeplatzter Putz mit Ziegel darunter (fest je Haus)
+  for (let i = 0; i < 5 + L; i++) {
+    const sw = R(i) < 0.5, u = 0.08 + R(i + 20) * 0.8, v = 0.12 + R(i + 40) * 0.8, w = 0.05 + R(i + 60) * 0.08, hh = 0.03 + R(i + 80) * 0.05;
+    const bricks = L <= 1 && R(i + 90) < 0.4;
+    const col = bricks ? (sw ? 'rgba(150,80,50,.40)' : 'rgba(110,58,36,.45)') : (R(i + 95) < 0.5 ? 'rgba(80,60,30,.10)' : 'rgba(255,250,235,.10)');
+    if (sw) wallPatch(c.W, c.S, c.Wt, c.St, u, u + w, v, v + hh, col); else wallPatch(c.S, c.E, c.St, c.Et, u, u + w, v, v + hh, col);
+  }
 
   // Römische Ziegel-Ausgleichsschichten (Bänder) quer über den Putz
-  wallBrickLines(c.W, c.S, c.Wt, c.St, floors * 2, 'rgba(132, 66, 44, 0.32)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, floors * 2, 'rgba(96, 46, 30, 0.40)', s);
+  wallBrickLines(c.W, c.S, c.Wt, c.St, floors * 2, 'rgba(132, 66, 44, 0.30)', s);
+  wallBrickLines(c.S, c.E, c.St, c.Et, floors * 2, 'rgba(96, 46, 30, 0.38)', s);
 
-  // Roter Sockelanstrich auf Straßenniveau (nur größere Häuser) — bis ~Hälfte des Erdgeschosses
+  // Roter Sockelanstrich auf Straßenniveau (nur größere Häuser)
   if (floors >= 2) {
-    const dadoTop = 0.5 / floors;                                   // halbe Höhe des Erdgeschosses
-    const dadoSW = shade('#a23a2c', 0.04), dadoSE = shade('#a23a2c', -0.18);
-    wallPatch(c.W, c.S, c.Wt, c.St, 0, 1, 0, dadoTop, dadoSW);      // SW-Wand (beschienen)
-    wallPatch(c.S, c.E, c.St, c.Et, 0, 1, 0, dadoTop, dadoSE);      // SE-Wand (im Schatten)
-    // Abschlusskante des Anstrichs (Trennfuge zum Putz darüber)
+    const dadoTop = 0.5 / floors;
+    wallPatch(c.W, c.S, c.Wt, c.St, 0, 1, 0, dadoTop, shade('#a23a2c', 0.04));
+    wallPatch(c.S, c.E, c.St, c.Et, 0, 1, 0, dadoTop, shade('#a23a2c', -0.18));
     const eW = lerp(c.W, c.Wt, dadoTop), eS = lerp(c.S, c.St, dadoTop), eE = lerp(c.E, c.Et, dadoTop);
     ctx.strokeStyle = 'rgba(60,20,12,.45)'; ctx.lineWidth = Math.max(1, 1 * s);
     ctx.beginPath(); ctx.moveTo(eW.x, eW.y); ctx.lineTo(eS.x, eS.y); ctx.lineTo(eE.x, eE.y); ctx.stroke();
   }
+  // Schmutz / Spritzwasser am Mauerfuß
+  wallPatch(c.W, c.S, c.Wt, c.St, 0, 1, 0, 0.05 * 4 / floors / 1.6, 'rgba(40,28,14,.22)');
+  wallPatch(c.S, c.E, c.St, c.Et, 0, 1, 0, 0.05 * 4 / floors / 1.6, 'rgba(30,20,10,.26)');
+
+  // Fenster mit Läden, Fensterbank und gelegentlich Blumenkasten
+  const shutSW = L >= 3 ? '#4f6a48' : '#7a5632', shutSE = L >= 3 ? '#3c5236' : '#5c3f22';
+  const flowers = ['#c8423a', '#e0b23a', '#d86aa0'];
+  function windowAt(sw, u0, u1, v0, v1, k) {
+    const [b0, b1, t0, t1] = sw ? [c.W, c.S, c.Wt, c.St] : [c.S, c.E, c.St, c.Et];
+    const du = (u1 - u0);
+    wallPatch(b0, b1, t0, t1, u0, u1, v0, v1, sw ? '#2c2620' : '#221d18');                       // Öffnung
+    wallPatch(b0, b1, t0, t1, u0, u1, v1 - (v1 - v0) * 0.18, v1, sw ? '#3d342b' : '#2e2620');     // Sturz-Schatten
+    wallPatch(b0, b1, t0, t1, u0 - du * 0.34, u0 - du * 0.04, v0, v1, sw ? shutSW : shutSE);      // Laden links
+    wallPatch(b0, b1, t0, t1, u1 + du * 0.04, u1 + du * 0.34, v0, v1, sw ? shutSW : shutSE);      // Laden rechts
+    wallPatch(b0, b1, t0, t1, u0 - du * 0.08, u1 + du * 0.08, v0 - (v1 - v0) * 0.14, v0, sw ? shade(wallCol, 0.14) : shade(wallCol, -0.12)); // Fensterbank
+    if (R(k) < 0.32) {                                                                              // Blumenkasten
+      wallPatch(b0, b1, t0, t1, u0, u1, v0 - (v1 - v0) * 0.30, v0 - (v1 - v0) * 0.06, '#6a4a2a');
+      const pc = lerp(lerp(b0, t0, v0), lerp(b1, t1, v0), (u0 + u1) / 2);
+      ctx.fillStyle = '#4f7a34'; ctx.beginPath(); ctx.ellipse(pc.x, pc.y - 0.6 * s, (du * 26) * s, 1.1 * s, sw ? -0.46 : 0.46, 0, 7); ctx.fill();
+      ctx.fillStyle = flowers[(R(k + 3) * 3) | 0];
+      for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(pc.x + i * 2.2 * s * (sw ? 1 : 1), pc.y - 1 * s + i * (sw ? -1.1 : 1.1) * s, 0.75 * s, 0, 7); ctx.fill(); }
+    }
+  }
+  // Sonnensegel über einem Ladenbogen
+  const awnCols = ['#b8452f', '#c89a3a', '#5a7a9a', '#8a5a3a'];
+  function awning(sw, u0, u1, v, k) {
+    const [b0, b1, t0, t1] = sw ? [c.W, c.S, c.Wt, c.St] : [c.S, c.E, c.St, c.Et], o = sw ? SWo : SEo;
+    const A = lerp(lerp(b0, t0, v), lerp(b1, t1, v), u0), B = lerp(lerp(b0, t0, v), lerp(b1, t1, v), u1);
+    const d = 5 * s, drop = 3 * s;
+    const C = { x: B.x + o.x * d, y: B.y + o.y * d + drop }, D = { x: A.x + o.x * d, y: A.y + o.y * d + drop };
+    const col = awnCols[(R(k) * awnCols.length) | 0];
+    ctx.fillStyle = sw ? col : shade(col, -0.22); poly([A, B, C, D]);
+    ctx.fillStyle = 'rgba(255,248,230,.45)';
+    for (let i = 0; i < 4; i++) { const t0_ = (i + 0.15) / 4, t1_ = (i + 0.5) / 4; poly([lerp(A, B, t0_), lerp(A, B, t1_), lerp(D, C, t1_), lerp(D, C, t0_)]); }
+    ctx.fillStyle = 'rgba(20,12,6,.18)'; poly([D, C, { x: C.x, y: C.y + 1.2 * s }, { x: D.x, y: D.y + 1.2 * s }]);
+  }
+  // Holzbalkon (Maenianum) an einer Sichtwand auf Geschosshöhe v
+  function balcony(sw, v, u0, u1) {
+    const [b0, b1, t0, t1] = sw ? [c.W, c.S, c.Wt, c.St] : [c.S, c.E, c.St, c.Et], o = sw ? SWo : SEo;
+    const A = lerp(lerp(b0, t0, v), lerp(b1, t1, v), u0), B = lerp(lerp(b0, t0, v), lerp(b1, t1, v), u1);
+    const d = 4.2 * s, C = { x: B.x + o.x * d, y: B.y + o.y * d }, D = { x: A.x + o.x * d, y: A.y + o.y * d };
+    const rh = 3.6 * s, up = p => ({ x: p.x, y: p.y - rh });
+    ctx.fillStyle = 'rgba(20,12,6,.22)'; poly([A, B, { x: B.x, y: B.y + 2.5 * s }, { x: A.x, y: A.y + 2.5 * s }]);   // Schatten unter dem Balkon
+    ctx.fillStyle = sw ? '#7a5634' : '#5e4128'; poly([A, B, C, D]);                                            // Boden
+    ctx.fillStyle = sw ? '#5e4128' : '#4a3320'; poly([D, C, { x: C.x, y: C.y + 1.2 * s }, { x: D.x, y: D.y + 1.2 * s }]);   // Stirnbrett
+    ctx.strokeStyle = sw ? '#6e4c2c' : '#52381f'; ctx.lineWidth = Math.max(1, 0.8 * s);
+    for (let i = 0; i <= 8; i++) { const p = lerp(D, C, i / 8); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - rh); ctx.stroke(); }  // Geländerstäbe
+    ctx.lineWidth = Math.max(1, 1.2 * s); ctx.beginPath(); ctx.moveTo(up(D).x, up(D).y); ctx.lineTo(up(C).x, up(C).y); ctx.stroke();      // Handlauf
+    ctx.lineWidth = Math.max(1, 0.8 * s); ctx.beginPath(); ctx.moveTo(up(A).x, up(A).y); ctx.lineTo(up(D).x, up(D).y); ctx.moveTo(up(B).x, up(B).y); ctx.lineTo(up(C).x, up(C).y); ctx.stroke();
+    if (R(sw ? 71 : 72) < 0.55) {                                                                              // Wäsche / Tuch über dem Geländer
+      const p = lerp(D, C, 0.3 + R(73) * 0.3);
+      ctx.fillStyle = ['#e8e2d0', '#b8452f', '#5a7a9a'][(R(74) * 3) | 0]; ctx.fillRect(p.x - 1.8 * s, p.y - rh, 3.6 * s, 2.6 * s);
+    }
+  }
 
   // Fensterreihen je Stockwerk (+ Torbögen im Erdgeschoss)
-  const winSW = '#2c2620', winSE = '#221d18';
-  const archDarkSW = '#241a12', archBrickSW = '#9a4e35';   // Bogen SW (hell beschienen)
-  const archDarkSE = '#1c140d', archBrickSE = '#763a25';   // Bogen SE (im Schatten)
+  const archDarkSW = '#241a12', archBrickSW = '#9a4e35';
+  const archDarkSE = '#1c140d', archBrickSE = '#763a25';
+  const arches = [];
   for (let f = 0; f < floors; f++) {
-    const b0 = f / floors, bh = 1 / floors, v0 = b0 + 0.20 * bh, v1 = b0 + 0.70 * bh;
-    if (f === 0) {                                    // Erdgeschoss: römische Laden-Torbögen (Fornices)
+    const b0 = f / floors, bh = 1 / floors, v0 = b0 + 0.24 * bh, v1 = b0 + 0.68 * bh;
+    if (f === 0) {
       const av0 = b0 + 0.02 * bh, av1 = b0 + 0.82 * bh;
-      if (floors === 1) {                             // kleines Haus: ein zentraler Torbogen pro Wand
+      if (floors === 1) {
         wallArch(c.W, c.S, c.Wt, c.St, 0.34, 0.66, av0, av1, archDarkSW, archBrickSW, s);
         wallArch(c.S, c.E, c.St, c.Et, 0.34, 0.66, av0, av1, archDarkSE, archBrickSE, s);
-      } else {                                        // Mietshaus: zwei Ladenbögen pro Sichtwand
-        wallArch(c.W, c.S, c.Wt, c.St, 0.18, 0.44, av0, av1, archDarkSW, archBrickSW, s);
-        wallArch(c.W, c.S, c.Wt, c.St, 0.56, 0.82, av0, av1, archDarkSW, archBrickSW, s);
-        wallArch(c.S, c.E, c.St, c.Et, 0.18, 0.44, av0, av1, archDarkSE, archBrickSE, s);
-        wallArch(c.S, c.E, c.St, c.Et, 0.56, 0.82, av0, av1, archDarkSE, archBrickSE, s);
+      } else {
+        for (const [u0, u1] of [[0.18, 0.44], [0.56, 0.82]]) {
+          wallArch(c.W, c.S, c.Wt, c.St, u0, u1, av0, av1, archDarkSW, archBrickSW, s);
+          wallArch(c.S, c.E, c.St, c.Et, u0, u1, av0, av1, archDarkSE, archBrickSE, s);
+          arches.push([u0, u1, av1]);
+        }
       }
-    } else {                                          // Obergeschosse: rechteckige Fensterreihen
-      wallPatch(c.W, c.S, c.Wt, c.St, 0.16, 0.34, v0, v1, winSW);
-      wallPatch(c.W, c.S, c.Wt, c.St, 0.46, 0.64, v0, v1, winSW);
-      wallPatch(c.W, c.S, c.Wt, c.St, 0.74, 0.90, v0, v1, winSW);
-      wallPatch(c.S, c.E, c.St, c.Et, 0.18, 0.36, v0, v1, winSE);
-      wallPatch(c.S, c.E, c.St, c.Et, 0.50, 0.68, v0, v1, winSE);
-      wallPatch(c.S, c.E, c.St, c.Et, 0.78, 0.92, v0, v1, winSE);
+    } else {
+      const k0 = f * 10;
+      for (const [u0, u1] of [[0.18, 0.30], [0.46, 0.58], [0.74, 0.86]]) windowAt(true, u0, u1, v0, v1, k0 + u0 * 10);
+      for (const [u0, u1] of [[0.18, 0.30], [0.46, 0.58], [0.74, 0.86]]) windowAt(false, u0, u1, v0, v1, k0 + 5 + u0 * 10);
       const swA = lerp(c.W, c.Wt, b0), swB = lerp(c.S, c.St, b0), seB = lerp(c.E, c.Et, b0);
-      ctx.strokeStyle = 'rgba(40,28,14,.16)'; ctx.lineWidth = Math.max(1, 1 * s);   // Geschoss-Gesims
+      ctx.strokeStyle = 'rgba(40,28,14,.18)'; ctx.lineWidth = Math.max(1, 1 * s);
       ctx.beginPath(); ctx.moveTo(swA.x, swA.y); ctx.lineTo(swB.x, swB.y); ctx.lineTo(seB.x, seB.y); ctx.stroke();
     }
   }
-  // senkrechte Eckkante (Tiefe)
+  // Ladensegel über den Erdgeschoss-Bögen (Mietshäuser)
+  if (L >= 1 && L <= 3) arches.forEach(([u0, u1, v], i) => { if (R(30 + i) < 0.75) { awning(true, u0 - 0.02, u1 + 0.02, v + 0.02 / floors, 40 + i); awning(false, u0 - 0.02, u1 + 0.02, v + 0.02 / floors, 50 + i); } });
+  // Holzbalkone am Mietshaus (Stufe 2-3) im 2. Geschoss
+  if (L === 2 || L === 3) { const v = 1 / floors; balcony(true, v, 0.10, 0.90); if (R(77) < 0.6) balcony(false, v, 0.10, 0.90); }
+
+  // senkrechte Eckkante (Tiefe) + Traufschatten unter dem Dach
   ctx.strokeStyle = 'rgba(40,25,10,.22)'; ctx.lineWidth = 1.4 * s;
   ctx.beginPath(); ctx.moveTo(c.S.x, c.S.y); ctx.lineTo(c.St.x, c.St.y); ctx.stroke();
-  // Kranzgesims oben
-  ctx.strokeStyle = 'rgba(30,20,12,.30)'; ctx.lineWidth = Math.max(1.5, 2 * s);
-  ctx.beginPath(); ctx.moveTo(c.Wt.x, c.Wt.y); ctx.lineTo(c.St.x, c.St.y); ctx.lineTo(c.Et.x, c.Et.y); ctx.stroke();
+  const eav = 0.06 * 2 / floors;
+  wallPatch(c.W, c.S, c.Wt, c.St, 0, 1, 1 - eav, 1, 'rgba(30,18,8,.22)');
+  wallPatch(c.S, c.E, c.St, c.Et, 0, 1, 1 - eav, 1, 'rgba(20,12,6,.26)');
 
-  // FLACHES Terrakottadach (geringe Aufkantung) — kein Spitzdach, keine Wellenlinien
-  const r = isoCorners(gx, gy, baseLift, h + 4);
-  ctx.fillStyle = shade(roofCol, -0.18); poly([c.Wt, c.St, r.St, r.Wt]);   // Aufkantung SW
-  ctx.fillStyle = shade(roofCol, -0.32); poly([c.St, c.Et, r.Et, r.St]);   // Aufkantung SE
-
-  if (floors >= 2) {
-    // Dach als Rahmen mit offenem Atrium (Innenhof) in der Mitte
-    const k = 0.42, ctr = { x: r.cx, y: r.cy };
-    const ins = p => ({ x: p.x + (ctr.x - p.x) * k, y: p.y + (ctr.y - p.y) * k });
-    const iN = ins(r.Nt), iE = ins(r.Et), iS = ins(r.St), iW = ins(r.Wt);
-
-    // 1) Schacht NUR innerhalb der Öffnung zeichnen (Clip) -> kann nie aus der Wand ragen
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(iN.x, iN.y); ctx.lineTo(iE.x, iE.y); ctx.lineTo(iS.x, iS.y); ctx.lineTo(iW.x, iW.y); ctx.closePath();
-    ctx.clip();
-    const drop = 11 * s;
-    const fN = { x: iN.x, y: iN.y + drop }, fE = { x: iE.x, y: iE.y + drop };
-    const fS = { x: iS.x, y: iS.y + drop }, fW = { x: iW.x, y: iW.y + drop };
-    // dunkler Grund-Schatten des Schachts (füllt die ganze Öffnung)
-    ctx.fillStyle = shade(wallCol, -0.58); poly([iN, iE, iS, iW]);
-    // sichtbare hintere Innenwände (in den Schacht hinein, beschattet)
-    ctx.fillStyle = shade(wallCol, -0.34); poly([iN, iE, fE, fN]);   // NE-Innenwand
-    ctx.fillStyle = shade(wallCol, -0.48); poly([iN, iW, fW, fN]);   // NW-Innenwand
-    // Hofboden (Stein) am Grund des Schachts
-    ctx.fillStyle = shade('#cabfa4', -0.06); poly([fN, fE, fS, fW]);
-    // Impluvium (Wasserbecken) mittig auf dem Hofboden
-    const c2 = { x: (fN.x + fS.x) / 2, y: (fN.y + fS.y) / 2 }, bs = 0.5;
-    const bi = p => ({ x: c2.x + (p.x - c2.x) * bs, y: c2.y + (p.y - c2.y) * bs });
-    ctx.fillStyle = '#8f9d86'; poly([bi(fN), bi(fE), bi(fS), bi(fW)]);           // Beckenrand
-    const bs2 = 0.32, bi2 = p => ({ x: c2.x + (p.x - c2.x) * bs2, y: c2.y + (p.y - c2.y) * bs2 });
-    ctx.fillStyle = '#3a708c'; poly([bi2(fN), bi2(fE), bi2(fS), bi2(fW)]);       // Wasser
-    ctx.fillStyle = 'rgba(255,255,255,.16)';                                    // Lichtreflex
-    ctx.beginPath(); ctx.ellipse(c2.x, c2.y - 1 * s, 2.4 * s, 1.1 * s, 0, 0, 7); ctx.fill();
-    ctx.restore();
-
-    // 2) DANN den Dachrahmen darüber (4 Trapeze) -> verdeckt die vordere Schachtkante
-    ctx.fillStyle = roofCol;
-    poly([r.Nt, r.Et, iE, iN]); poly([r.Et, r.St, iS, iE]); poly([r.St, r.Wt, iW, iS]); poly([r.Wt, r.Nt, iN, iW]);
-    ctx.strokeStyle = shade(roofCol, -0.18); ctx.lineWidth = Math.max(1, 0.8 * s);   // dezente Ziegelreihe
-    for (const [A, B] of [[r.Nt, r.Et], [r.Et, r.St], [r.St, r.Wt], [r.Wt, r.Nt]]) {
-      const a = lerp(A, ins(A), 0.5), b = lerp(B, ins(B), 0.5); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    }
-    // Schattenfuge an der Atrium-Oberkante (innere Dachkante)
-    ctx.strokeStyle = 'rgba(15,10,6,.45)'; ctx.lineWidth = Math.max(1, 1.1 * s);
-    ctx.beginPath(); ctx.moveTo(iW.x, iW.y); ctx.lineTo(iN.x, iN.y); ctx.lineTo(iE.x, iE.y); ctx.stroke();
-  } else {
-    ctx.fillStyle = roofCol; poly([r.Nt, r.Et, r.St, r.Wt]);                 // kleines Haus: volle Dachfläche
-    ctx.strokeStyle = shade(roofCol, -0.18); ctx.lineWidth = Math.max(1, 0.8 * s);
-    for (let t = 0.25; t < 1; t += 0.25) { const a = lerp(r.Wt, r.Nt, t), b = lerp(r.St, r.Et, t); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  // ---- Dächer ----
+  if (L === 0) {                                                   // Hütte: Strohdach
+    const apexY = hipRoof(c, '#b89a5a', 10, false);
+    const apex = { x: c.cx, y: apexY };
+    ctx.strokeStyle = 'rgba(110,84,40,.45)'; ctx.lineWidth = Math.max(1, 0.7 * s);
+    for (const [P0, P1] of [[c.Wt, c.St], [c.St, c.Et]]) for (let i = 1; i < 9; i++) {   // Halmstruktur
+      const p = lerp(P0, P1, i / 9); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(lerp(p, apex, 0.85).x, lerp(p, apex, 0.85).y); ctx.stroke(); }
+    ctx.strokeStyle = 'rgba(90,66,30,.55)'; ctx.lineWidth = Math.max(1, 1.4 * s);           // Traufkante
+    ctx.beginPath(); ctx.moveTo(c.Wt.x, c.Wt.y + 1 * s); ctx.lineTo(c.St.x, c.St.y + 1 * s); ctx.lineTo(c.Et.x, c.Et.y + 1 * s); ctx.stroke();
+    return { cx: c.cx, topY: apexY };
   }
-  ctx.strokeStyle = 'rgba(30,20,12,.25)'; ctx.lineWidth = 1;                  // Dach-Außenkante
-  ctx.beginPath(); ctx.moveTo(r.Nt.x, r.Nt.y); ctx.lineTo(r.Et.x, r.Et.y); ctx.lineTo(r.St.x, r.St.y); ctx.lineTo(r.Wt.x, r.Wt.y); ctx.closePath(); ctx.stroke();
+  if (L <= 2) {                                                    // Wohnhaus / Mietshaus: Ziegel-Walmdach
+    const ov = 1.08, ctr = { x: c.cx, y: c.cy };                   // leichter Dachüberstand
+    const ex = p => ({ x: ctr.x + (p.x - ctr.x) * ov, y: ctr.y + (p.y - ctr.y) * ov + 1 * s });
+    const rc = { Nt: ex(c.Nt), Et: ex(c.Et), St: ex(c.St), Wt: ex(c.Wt) };
+    const apexY = hipRoof(rc, roofCol, 9 + L * 2, false);
+    const apex = { x: (rc.Nt.x + rc.Et.x + rc.St.x + rc.Wt.x) / 4, y: apexY };
+    for (const [P0, P1, dark] of [[rc.Wt, rc.St, false], [rc.St, rc.Et, true]]) {
+      ctx.strokeStyle = dark ? 'rgba(70,26,12,.38)' : 'rgba(110,40,20,.32)'; ctx.lineWidth = Math.max(1, 0.7 * s);   // Hohlziegel-Reihen (Imbrices)
+      for (let i = 1; i < 11; i++) { const p = lerp(P0, P1, i / 11), q = lerp(p, apex, 0.9); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+      ctx.strokeStyle = dark ? 'rgba(255,200,170,.10)' : 'rgba(255,225,200,.22)';                                      // Ziegel-Lichtkanten
+      for (let i = 1; i < 11; i++) { const p = lerp(P0, P1, (i - 0.35) / 11), q = lerp(p, apex, 0.9); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(60,20,10,.22)'; ctx.lineWidth = Math.max(1, 0.6 * s);                                        // Ziegelreihen quer
+      for (let j = 1; j < 4; j++) { const a = lerp(P0, apex, j / 4), b = lerp(P1, apex, j / 4); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(40,14,6,.40)'; ctx.lineWidth = Math.max(1, 1.2 * s);                                         // Traufkante
+      ctx.beginPath(); ctx.moveTo(P0.x, P0.y); ctx.lineTo(P1.x, P1.y); ctx.stroke(); }
+    ctx.strokeStyle = shade(roofCol, 0.25); ctx.lineWidth = Math.max(1, 1.5 * s);             // First-/Gratziegel
+    ctx.beginPath(); ctx.moveTo(rc.Wt.x, rc.Wt.y); ctx.lineTo(apex.x, apex.y); ctx.lineTo(rc.Et.x, rc.Et.y); ctx.moveTo(rc.St.x, rc.St.y); ctx.lineTo(apex.x, apex.y); ctx.stroke();
+    return { cx: c.cx, topY: apexY };
+  }
 
+  // Villa / Palast: Atrium-Dach (nach innen geneigt, offener Innenhof)
+  const r = isoCorners(gx, gy, baseLift, h + 4);
+  ctx.fillStyle = shade(roofCol, -0.18); poly([c.Wt, c.St, r.St, r.Wt]);
+  ctx.fillStyle = shade(roofCol, -0.32); poly([c.St, c.Et, r.Et, r.St]);
+  const k = 0.42, ctr = { x: r.cx, y: r.cy };
+  const ins = p => ({ x: p.x + (ctr.x - p.x) * k, y: p.y + (ctr.y - p.y) * k });
+  const iN = ins(r.Nt), iE = ins(r.Et), iS = ins(r.St), iW = ins(r.Wt);
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(iN.x, iN.y); ctx.lineTo(iE.x, iE.y); ctx.lineTo(iS.x, iS.y); ctx.lineTo(iW.x, iW.y); ctx.closePath();
+  ctx.clip();
+  const drop = 11 * s;
+  const fN = { x: iN.x, y: iN.y + drop }, fE = { x: iE.x, y: iE.y + drop }, fS = { x: iS.x, y: iS.y + drop }, fW = { x: iW.x, y: iW.y + drop };
+  ctx.fillStyle = shade(wallCol, -0.58); poly([iN, iE, iS, iW]);
+  ctx.fillStyle = shade(wallCol, -0.34); poly([iN, iE, fE, fN]);
+  ctx.fillStyle = shade(wallCol, -0.48); poly([iN, iW, fW, fN]);
+  ctx.fillStyle = shade('#cabfa4', -0.06); poly([fN, fE, fS, fW]);
+  const c2 = { x: (fN.x + fS.x) / 2, y: (fN.y + fS.y) / 2 }, bs = 0.5;
+  const bi = p => ({ x: c2.x + (p.x - c2.x) * bs, y: c2.y + (p.y - c2.y) * bs });
+  ctx.fillStyle = '#8f9d86'; poly([bi(fN), bi(fE), bi(fS), bi(fW)]);
+  const bs2 = 0.32, bi2 = p => ({ x: c2.x + (p.x - c2.x) * bs2, y: c2.y + (p.y - c2.y) * bs2 });
+  ctx.fillStyle = '#3a708c'; poly([bi2(fN), bi2(fE), bi2(fS), bi2(fW)]);
+  ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.beginPath(); ctx.ellipse(c2.x, c2.y - 1 * s, 2.4 * s, 1.1 * s, 0, 0, 7); ctx.fill();
+  ctx.restore();
+  // Dachflächen: hintere (zum Betrachter geneigt) heller, vordere dunkler
+  ctx.fillStyle = shade(roofCol, 0.06);  poly([r.Wt, r.Nt, iN, iW]); poly([r.Nt, r.Et, iE, iN]);
+  ctx.fillStyle = shade(roofCol, -0.10); poly([r.Et, r.St, iS, iE]);
+  ctx.fillStyle = shade(roofCol, 0.0);   poly([r.St, r.Wt, iW, iS]);
+  ctx.strokeStyle = 'rgba(60,24,12,.28)'; ctx.lineWidth = Math.max(1, 0.6 * s);               // Hohlziegel-Reihen (zum Hof hin)
+  for (const [A, B] of [[r.Nt, r.Et], [r.Et, r.St], [r.St, r.Wt], [r.Wt, r.Nt]]) for (let i = 1; i < 8; i++) {
+    const p = lerp(A, B, i / 8), q = ins(p); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(lerp(p, q, 0.92).x, lerp(p, q, 0.92).y); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(15,10,6,.45)'; ctx.lineWidth = Math.max(1, 1.1 * s);
+  ctx.beginPath(); ctx.moveTo(iW.x, iW.y); ctx.lineTo(iN.x, iN.y); ctx.lineTo(iE.x, iE.y); ctx.stroke();
+  ctx.strokeStyle = 'rgba(30,20,12,.25)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(r.Nt.x, r.Nt.y); ctx.lineTo(r.Et.x, r.Et.y); ctx.lineTo(r.St.x, r.St.y); ctx.lineTo(r.Wt.x, r.Wt.y); ctx.closePath(); ctx.stroke();
+  const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0;                 // Schnee auf dem Dachrahmen
+  if (win > 0) { ctx.fillStyle = 'rgba(240,244,250,' + (0.75 * win).toFixed(2) + ')'; poly([r.Wt, r.Nt, iN, iW]); poly([r.Nt, r.Et, iE, iN]); poly([r.Et, r.St, iS, iE]); poly([r.St, r.Wt, iW, iS]); }
   return { cx: c.cx, topY: r.Nt.y };
 }
 

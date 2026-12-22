@@ -76,32 +76,93 @@ function leafCol(base){
   const win=winterAmount(tickCount);
   return win>0 ? seasonMix(col,'#e2e8ee',0.45*win) : col;
 }
-function drawTree(type,x,y,s,seed){
-  ctx.fillStyle='rgba(28,38,18,.20)';                          // Bodenschatten
-  ctx.beginPath();ctx.ellipse(x+3*s,y+1*s,7*s,3*s,0,0,7);ctx.fill();
-  const sway=Math.sin(animT*1.6+seed*0.7)*2.2*s;
-  if(type==='leaf'){                                           // Laubbaum: runde Krone
-    ctx.fillStyle='#6e4a2a';ctx.fillRect(x-1.7*s,y-12*s,3.4*s,13*s);
-    const cy=y-18*s; ctx.fillStyle=leafCol('#3f7a30');
-    for(const [dx,dy,r] of [[-5,2,7],[5,2,6.5],[0,-3,8],[-3,-6,5.5],[4,-5,5.5]])
-      ctx.beginPath(),ctx.arc(x+dx*s+sway*0.3,cy+dy*s,r*s,0,7),ctx.fill();
-    ctx.fillStyle=leafCol('#4f9639');
-    for(const [dx,dy,r] of [[-2,-6,4.5],[3,-7,4]]) ctx.beginPath(),ctx.arc(x+dx*s+sway*0.3,cy+dy*s,r*s,0,7),ctx.fill();
-  } else if(type==='pine'){                                    // Pinie: hoher Stamm + breite Schirmkrone
-    ctx.strokeStyle='#8a5a32';ctx.lineWidth=Math.max(2,2.6*s);ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+sway*0.4,y-14*s,x+sway,y-22*s);ctx.stroke();ctx.lineCap='butt';
-    const cx=x+sway, cy=y-24*s;
-    ctx.fillStyle=leafCol('#43743a');ctx.beginPath();ctx.ellipse(cx,cy,12*s,5.2*s,0,0,7);ctx.fill();
-    ctx.fillStyle=leafCol('#54914a');ctx.beginPath();ctx.ellipse(cx,cy-2.2*s,8.5*s,3.4*s,0,0,7);ctx.fill();
-  } else {                                                     // Tanne: hohe, geschichtete Spitzkrone
-    ctx.fillStyle='#5a3d22';ctx.fillRect(x-1.5*s,y-5*s,3*s,6*s);
-    ctx.fillStyle=leafCol('#2f5a28');
-    const layers=[[y-3*s,9*s,y-16*s],[y-10*s,7*s,y-22*s],[y-16*s,5*s,y-28*s]];  // [baseY,half,apexY]
-    for(let k=0;k<layers.length;k++){const [by,half,ay]=layers[k], ax=x+sway*(k+1)/3;
-      ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(x-half,by);ctx.lineTo(x+half,by);ctx.closePath();ctx.fill();}
-    ctx.fillStyle=leafCol('#3a6e31');                          // Lichtkante
-    const ax=x+sway;ctx.beginPath();ctx.moveTo(ax,y-28*s);ctx.lineTo(x-2.5*s,y-19*s);ctx.lineTo(x+1*s,y-19*s);ctx.closePath();ctx.fill();
+// ---- Bäume als vorgerenderte Sprites (Caesar-III-Stil) ----
+// Jeder Baum wird EINMAL in hoher Auflösung mit vielen Blattbüscheln, Licht- und Schattenseite
+// gezeichnet und danach nur noch skaliert eingesetzt -> viel mehr Detail bei weniger Rechenzeit.
+// 3 Varianten je Art; Laubfarbe folgt der Jahreszeit (neue Sprites werden bei Bedarf erzeugt).
+const TreeSprites=(function(){
+  const RS=3, cache=new Map();
+  function rnd(seed){ let v=(seed*7919+104729)%2147483647; if(v<=0)v+=2147483646; return ()=>{ v=(v*16807)%2147483647; return v/2147483647; }; }
+  function hx(c){ if(c[0]==='#'){const n=parseInt(c.slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255];}
+    const m=c.match(/\d+/g); return m?[+m[0],+m[1],+m[2]]:[80,120,60]; }
+  function tone(rgb,f){ const k=f>=0?(v=>v+(255-v)*f):(v=>v*(1+f)); return 'rgb('+(k(rgb[0])|0)+','+(k(rgb[1])|0)+','+(k(rgb[2])|0)+')'; }
+  function mk(w,h){ const c=document.createElement('canvas'); c.width=Math.ceil(w*RS); c.height=Math.ceil(h*RS);
+    const g=c.getContext('2d'); g.scale(RS,RS); return [c,g]; }
+  function dot(g,x,y,r){ g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  // Krone aus Blattbüscheln: Schatten-Masse, Mittelton, Lichtseite oben links, Glanzpunkte, Blatt-Sprenkel
+  function crown(g,rgb,r,cx,cy,rx,ry,n,flat){
+    const cl=[]; for(let i=0;i<n;i++){ const a=r()*Math.PI*2, d=Math.sqrt(r())*0.92;
+      cl.push({x:cx+Math.cos(a)*rx*d, y:cy+Math.sin(a)*ry*d, r:(flat?3.4:3.0)+r()*(flat?2.0:2.4)}); }
+    cl.sort((p,q)=>p.y-q.y);
+    const fy=flat?0.55:1;
+    const ell=(x,y,rr)=>{ g.beginPath(); g.ellipse(x,y,rr,rr*fy,0,0,7); g.fill(); };
+    g.fillStyle=tone(rgb,-0.45); for(const c of cl) ell(c.x+0.9,c.y+1.1,c.r+0.7);          // Schattenmasse
+    g.fillStyle=tone(rgb,-0.12); for(const c of cl) ell(c.x,c.y,c.r);                     // Mittelton
+    g.fillStyle=tone(rgb,0.10);  for(const c of cl){ const up=(c.x-cx)/rx+(c.y-cy)/ry;   // Lichtseite (oben links)
+      if(up<0.5) ell(c.x-c.r*0.28,c.y-c.r*0.30,c.r*0.66); }
+    g.fillStyle=tone(rgb,0.30);  for(const c of cl){ const up=(c.x-cx)/rx+(c.y-cy)/ry;
+      if(up<-0.2) ell(c.x-c.r*0.42,c.y-c.r*0.45,c.r*0.30); }
+    for(let i=0;i<n*5;i++){ const c=cl[(r()*cl.length)|0], a=r()*7, d=r()*c.r*0.9;      // Blatt-Sprenkel
+      g.fillStyle=r()<0.5?tone(rgb,-0.35):tone(rgb,0.22); dot(g,c.x+Math.cos(a)*d,c.y+Math.sin(a)*d*fy,0.42); }
   }
+  function leafTree(rgb,v){ const r=rnd(11+v*31), W=36,H=44, ax=18, ay=42;
+    const [c,g]=mk(W,H); const tw=1.8+v*0.2;
+    g.fillStyle='#4e3420'; g.beginPath(); g.moveTo(ax-tw,ay); g.lineTo(ax+tw,ay); g.lineTo(ax+1.1,ay-16); g.lineTo(ax-1.1,ay-16); g.fill();
+    g.fillStyle='#7a5636'; g.beginPath(); g.moveTo(ax-tw,ay); g.lineTo(ax-0.2,ay); g.lineTo(ax-0.2,ay-16); g.lineTo(ax-1.1,ay-16); g.fill();   // Rinden-Licht
+    g.strokeStyle='#4e3420'; g.lineWidth=1; g.lineCap='round';
+    g.beginPath(); g.moveTo(ax,ay-12); g.lineTo(ax-5,ay-19); g.moveTo(ax+0.5,ay-14); g.lineTo(ax+6,ay-21); g.stroke();
+    crown(g,rgb,r,ax+0.5,ay-25+v,10.5+v*0.8,9+v*0.6,15+v*2,false);
+    return {c,W,H,ax,ay};
+  }
+  function firTree(rgb,v){ const r=rnd(57+v*13), W=28,H=46, ax=14, ay=44;
+    const [c,g]=mk(W,H);
+    g.fillStyle='#4a3220'; g.fillRect(ax-1.3,ay-7,2.6,7);
+    const tiers=5+(v===2?1:0);
+    for(let k=0;k<tiers;k++){ const by=ay-4-k*6.2, half=13-k*2.0-(v===1?0.8:0), top=by-10.5;
+      // gezackte Unterkante
+      const pts=[]; const teeth=5; for(let i=0;i<=teeth*2;i++){ const t=i/(teeth*2); pts.push([ax-half+2*half*t, by+(i%2?-1.6:0.6)+(r()-0.5)*0.8]); }
+      g.fillStyle=tone(rgb,-0.30); g.beginPath(); g.moveTo(ax,top); for(const [x,y] of pts) g.lineTo(x,y); g.closePath(); g.fill();
+      g.fillStyle=tone(rgb,-0.02); g.beginPath(); g.moveTo(ax,top); for(const [x,y] of pts.slice(0,teeth+1)) g.lineTo(x,y); g.lineTo(ax,by-1); g.closePath(); g.fill();   // Lichtseite links
+      g.strokeStyle=tone(rgb,0.18); g.lineWidth=0.5; g.globalAlpha=0.7;                // Zweig-Lichter (dezent)
+      for(let i=0;i<2;i++){ const t=0.3+i*0.3; g.beginPath(); g.moveTo(ax-0.5,top+(by-top)*t); g.lineTo(ax-half*(0.35+t*0.45),top+(by-top)*(t+0.3)); g.stroke(); }
+      g.globalAlpha=1;
+      for(let i=0;i<8;i++){ const yy=by-1-r()*6, w=half*(1-(by-yy)/(by-top))*0.8;       // Nadel-Sprenkel, nur innerhalb der Etage
+        g.fillStyle=r()<0.5?tone(rgb,-0.5):tone(rgb,0.2); dot(g,ax+(r()*2-1)*w,yy,0.45); }
+    }
+    return {c,W,H,ax,ay};
+  }
+  function pineTree(rgb,v){ const r=rnd(91+v*7), W=44,H=44, ax=22, ay=42;
+    const [c,g]=mk(W,H);
+    g.strokeStyle='#6e4527'; g.lineWidth=2.6; g.lineCap='round';
+    const tx=ax+(v-1)*2.5;
+    g.beginPath(); g.moveTo(ax,ay); g.quadraticCurveTo(ax+(v-1)*1.5,ay-14,tx,ay-24); g.stroke();
+    g.strokeStyle='#9a6b40'; g.lineWidth=0.9; g.beginPath(); g.moveTo(ax-0.8,ay); g.quadraticCurveTo(ax-0.8+(v-1)*1.5,ay-14,tx-0.8,ay-24); g.stroke();
+    g.strokeStyle='#6e4527'; g.lineWidth=1.4;
+    g.beginPath(); g.moveTo(tx,ay-23); g.lineTo(tx-7,ay-29); g.moveTo(tx,ay-23); g.lineTo(tx+8,ay-28.5); g.stroke();
+    crown(g,rgb,r,tx,ay-30,13.5,4.2,22+v*3,true);
+    return {c,W,H,ax,ay};
+  }
+  function get(type,seed,col){
+    const v=((seed%3)+3)%3, key=type+v+col;
+    let sp=cache.get(key);
+    if(!sp){ if(cache.size>90) cache.clear();
+      const rgb=hx(col);
+      sp = type==='leaf'?leafTree(rgb,v) : type==='pine'?pineTree(rgb,v) : firTree(rgb,v);
+      cache.set(key,sp); }
+    return sp;
+  }
+  return {get};
+})();
+function drawTree(type,x,y,s,seed){
+  seed=seed|0;
+  ctx.fillStyle='rgba(28,38,18,.22)';                          // Bodenschatten (nach rechts unten)
+  ctx.beginPath();ctx.ellipse(x+4*s,y+1.2*s,(type==='pine'?11:8)*s,3.2*s,0,0,7);ctx.fill();
+  const base = type==='leaf'?'#3f7a30' : type==='pine'?'#43743a' : '#2f5a28';
+  const sp=TreeSprites.get(type,seed,leafCol(base));
+  const sway=Math.sin(animT*1.6+seed*0.7)*1.6;                  // Wiegen im Wind (in Sprite-Einheiten)
+  ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.transform(1,0,-sway/sp.H,1,0,0);
+  ctx.drawImage(sp.c,-sp.ax,-sp.ay,sp.W,sp.H);
+  ctx.restore();
 }
 function drawShrub(x,y,s,seed){                                        // niedriger Bergstrauch
   ctx.fillStyle='rgba(28,38,18,.18)'; ctx.beginPath();ctx.ellipse(x+1.4*s,y+0.8*s,3.4*s,1.5*s,0,0,7);ctx.fill();
