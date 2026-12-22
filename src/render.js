@@ -715,6 +715,7 @@ function render(){
   setViewRect(r);                         // ein Rect/Frame -> onScreen liest den Cache
   ctx.clearRect(0,0,r.width,r.height);
   resetLights(); updateDay(0);
+  if(typeof drawSky==='function') drawSky(r.width,r.height);
   groundTexOn=GroundTex.draw();             // durchgehende Boden-Textur (ersetzt die Einzelkachel-Füllung)
   // Pass 1 — nur FLACHES Terrain (Gras, Feld, Wald-Boden, Straße, Wasser) in einem tiefen-sortierten Durchgang.
   // Erhöhtes Terrain (Hügel, Berge) und Bäume kommen in den Objekt-Pass, damit sie korrekt

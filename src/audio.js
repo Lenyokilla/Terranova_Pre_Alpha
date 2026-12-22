@@ -1,6 +1,7 @@
 /* TERRA · audio.js — synthetischer Sound (Web Audio API, keine Asset-Dateien) */
 let _ac=null, _master=null, _soundOn=true;
-let _rainG=null, _waterG=null, _rainCur=0, _waterCur=0;
+let _rainG=null, _waterG=null, _rainCur=0, _waterCur=0, _crowdG=null, _cheerG=null, _crowdCur=0, _cheerCur=0;
+let _amb={t:0, scanT:0, work:0, market:0, arena:0, fire:0, green:0, ham:0, chirp:0, cricket:0, crack:0};
 let _silent=null, _unlocked=false, _noiseBuf=null;
 // --- Hintergrundmusik (synthetisch) ---
 let _musGain=null, _musicOn=false, _musTimer=null, _musStep=0, _musNext=0;
@@ -49,6 +50,10 @@ function audioInit(){
   const wn=_ac.createBufferSource(); wn.buffer=buf; wn.loop=true;
   const lp=_ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=560; lp.Q.value=0.8;
   wn.connect(lp); lp.connect(_waterG); _waterG.connect(_master); try{wn.start();}catch(e){}
+  // Stimmengewirr (Markt) und Jubel (Arena): gefiltertes Rauschen, Lautstärke folgt der Nähe
+  const band=(f,q)=>{ const g=_ac.createGain(); g.gain.value=0; const n=_ac.createBufferSource(); n.buffer=buf; n.loop=true;
+    const bp=_ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f; bp.Q.value=q; n.connect(bp); bp.connect(g); g.connect(_master); try{n.start(0,Math.random()*1.5);}catch(e){} return g; };
+  _crowdG=band(480,1.4); _cheerG=band(950,0.9);
   // direkt aufwecken (iOS startet den Kontext oft "suspended", auch in einer Geste)
   if(_ac.state!=='running'){ try{_ac.resume();}catch(e){} }
   startMusic();                                        // Hintergrundmusik bei der ersten Geste starten
@@ -149,7 +154,39 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 else _installMusicButton();
 
 // Ambient an Zoom & Nähe koppeln (jede Frame aus loop aufgerufen)
-function updateAmbient(){
+// Szene in Bildmitte abtasten (2×/s): Werkstätten, Märkte, laufende Spiele, Brände, Grünflächen
+function _ambScan(W,H,ccx,ccy){
+  const A={work:0,market:0,arena:0,fire:0,green:0};
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x]; const p=project(x+0.5,y+0.5);
+    if(p.x<-60||p.x>W+60||p.y<-60||p.y>H+60) continue; const k=Math.max(0,1-Math.hypot(p.x-ccx,p.y-ccy)/280); if(k<=0) continue;
+    if(/smithy|workshop|pottery|quarry|marblequarry|woodcutter|weavery|ironmine/.test(t.type)&&t.staffed) A.work+=k;
+    else if(t.type==='market'&&t.staffed) A.market+=k;
+    else if((t.type==='amphitheater'||t.type==='colosseum'||t.type==='theater')&&t.staffed&&t.master) A.arena+=k*2;
+    if(t.burning>0) A.fire+=k;
+    if(t.type==='empty'&&(t.terr==='grass'||t.terr==='meadow'||t.terr==='forest')) A.green+=k*0.05; }
+  return A;
+}
+function _chirp(f0,f1,dur,vol){ if(!_ac||!_soundOn) return; const t=_ac.currentTime, o=_ac.createOscillator(), g=_ac.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(_master); o.start(t); o.stop(t+dur+0.02); }
+function _clink(vol){ if(!_ac||!_soundOn) return; const t=_ac.currentTime; for(const [f,v] of [[1850,1],[2780,0.5],[4100,0.25]]){ const o=_ac.createOscillator(), g=_ac.createGain();
+  o.type='triangle'; o.frequency.value=f*(0.97+Math.random()*0.06); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol*v,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
+  o.connect(g); g.connect(_master); o.start(t); o.stop(t+0.25); } }
+function _crackle(vol){ if(!_ac||!_soundOn||!_noiseBuf) return; const t=_ac.currentTime, n=_ac.createBufferSource(), g=_ac.createGain(), hp=_ac.createBiquadFilter();
+  n.buffer=_noiseBuf; hp.type='highpass'; hp.frequency.value=2200; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.05); n.connect(hp); hp.connect(g); g.connect(_master); n.start(t,Math.random()); n.stop(t+0.06); }
+function _ambEvents(rdt,zoom){
+  const A=_amb, run=(typeof speed!=='undefined'&&speed>0), act=(k)=>(typeof activity==='function'?activity(k):1);
+  const day=(typeof ENV!=='undefined')?ENV.daylight:1, night=1-day, win=(typeof winterAmount==='function')?winterAmount(tickCount):0;
+  // Hämmern aus Werkstätten (nur zur Arbeitszeit, je näher, desto öfter)
+  A.ham-=rdt; if(run&&A.work>0.05&&act('work')>0.5&&A.ham<=0){ _clink(Math.min(0.09,0.03+A.work*0.03)*zoom); A.ham=0.35+Math.random()*1.6/Math.min(3,A.work+0.3); }
+  // Vogelgezwitscher bei Tag (nicht im Winter)
+  A.chirp-=rdt; if(day>0.6&&win<0.3&&A.green>0.2&&A.chirp<=0){ const n=2+(Math.random()*3|0), f=2600+Math.random()*1600; for(let i=0;i<n;i++) setTimeout(()=>_chirp(f,f*1.25,0.07,0.025*zoom),i*110); A.chirp=2+Math.random()*6; }
+  // Grillen in warmen Nächten
+  A.cricket-=rdt; if(night>0.6&&win<0.2&&A.green>0.2&&A.cricket<=0){ for(let i=0;i<3;i++) setTimeout(()=>_chirp(4700,4600,0.035,0.018*zoom),i*70); A.cricket=0.4+Math.random()*1.2; }
+  // Knistern bei Bränden
+  A.crack-=rdt; if(A.fire>0.05&&A.crack<=0){ _crackle(Math.min(0.12,0.04+A.fire*0.05)*zoom); A.crack=0.03+Math.random()*0.18; }
+}
+function updateAmbient(rdt){
   if(!_ac)return;
   const W=(cv&&cv.clientWidth)||800, Hh=(cv&&cv.clientHeight)||600, ccx=W/2, ccy=Hh/2;
   const zoom=Math.max(0,Math.min(1,(cam.scale-0.6)/0.9));   // 0 weit weg .. 1 nah dran
@@ -167,4 +204,11 @@ function updateAmbient(){
   _rainCur +=(rainTarget -_rainCur )*0.05; _waterCur+=(waterTarget-_waterCur)*0.05;
   if(_rainG) _rainG.gain.value =_soundOn?_rainCur :0;
   if(_waterG)_waterG.gain.value=_soundOn?_waterCur:0;
+  // Markt-Gewirr & Arena-Jubel (folgen Tagesplan und Nähe), Einzelgeräusche
+  _amb.scanT-=(rdt||0.016); if(_amb.scanT<=0){ _amb.scanT=0.5; Object.assign(_amb,_ambScan(W,Hh,ccx,ccy)); }
+  const actW=(typeof activity==='function')?activity('work'):1, actA=(typeof activity==='function')?Math.max(activity('arena'),activity('theater')):1;
+  const crowdT=Math.min(1,_amb.market*0.5)*actW*zoom*0.22, cheerT=Math.min(1,_amb.arena*0.4)*actA*zoom*(0.12+0.1*Math.max(0,Math.sin(performance.now()/1700)));
+  _crowdCur+=(crowdT-_crowdCur)*0.04; _cheerCur+=(cheerT-_cheerCur)*0.04;
+  if(_crowdG) _crowdG.gain.value=_soundOn?_crowdCur:0; if(_cheerG) _cheerG.gain.value=_soundOn?_cheerCur:0;
+  _ambEvents(rdt||0.016, Math.max(0.15,zoom));
 }

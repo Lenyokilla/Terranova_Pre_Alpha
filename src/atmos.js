@@ -6,7 +6,9 @@ const DAY_SEC=210;
 try{ const v=localStorage.getItem('terra_daynight'); if(v==='0') ENV.dayOn=false; }catch(e){}
 function _smooth(a,b,x){ const t=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*t*(3-2*t); }
 function updateDay(dt){
-  if(ENV.dayOn) ENV.day=(ENV.day+dt/DAY_SEC)%1;
+  if(ENV.dayOn){ const nd=ENV.day+dt/DAY_SEC; if(nd>=1) ENV.dayN=(ENV.dayN||0)+1; ENV.day=nd%1; }
+  ENV.moon=(((ENV.dayN||0)+ENV.day)%12)/12;                     // Mondphase (0 Neumond … 0.5 Vollmond), Zyklus 12 Tage
+  ENV.moonLight=0.5-0.5*Math.cos(ENV.moon*Math.PI*2);
   const ph=ENV.dayOn?ENV.day:0.42;
   const sunH=Math.sin((ph-0.25)*Math.PI*2);                     // -1 Mitternacht … 1 Mittag
   ENV.sunH=sunH;
@@ -50,6 +52,30 @@ function present(kind,seed){ if(kind==='always') return true; const a=activity(k
 // Uhrzeit für die Anzeige (z.B. „06:40“)
 function dayClock(){ const m=Math.floor(ENV.day*24*60); return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60/10)*10).padStart(2,'0'); }
 
+// ---- Sternenhimmel & Mond (hinter der Karte, nachts sichtbar wo kein Land ist) ----
+let _stars=null;
+function drawSky(w,h){
+  const a=_smooth(0.3,0.85,ENV.night); if(a<0.02) return;
+  if(!_stars){ _stars=[]; let r=7; const R=()=>{ r=(r*16807)%2147483647; return r/2147483647; };
+    for(let i=0;i<220;i++) _stars.push({x:R(),y:R(),m:R(),p:R()*6.28}); }
+  ctx.save();
+  const g=ctx.createLinearGradient(0,0,0,h); g.addColorStop(0,'rgba(10,16,38,'+(0.95*a).toFixed(3)+')'); g.addColorStop(1,'rgba(20,18,30,'+(0.7*a).toFixed(3)+')');
+  ctx.fillStyle=g; ctx.fillRect(0,0,w,h);
+  for(const st of _stars){ const tw=0.6+0.4*Math.sin(animT*2+st.p+performance.now()/900);
+    ctx.globalAlpha=a*(0.35+0.65*st.m)*tw; ctx.fillStyle=st.m>0.85?'#ffe8c8':'#e8eeff';
+    const r=st.m>0.9?1.3:st.m>0.6?0.9:0.6; ctx.fillRect(st.x*w-r/2,st.y*h-r/2,r,r); }
+  // Mond oben rechts mit Phase und Hof
+  const mx=w-70, my=90, R=16, ph=ENV.moon||0;
+  ctx.globalAlpha=a*(0.25+0.5*(ENV.moonLight||0));
+  const hal=ctx.createRadialGradient(mx,my,R*0.8,mx,my,R*4); hal.addColorStop(0,'rgba(220,230,255,.5)'); hal.addColorStop(1,'rgba(220,230,255,0)');
+  ctx.fillStyle=hal; ctx.beginPath(); ctx.arc(mx,my,R*4,0,7); ctx.fill();
+  ctx.globalAlpha=a; ctx.fillStyle='#2a3044'; ctx.beginPath(); ctx.arc(mx,my,R,0,7); ctx.fill();          // dunkle Scheibe
+  ctx.fillStyle='#eef0f6'; ctx.beginPath();                                                                 // beleuchteter Teil
+  const k=Math.cos(ph*Math.PI*2), right=ph<0.5;
+  ctx.arc(mx,my,R,-Math.PI/2,Math.PI/2,!right); ctx.ellipse(mx,my,Math.abs(k)*R,R,0,Math.PI/2,-Math.PI/2,(k>0)===right); ctx.fill();
+  ctx.fillStyle='rgba(160,165,185,.45)'; for(const [dx,dy,r] of [[-5,-4,3],[4,3,2.4],[-2,7,1.8]]){ ctx.beginPath(); ctx.arc(mx+dx,my+dy,r,0,7); ctx.fill(); }
+  ctx.restore();
+}
 // ---- Nebel ----
 let _fogSpr=null;
 function _fogSprite(){
@@ -86,7 +112,7 @@ function drawLighting(w,h){
   const n=ENV.night, g=ENV.golden*(ENV.dayOn?1:0);
   // 1) Gesamthelligkeit/Farbe per Multiplizieren
   let r=255,gg=255,b=255;
-  const nk=Math.min(1,n)*0.84;                                       // Nacht: kühles Mondlicht
+  const nk=Math.min(1,n)*(0.88-0.1*(ENV.moonLight||0));            // Nacht: kühles Mondlicht (Vollmond heller)
   r+= (46-r)*nk; gg+=(62-gg)*nk; b+=(118-b)*nk;
   if(g>0.02){ const gc=ENV.dusk?[255,180,128]:[246,200,206], gk=g*0.5*(1-nk*0.6);
     r+=(gc[0]-r)*gk; gg+=(gc[1]-gg)*gk; b+=(gc[2]-b)*gk; }
