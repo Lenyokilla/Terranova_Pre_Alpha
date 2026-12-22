@@ -257,6 +257,15 @@ function milBox(gx, gy, baseLift, height, wall) {
   return { b0, bt };
 }
 
+// unregelmäßige Quader (hell/dunkel), Moos/Schmutz am Fuß – macht Mauerflächen lebendig
+function milWallDetail(gx, gy, baseLift, H) {
+  const b0 = isoCorners(gx, gy, baseLift, 0), bt = isoCorners(gx, gy, baseLift, H);
+  for (let i = 0; i < 7; i++) { const sw = i % 2 === 0, u = 0.06 + rng2(gx * 7 + i, gy * 5 + i * 3) * 0.78, v = 0.1 + rng2(gx * 3 + i * 7, gy * 11 + i) * 0.7;
+    const col = rng2(gx + i * 13, gy + i * 17) < 0.5 ? 'rgba(255,250,240,.10)' : 'rgba(40,32,22,.13)';
+    if (sw) wallPatch(b0.W, b0.S, bt.Wt, bt.St, u, u + 0.16, v, v + 0.17, col); else wallPatch(b0.S, b0.E, bt.St, bt.Et, u, u + 0.16, v, v + 0.17, col); }
+  wallPatch(b0.W, b0.S, bt.Wt, bt.St, 0, 1, 0, 0.14, 'rgba(70,80,40,.22)');
+  wallPatch(b0.S, b0.E, bt.St, bt.Et, 0, 1, 0, 0.14, 'rgba(50,60,30,.26)');
+}
 function drawWall(gx, gy, baseLift) {
   const stone = '#b9b1a1';
   const { bt } = milBox(gx, gy, baseLift, MIL_WALL_H, stone);
@@ -264,6 +273,9 @@ function drawWall(gx, gy, baseLift) {
   ctx.fillStyle = shade(stone, -0.06); poly([bt.Nt, bt.Et, bt.St, bt.Wt]);
   merlons(bt.Wt, bt.St, 4, shade(stone, 0.04), shade(stone, 0.18), 3.0);
   merlons(bt.St, bt.Et, 4, shade(stone, -0.10), shade(stone, 0.10), 3.0);
+  milWallDetail(gx, gy, baseLift, MIL_WALL_H);
+  if (rng2(gx * 17 + 5, gy * 23 + 1) < 0.18) { const s = cam.scale, p = { x: bt.cx, y: (bt.Nt.y + bt.St.y) / 2 + 1 * s };   // Wachposten auf dem Wehrgang
+    milSoldier(p.x, p.y, s * 0.85, rng2(gx, gy) < 0.5 ? 1 : -1, gx * 5 + gy); }
   return { cx: bt.cx, topY: bt.Nt.y - 3 * cam.scale };
 }
 
@@ -275,6 +287,9 @@ function drawTower(gx, gy, baseLift) {
   merlons(bt.St, bt.Et, 4, shade(stone, -0.10), shade(stone, 0.10), 3.6);
   merlons(bt.Nt, bt.Wt, 4, shade(stone, -0.04), shade(stone, 0.12), 3.6);
   merlons(bt.Et, bt.Nt, 4, shade(stone, -0.16), shade(stone, 0.06), 3.6);
+  milWallDetail(gx, gy, baseLift, MIL_TOWER_H);
+  { const b0 = isoCorners(gx, gy, baseLift, 0); for (const v of [0.35, 0.65]) wallPatch(b0.W, b0.S, bt.Wt, bt.St, 0.45, 0.55, v, v + 0.14, 'rgba(25,18,10,.7)'); }
+  milSoldier(bt.cx - 4 * cam.scale, (bt.Nt.y + bt.St.y) / 2 + 2 * cam.scale, cam.scale * 0.85, 1, gx * 3 + gy * 7);
   // Fahnenmast mit Mars-Wimpel auf der Turmmitte
   const s = cam.scale, top = { x: bt.cx, y: (bt.Nt.y + bt.St.y) / 2 };
   ctx.strokeStyle = '#5a4630'; ctx.lineWidth = Math.max(1, 1.1 * s);
@@ -291,7 +306,7 @@ function drawTower(gx, gy, baseLift) {
 }
 
 function drawGate(gx, gy, baseLift) {
-  const stone = '#c2b141';   // sandsteiniger Torbau, etwas wärmer
+  const stone = '#c9b98e';   // sandsteiniger Torbau, etwas wärmer
   const wall = '#bdb4a3';
   const s = cam.scale;
   const b0 = isoCorners(gx, gy, baseLift, 0), bt = isoCorners(gx, gy, baseLift, MIL_GATE_H);
@@ -331,7 +346,19 @@ function drawGate(gx, gy, baseLift) {
   ctx.fillRect(lintelB0.x, lintelB0.y - 1 * s, lintelB1.x - lintelB0.x, 2 * s);
   merlons(bt.Wt, bt.St, 4, shade(stone, 0.02), shade(stone, 0.18), 3.2);
   merlons(bt.St, bt.Et, 4, shade(stone, -0.12), shade(stone, 0.06), 3.2);
-  return { cx: bt.cx, topY: bt.Nt.y - 3 * s };
+  milWallDetail(gx, gy, baseLift, MIL_GATE_H);
+  // offene Torflügel (Holz mit Bronzenieten) in der Durchfahrt
+  for (const [u0, u1] of [[0.34, 0.42], [0.58, 0.66]]) {
+    const A = lerp(b0.W, b0.S, u0), B = lerp(b0.W, b0.S, u1);
+    ctx.fillStyle = '#6e4a2a'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y - 1 * s); ctx.lineTo(B.x, B.y - MIL_GATE_H * 0.55 * s); ctx.lineTo(A.x, A.y - MIL_GATE_H * 0.58 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c9a24a'; for (let k = 1; k < 4; k++) { const p = lerp(A, B, 0.5); ctx.beginPath(); ctx.arc(p.x, p.y - k * MIL_GATE_H * 0.14 * s, 0.6 * s, 0, 7); ctx.fill(); } }
+  // kleines Ziegeldach (Wachstube) über dem Durchgang
+  const rt = isoCorners(gx, gy, baseLift, MIL_GATE_H + 3.2), I = p => ({ x: rt.cx + (p.x - rt.cx) * 0.55, y: (rt.Nt.y + rt.St.y) / 2 + (p.y - (rt.Nt.y + rt.St.y) / 2) * 0.55 });
+  const wb = { Nt: I(rt.Nt), Et: I(rt.Et), St: I(rt.St), Wt: I(rt.Wt) };
+  ctx.fillStyle = shade(stone, -0.12); poly([wb.Wt, wb.St, { x: wb.St.x, y: wb.St.y + 5 * s }, { x: wb.Wt.x, y: wb.Wt.y + 5 * s }]);
+  ctx.fillStyle = shade(stone, -0.30); poly([wb.St, wb.Et, { x: wb.Et.x, y: wb.Et.y + 5 * s }, { x: wb.St.x, y: wb.St.y + 5 * s }]);
+  const ry = typeof hipRoof === 'function' ? hipRoof(wb, MIL_MARS, 6, true) : wb.Nt.y;
+  return { cx: bt.cx, topY: ry };
 }
 
 // ---- Kaserne / Kastell (3×3) ----
@@ -378,6 +405,14 @@ function drawBarracks(gx, gy, baseLift) {
     ctx.fillRect(tb.x - 2.4 * s, tt.y, 4.8 * s, 1.6 * s);
   }
 
+  // Lederzelte (Contubernia) in zwei Reihen auf dem Hof
+  const tent = (p) => { const w = 4 * s, hh = 4.6 * s;
+    ctx.fillStyle = 'rgba(30,20,10,.2)'; ctx.beginPath(); ctx.ellipse(p.x + 1.5 * s, p.y + 0.5 * s, 5 * s, 1.8 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c8b088'; ctx.beginPath(); ctx.moveTo(p.x - w, p.y); ctx.lineTo(p.x, p.y - hh); ctx.lineTo(p.x, p.y + 1.6 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a89068'; ctx.beginPath(); ctx.moveTo(p.x, p.y + 1.6 * s); ctx.lineTo(p.x, p.y - hh); ctx.lineTo(p.x + w, p.y - 0.6 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.moveTo(p.x - 0.8 * s, p.y + 1 * s); ctx.lineTo(p.x, p.y - 2 * s); ctx.lineTo(p.x + 0.8 * s, p.y + 1.2 * s); ctx.closePath(); ctx.fill(); };
+  for (const v of [0.12, 0.20]) for (const u of [0.12, 0.24, 0.36]) tent(P(u, v));
+  for (const u of [0.80, 0.90]) for (const v of [0.20, 0.34, 0.48]) tent(P(u, v));
   // Haupthalle (Principia) in der Hofmitte — kleiner Kasten mit rotem Walmdach
   const cN = P(0.30, 0.30), cE = P(0.70, 0.30), cS = P(0.70, 0.70), cW = P(0.30, 0.70);
   const lift = h => [cN, cE, cS, cW].map(p => raise(p, h));
@@ -392,6 +427,19 @@ function drawBarracks(gx, gy, baseLift) {
   ctx.fillStyle = shade(MIL_MARS, -0.14); poly([ht[2], ht[1], apex]);
   if (typeof tileFace === 'function') { tileFace(ht[3], ht[2], apex, shade(MIL_MARS, 0.08)); tileFace(ht[2], ht[1], apex, shade(MIL_MARS, -0.14)); }
 
+  // Portal + Säulchen an der Principia
+  { const d0 = lerp(hb[2], hb[1], 0.38), d1 = lerp(hb[2], hb[1], 0.62);
+    ctx.fillStyle = '#2a2018'; poly([d0, d1, raise(d1, hallH * 0.55), raise(d0, hallH * 0.55)]);
+    for (const u of [0.15, 0.85]) { const p = lerp(hb[3], hb[2], u); ctx.fillStyle = '#efe7d4'; ctx.fillRect(p.x - 1 * s, p.y - hallH * 0.9 * s, 2 * s, hallH * 0.9 * s); } }
+  // Übungspfahl (Palus) + Waffenständer
+  { const pp = P(0.18, 0.62); ctx.fillStyle = '#6e4a2a'; ctx.fillRect(pp.x - 1 * s, pp.y - 9 * s, 2 * s, 9 * s);
+    milSoldier(pp.x + 4 * s, pp.y + 1 * s, s, -1, gx * 11 + gy);
+    const r = P(0.82, 0.70); ctx.strokeStyle = '#8a8a90'; ctx.lineWidth = Math.max(1, 0.8 * s);
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(r.x - 4 * s + i * 2 * s, r.y); ctx.lineTo(r.x - 4 * s + i * 2 * s, r.y - 9 * s); ctx.stroke(); }
+    ctx.fillStyle = '#6e4a2a'; ctx.fillRect(r.x - 5 * s, r.y - 6 * s, 10 * s, 1 * s);
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = shade(MIL_MARS, 0.06); ctx.beginPath(); ctx.ellipse(r.x - 3 * s + i * 3 * s, r.y - 2.6 * s, 1.3 * s, 2.2 * s, 0, 0, 7); ctx.fill(); } }
+  // exerzierende Legionäre (Reihe, marschieren auf der Stelle)
+  for (let i = 0; i < 4; i++) { const p = P(0.40 + i * 0.07, 0.84); milSoldier(p.x, p.y, s * 0.9, 1, gx * 13 + gy + i); }
   // zwei stehende Wachen am Hoftor (immer sichtbar — „man sieht Soldaten")
   milSoldier(P(0.5, 0.92).x, P(0.5, 0.92).y - rampH * 0.0, s * 1.0, 1, gx * 3 + gy);
   milSoldier(P(0.32, 0.86).x, P(0.32, 0.86).y, s * 1.0, -1, gx * 7 + gy);

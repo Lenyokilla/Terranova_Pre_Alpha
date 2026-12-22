@@ -2613,23 +2613,35 @@ function drawWarehouse(gx, gy, baseLift) {
   }
   ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = Math.max(1.4, 1.8 * s);
   for (const [a, b] of [[c.Nt, c.Et], [c.Nt, c.Wt]]) { ctx.beginPath(); ctx.moveTo(a.x, a.y - postH); ctx.lineTo(b.x, b.y - postH); ctx.stroke(); }
+  // Pultdach (Ziegel) über der hinteren Buchthälfte – Waren davor bleiben sichtbar
+  if (bay !== 3) { const dep = bay === 0 ? 0.6 : 0.2, up = (p, d) => ({ x: p.x, y: p.y - d }), mW = lerp(c.Wt, c.St, dep), mE = lerp(c.Et, c.St, dep);
+    const A = up(c.Wt, postH + 1 * s), Nn = up(c.Nt, postH + 5 * s), Ee = up(c.Et, postH + 1 * s), MW = up(mW, postH - 1 * s), ME = up(mE, postH - 1 * s);
+    ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1.6, 2 * s); ctx.lineCap = 'round';
+    for (const p of [mW, mE]) { ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - postH + 1 * s); ctx.stroke(); } ctx.lineCap = 'butt';
+    ctx.fillStyle = '#7a3a22'; poly([A, Nn, Ee, ME, MW]);
+    ctx.fillStyle = '#b15f3a'; poly([MW, ME, { x: ME.x, y: ME.y - 1.6 * s }, { x: MW.x, y: MW.y - 1.6 * s }]);
+    ctx.fillStyle = '#a85634'; poly([A, Nn, { x: (Nn.x + ME.x) / 2, y: (Nn.y + ME.y) / 2 }, MW]);
+    ctx.fillStyle = '#8e4428'; poly([Nn, Ee, ME, { x: (Nn.x + ME.x) / 2, y: (Nn.y + ME.y) / 2 }]);
+    tiledQuad(MW, { x: (Nn.x + ME.x) / 2, y: (Nn.y + ME.y) / 2 }, Nn, A); tiledQuad({ x: (Nn.x + ME.x) / 2, y: (Nn.y + ME.y) / 2 }, ME, Ee, Nn);
+    ctx.fillStyle = 'rgba(20,12,6,.28)'; poly([MW, ME, lerp(ME, c.St, 0.25), lerp(MW, c.St, 0.25)]); }
   // Waren je Bucht (Höhe des Stapels ~ Lagerbestand)
   const cap = (typeof WH_CAP !== 'undefined') ? WH_CAP : 24;
   const amt = bay === 0 ? ((mst && mst.wood) || 0) : bay === 1 ? ((mst && mst.stone) || 0) : bay === 2 ? ((mst && mst.marble) || 0) : 0;
-  const n = Math.min(6, Math.ceil(amt / cap * 6));
-  const bx = c.cx, by = c.cy + 2 * s;
+  const n = Math.min(9, Math.ceil(amt / cap * 9));
+  const bx = c.cx + 1 * s, by = c.cy + 5 * s;
   if (bay === 0) {                                   // Holz: gestapelte Scheite
-    for (let k = 0; k < n; k++) { const row = k % 3, lv = (k / 3) | 0;
+    for (let k = 0; k < n; k++) { const row = k % 3, lv = (k / 3) | 0;   // bis 3 Lagen
       const x = bx + (row - 1) * 3.0 * s, y = by - lv * 2.6 * s;
       ctx.fillStyle = '#8a5a30'; ctx.beginPath(); ctx.arc(x, y, 1.7 * s, 0, 7); ctx.fill();
       ctx.fillStyle = '#caa06a'; ctx.beginPath(); ctx.arc(x, y, 0.8 * s, 0, 7); ctx.fill(); }
   } else if (bay === 1 || bay === 2) {               // Stein / Marmor: Blöcke
     const top = bay === 2 ? '#e9e4d9' : '#9a948a', left = bay === 2 ? '#cdc8bd' : '#6f6a62', right = bay === 2 ? '#bdb8ad' : '#5e5a52';
-    const pos = [[-2.4, 1.4], [2.4, 1.4], [0, 0.2], [-2.4, -1.2], [2.4, -1.2], [0, -2.4]];
+    const pos = [[-2.4, 1.4], [2.4, 1.4], [0, 0.2], [-4.8, 0.2], [4.8, 0.2], [-2.4, -1.2], [2.4, -1.2], [0, -2.4], [0, 2.6]];
     for (let k = 0; k < n; k++) { const [dx, dy] = pos[k]; miniCube(bx + dx * s, by + dy * s, 3.0 * s, 3.0 * s, top, left, right); }
-  } else {                                           // Reserve-Bucht: leere Paletten
-    ctx.fillStyle = '#7a5e3a'; ctx.fillRect(bx - 4 * s, by - 1 * s, 8 * s, 1.4 * s);
-    ctx.fillStyle = '#8a6a44'; ctx.fillRect(bx - 4 * s, by + 1.4 * s, 8 * s, 1.4 * s);
+  } else {                                           // Reserve-Bucht: Kisten, Säcke, Amphoren + Lagerarbeiter
+    propCrate(bx - 3 * s, by + 1 * s, s); propCrate(bx + 1 * s, by + 2.5 * s, s); propCrate(bx - 1 * s, by - 1.5 * s, s);
+    propSack(bx + 5 * s, by + 1 * s, s, '#d8c8a0'); potShape(bx + 3 * s, by - 2 * s, '#a4593d', 'amph', s, 0.7);
+    drawWorker(bx - 6 * s, by + 4 * s, s, gx + gy, '#9a8a6a', 'carry');
   }
   return { cx: c.cx, topY: c.Nt.y - postH };
 }
