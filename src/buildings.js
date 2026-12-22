@@ -1650,8 +1650,22 @@ function drawVenue(gx, gy, baseLift, kind) {
             op.push(wpt(ac + tt * aHalf, hh)); }
           op.push(wpt(ac + aHalf, spring));
           op.push(wpt(ac + aHalf, hBot + bandH * 0.06));
-          ctx.fillStyle = `rgba(40,28,16,${(0.46 - L * 0.08).toFixed(3)})`;
-          poly(op);
+          // Tiefe: Laibung, dunkler Umgang, Lichtschein der inneren Bogenreihe (wie Kolosseum)
+          const archAt = (r, shrink, dropTop) => { const pts = [], ah = aHalf * shrink;
+            const R = (a, dh) => raise(P(0.5 + r * Math.cos(a), 0.5 + (r * 0.96) * Math.sin(a)), dh);
+            pts.push(R(ac - ah, hBot + bandH * 0.06)); pts.push(R(ac - ah, spring));
+            for (let j = 0; j <= arcN; j++) { const tt = -1 + 2 * j / arcN;
+              pts.push(R(ac + tt * ah, spring + (hTop - bandH * (0.12 + dropTop) - spring) * Math.sqrt(Math.max(0, 1 - tt * tt)))); }
+            pts.push(R(ac + ah, spring)); pts.push(R(ac + ah, hBot + bandH * 0.06)); return pts; };
+          ctx.save(); ctx.beginPath(); op.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.clip();
+          ctx.fillStyle = shade(stone, -0.12 + L * 0.03); poly(op);
+          ctx.fillStyle = 'rgba(0,0,0,.18)'; poly(archAt(rOut - 0.012, 1.0, 0));
+          ctx.fillStyle = `rgba(30,20,12,${(0.90 - L * 0.08).toFixed(3)})`; poly(archAt(rOut - 0.034, 0.98, 0.06));
+          ctx.fillStyle = `rgba(150,130,100,${(0.30 + L * 0.06).toFixed(3)})`; poly(archAt(rOut - 0.075, 0.70, 0.14));
+          ctx.fillStyle = 'rgba(20,14,8,.45)'; poly(archAt(rOut - 0.09, 0.50, 0.24));
+          ctx.restore();
+          ctx.strokeStyle = shade(stone, 0.16); ctx.lineWidth = Math.max(1, 0.8 * s);
+          ctx.beginPath(); for (let j = 1; j < op.length - 1; j++) { const p = op[j]; j > 1 ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke();
           const ks = wpt(ac, hTop - bandH * 0.10);          // Schlussstein
           ctx.fillStyle = shade(stone, 0.12);
           ctx.beginPath(); ctx.moveTo(ks.x - 1.8 * s, ks.y); ctx.lineTo(ks.x + 1.8 * s, ks.y);
@@ -1690,6 +1704,24 @@ function drawVenue(gx, gy, baseLift, kind) {
     { const tile = grid[gy] && grid[gy][gx], ph = animT * 3 + gx;                                   // Schauspieler mit Masken
       if (tile && tile.staffed) { const o = raise(P(0.5, 0.40), 1.5);
         actor(o.x - 6 * s, o.y, s, '#7a5aa0', ph); actor(o.x + 1 * s, o.y - 1.5 * s, s, '#c8423a', ph + 2); actor(o.x + 7 * s, o.y + 0.5 * s, s, '#e0b23a', ph + 4); } }
+    { // Velarium des Theaters: Segelbahnen zwischen Mastkranz (Außenbogen) und Innensaum, Orchestra bleibt frei
+      const clock = animT, off = ((gx * 7 + gy * 13) % 19), T = 24, ph = ((((clock + off) % T) + T) % T) / T;
+      const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+      const vel = ph < 0.40 ? 0 : ph < 0.50 ? sm((ph - 0.40) / 0.10) : ph < 0.80 ? 1 : ph < 0.90 ? 1 - sm((ph - 0.80) / 0.10) : 0;
+      const nM = 12, mastAt = t => arc(rOut, t, seatTop);
+      const rInV = rOut - (rOut - 0.24) * vel, inner = t => arc(rInV, t, seatTop - 3 * vel);
+      if (vel > 0.001) for (let k = 0; k < nM; k++) { const t0 = k / nM, t1 = (k + 1) / nM;
+        ctx.fillStyle = (k % 2) ? 'rgba(178,58,44,0.60)' : 'rgba(150,42,34,0.60)'; poly([mastAt(t0), mastAt(t1), inner(t1), inner(t0)]); }
+      const rRing = vel > 0.001 ? rInV : 0.21, ringP = t => arc(rRing, t, seatTop - 2 - 3 * vel);
+      ctx.strokeStyle = 'rgba(70,48,28,.55)'; ctx.lineWidth = Math.max(0.6, 0.5 * s);
+      for (let k = 0; k <= nM; k++) { const t = k / nM, b = mastAt(t), tip = { x: b.x, y: b.y - 6 * s }, e = ringP(t);
+        ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.quadraticCurveTo((tip.x + e.x) / 2, (tip.y + e.y) / 2 + (2.5 + 2 * (1 - vel)) * s, e.x, e.y); ctx.stroke(); }
+      if (vel <= 0.001) { ctx.strokeStyle = 'rgba(70,48,28,.7)'; ctx.lineWidth = Math.max(0.8, 0.8 * s); ctx.beginPath();
+        for (let k = 0; k <= 24; k++) { const p = ringP(k / 24); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke(); }
+      ctx.lineWidth = Math.max(1.2, 1.3 * s);
+      for (let k = 0; k <= nM; k++) { const b = mastAt(k / nM); ctx.strokeStyle = shade(stone, -0.34);
+        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x, b.y - 6 * s); ctx.stroke();
+        ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(b.x, b.y - 6 * s, 1.1 * s, 0, 7); ctx.fill(); } }
     // 5) Bühne (pulpitum) + niedrige scaenae frons, vorne (S) mittig vor der Orchestra
     const stageH = 4, scH = wallH * 0.52;            // Podesthöhe / Höhe der Bühnenwand
     const gpt = (r, t) => { const a = aSc + (aEc - aSc) * t;
