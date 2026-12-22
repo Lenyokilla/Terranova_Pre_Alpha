@@ -1696,6 +1696,26 @@ function drawVenue(gx, gy, baseLift, kind) {
     paintCavea(arc, NPa, rOut, rIn, seatTop, Math.max(7, tiers * 4), 7,
                [{ t: 0.30, w: 0.035 }, { t: 0.64, w: 0.035 }], false);
     if (def.trim) arcStroke(rOut, seatTop, def.trim, Math.max(1.2, 1.3 * s)); // rote Brüstungszier
+    // Stirnmauern (analemmata): schließen das Halbrund an beiden Enden – getreppte Oberkante folgt den Rängen
+    for (const tEnd of [0, 1]) {
+      const nR = Math.max(7, tiers * 4), pts = [arc(rOut, tEnd, 0)];
+      for (let r = 0; r <= nR; r++) { const f = r / nR, rr = rOut - (rOut - rIn) * f, hh = Math.max(2, seatTop * (1 - f));
+        pts.push(arc(rr, tEnd, hh + 2)); if (r < nR) { const f2 = (r + 1) / nR; pts.push(arc(rOut - (rOut - rIn) * f2, tEnd, hh + 2)); } }
+      pts.push(arc(rIn, tEnd, 0));
+      ctx.fillStyle = shade(stone, tEnd ? -0.30 : -0.10); poly(pts);
+      const o0 = arc(rOut, tEnd, 0), i0 = arc(rIn, tEnd, 0), o1 = arc(rOut, tEnd, seatTop);
+      ctx.strokeStyle = 'rgba(60,44,24,.28)'; ctx.lineWidth = Math.max(1, 0.7 * s);                       // Quaderlagen
+      for (let k = 1; k < 6; k++) { const v = k / 6, a = lerp(o0, o1, v), hb = seatTop * v;
+        const fEnd = Math.min(1, (1 - v)), b = arc(rOut - (rOut - rIn) * fEnd * 0.98, tEnd, Math.max(2, hb));
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      // Durchgang (parodos) unten in der Stirnmauer
+      const pa = lerp(o0, i0, 0.55), pb = lerp(o0, i0, 0.85), ph2 = seatTop * 0.22;
+      ctx.fillStyle = 'rgba(24,16,8,.85)'; ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.lineTo(pb.x, pb.y - ph2 * s);
+      ctx.quadraticCurveTo((pa.x + pb.x) / 2, (pa.y + pb.y) / 2 - ph2 * 1.5 * s, pa.x, pa.y - ph2 * s); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = shade(stone, 0.18); ctx.lineWidth = Math.max(1, 0.8 * s); ctx.stroke();
+      ctx.strokeStyle = shade(stone, 0.16); ctx.lineWidth = Math.max(1.2, 1.4 * s);                        // Abdeckplatten (helle Kante)
+      ctx.beginPath(); pts.slice(1, -1).forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+    }
 
     // 4) Orchestra: halbrunde Bodenfläche (Innenbogen, geschlossen über die Sehne)
     band(rIn, 0, 1.5, 1.5, shade(accent, -0.10));   // rI=0 → Sehne durch die Mitte
@@ -1725,10 +1745,28 @@ function drawVenue(gx, gy, baseLift, kind) {
     if (def.trim) { ctx.strokeStyle = def.trim; ctx.lineWidth = Math.max(1, 1.0 * s);
       const tL = lerp(wL, fLt, 0.18), tR = lerp(wR, fRt, 0.18);
       ctx.beginPath(); ctx.moveTo(tL.x, tL.y); ctx.lineTo(tR.x, tR.y); ctx.stroke(); }
-    ctx.strokeStyle = shade(stone, -0.30); ctx.lineWidth = Math.max(1, 1.1 * s);   // Pilaster/Säulen
-    for (let k = 1; k <= 4; k++) { const u = k / 5;
-      const a0 = lerp(fLt, fRt, u), a1 = lerp(wL, wR, u);
-      ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke(); }
+    // Bühnenhaus-Fassade: drei Rundbogentore mit Tiefe, Halbsäulen, Gesims, Ziegeldach
+    { const Wp = (u, v) => lerp(lerp(fLt, fRt, u), lerp(wL, wR, u), v);       // u entlang, v Höhe 0..1
+      for (const [u0, u1, big] of [[0.12, 0.26, 0], [0.40, 0.60, 1], [0.74, 0.88, 0]]) {
+        const top = big ? 0.70 : 0.58, spr = top * 0.62, op = [Wp(u0, 0), Wp(u0, spr)];
+        for (let j = 0; j <= 8; j++) { const t = j / 8, u = u0 + (u1 - u0) * t; op.push(Wp(u, spr + (top - spr) * Math.sin(Math.PI * t))); }
+        op.push(Wp(u1, spr)); op.push(Wp(u1, 0));
+        ctx.fillStyle = shade(stone, -0.20); poly(op);                                    // Laibung
+        const cu = (u0 + u1) / 2, sh = (u1 - u0) * 0.42, ip = [Wp(cu - sh, 0), Wp(cu - sh, spr * 0.95)];
+        for (let j = 0; j <= 8; j++) { const t = j / 8, u = cu - sh + 2 * sh * t; ip.push(Wp(u, spr * 0.95 + (top * 0.92 - spr * 0.95) * Math.sin(Math.PI * t))); }
+        ip.push(Wp(cu + sh, spr * 0.95)); ip.push(Wp(cu + sh, 0));
+        ctx.fillStyle = 'rgba(26,18,10,.88)'; poly(ip);                                     // dunkle Toröffnung
+        ctx.strokeStyle = shade(stone, 0.20); ctx.lineWidth = Math.max(1, 0.9 * s);
+        ctx.beginPath(); op.slice(1, -1).forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();   // Archivolte
+        const ks = Wp(cu, top + 0.02); ctx.fillStyle = shade(stone, 0.16); ctx.fillRect(ks.x - 1.5 * s, ks.y - 1 * s, 3 * s, 3 * s); }
+      for (const u of [0.05, 0.33, 0.67, 0.95]) {                                         // Halbsäulen mit Licht/Schatten
+        const b0 = Wp(u, 0), t0 = Wp(u, 0.86);
+        ctx.fillStyle = shade(stone, 0.12); ctx.fillRect(b0.x - 1.6 * s, t0.y, 1.6 * s, b0.y - t0.y);
+        ctx.fillStyle = shade(stone, -0.22); ctx.fillRect(b0.x, t0.y, 1.4 * s, b0.y - t0.y);
+        ctx.fillStyle = shade(stone, 0.20); ctx.fillRect(b0.x - 2.2 * s, t0.y - 1 * s, 4.4 * s, 1.4 * s); }
+      const c0 = Wp(0, 0.88), c1 = Wp(1, 0.88);                                            // Gesims über den Säulen
+      ctx.strokeStyle = shade(stone, 0.22); ctx.lineWidth = Math.max(1.4, 1.8 * s); ctx.beginPath(); ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.stroke();
+    }
 
     venueVisitors(P, s, gx, gy);
     let topYt = Math.min(arc(rOut, 0.5, seatTop).y, wL.y, wR.y);
