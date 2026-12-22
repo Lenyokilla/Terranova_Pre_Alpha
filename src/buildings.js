@@ -1419,6 +1419,58 @@ function drawEducation(gx, gy, baseLift, kind) {
 // Wird EINMAL auf der Anker-Kachel gezeichnet und überspannt den ganzen Footprint.
 // Aufbau: elliptischer Steinwall mit Arkadenbögen, abgestufte Sitzränge (cavea),
 // Sandarena in der Mitte. def aus CULTURE[kind] steuert Größe/Höhe/Ränge/Farben.
+
+// ---- Figuren für Spielstätten ----
+function gladiator(x, y, s, dir, ph, heavy) {
+  const lunge = Math.max(0, Math.sin(ph)) * 2.2 * s * dir, step = Math.sin(ph * 0.5) * 1 * s;
+  ctx.fillStyle = 'rgba(20,12,6,.28)'; ctx.beginPath(); ctx.ellipse(x, y, 3.4 * s, 1.3 * s, 0, 0, 7); ctx.fill();
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#b98a63'; ctx.lineWidth = Math.max(1, 1.3 * s);
+  ctx.beginPath(); ctx.moveTo(x + lunge * 0.4, y - 5 * s); ctx.lineTo(x - 1.6 * s * dir + step, y); ctx.moveTo(x + lunge * 0.4, y - 5 * s); ctx.lineTo(x + 2 * s * dir + lunge * 0.5, y); ctx.stroke();
+  const bx = x + lunge * 0.5;
+  ctx.fillStyle = '#e8dcc0'; ctx.fillRect(bx - 1.8 * s, y - 6.4 * s, 3.6 * s, 2 * s);                         // Lendenschurz
+  ctx.fillStyle = '#c69a6c'; ctx.beginPath(); ctx.moveTo(bx - 1.6 * s, y - 6.2 * s); ctx.lineTo(bx + 1.6 * s, y - 6.2 * s); ctx.lineTo(bx + 1.3 * s, y - 10 * s); ctx.lineTo(bx - 1.3 * s, y - 10 * s); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = Math.max(1, 0.7 * s); ctx.beginPath(); ctx.moveTo(bx - 1.6 * s, y - 6.4 * s); ctx.lineTo(bx + 1.6 * s, y - 6.4 * s); ctx.stroke();   // Gürtel
+  ctx.fillStyle = '#9a9488'; ctx.beginPath(); ctx.arc(bx, y - 11.6 * s, 1.9 * s, 0, 7); ctx.fill();         // Helm
+  ctx.fillStyle = '#2a2420'; ctx.fillRect(bx + 0.2 * s * dir - 0.6 * s, y - 12 * s, 1.4 * s, 1.2 * s);       // Visier
+  ctx.fillStyle = heavy ? '#c8423a' : '#e0b23a'; ctx.fillRect(bx - 0.5 * s, y - 15 * s, 1 * s, 2.4 * s);   // Helmbusch
+  const sw = Math.sin(ph) * 0.9;                                                                          // Schwertarm
+  ctx.strokeStyle = '#c69a6c'; ctx.lineWidth = Math.max(1, 1 * s); const hx = bx + dir * (2.4 + sw * 1.6) * s, hy = y - 8.6 * s - sw * 1.4 * s;
+  ctx.beginPath(); ctx.moveTo(bx + dir * 0.8 * s, y - 9.4 * s); ctx.lineTo(hx, hy); ctx.stroke();
+  ctx.strokeStyle = '#dfe3e8'; ctx.lineWidth = Math.max(1, 0.8 * s); ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + dir * 4 * s, hy - (1 + sw) * 1.4 * s); ctx.stroke();
+  if (heavy) { ctx.fillStyle = '#b23a2c'; ctx.fillRect(bx - dir * 2.6 * s - 1.6 * s, y - 11 * s, 3.2 * s, 6.4 * s);   // Scutum (Langschild)
+    ctx.fillStyle = '#e0b23a'; ctx.beginPath(); ctx.arc(bx - dir * 2.6 * s, y - 7.8 * s, 0.7 * s, 0, 7); ctx.fill(); }
+  else { ctx.fillStyle = '#7a5634'; ctx.beginPath(); ctx.arc(bx - dir * 2.4 * s, y - 8.6 * s, 2.4 * s, 0, 7); ctx.fill();   // Parma (Rundschild)
+    ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = Math.max(1, 0.6 * s); ctx.stroke(); }
+  ctx.lineCap = 'butt';
+}
+function lion(x, y, s, dir, ph) {
+  const leg = Math.sin(ph * 2) * 1.4 * s;
+  ctx.fillStyle = 'rgba(20,12,6,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 5 * s, 1.5 * s, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#a0763c'; ctx.lineWidth = Math.max(1, 1.2 * s); ctx.lineCap = 'round';
+  for (const [ox, l] of [[-2.6, leg], [2.4, -leg]]) { ctx.beginPath(); ctx.moveTo(x + ox * s, y - 3 * s); ctx.lineTo(x + ox * s + l, y); ctx.stroke(); }
+  ctx.fillStyle = '#c8964c'; ctx.beginPath(); ctx.ellipse(x, y - 4 * s, 4.6 * s, 2 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7a4a20'; ctx.beginPath(); ctx.arc(x + dir * 4.2 * s, y - 5.4 * s, 2.4 * s, 0, 7); ctx.fill();      // Mähne
+  ctx.fillStyle = '#c8964c'; ctx.beginPath(); ctx.arc(x + dir * 5 * s, y - 5.2 * s, 1.4 * s, 0, 7); ctx.fill();        // Kopf
+  ctx.strokeStyle = '#a0763c'; ctx.beginPath(); ctx.moveTo(x - dir * 4.4 * s, y - 4.6 * s); ctx.quadraticCurveTo(x - dir * 7 * s, y - 7 * s + leg, x - dir * 7.4 * s, y - 4 * s); ctx.stroke();   // Schwanz
+  ctx.lineCap = 'butt';
+}
+function actor(x, y, s, col, ph) {
+  const g = Math.sin(ph) * 0.9;
+  ctx.fillStyle = 'rgba(20,12,6,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 2.8 * s, 1.1 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 1.6 * s, y - 9.5 * s); ctx.lineTo(x + 1.6 * s, y - 9.5 * s); ctx.lineTo(x + 2.6 * s, y); ctx.lineTo(x - 2.6 * s, y); ctx.closePath(); ctx.fill();   // Gewand
+  ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.beginPath(); ctx.moveTo(x + 0.4 * s, y - 9.5 * s); ctx.lineTo(x + 1.6 * s, y - 9.5 * s); ctx.lineTo(x + 2.6 * s, y); ctx.lineTo(x + 0.6 * s, y); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f4efe4'; ctx.beginPath(); ctx.ellipse(x, y - 11.4 * s, 1.7 * s, 2 * s, 0, 0, 7); ctx.fill();        // Maske
+  ctx.fillStyle = '#2a2018'; ctx.fillRect(x - 1 * s, y - 12 * s, 0.6 * s, 0.6 * s); ctx.fillRect(x + 0.4 * s, y - 12 * s, 0.6 * s, 0.6 * s);
+  ctx.beginPath(); ctx.arc(x, y - 10.4 * s, 0.6 * s, 0, Math.PI); ctx.fill();
+  ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 1 * s); ctx.lineCap = 'round';                                     // Gestik
+  ctx.beginPath(); ctx.moveTo(x + 1.2 * s, y - 8.6 * s); ctx.lineTo(x + 3.4 * s, y - 10.6 * s - g * 2 * s); ctx.moveTo(x - 1.2 * s, y - 8.6 * s); ctx.lineTo(x - 2.8 * s, y - 7 * s + g * 1.4 * s); ctx.stroke(); ctx.lineCap = 'butt';
+}
+function venueVisitors(P, s, gx, gy) {                                                     // Besucher + Verkaufsstand am Eingang (vordere Ecke)
+  const st = P(0.97, 0.9); if (typeof marketStall === 'function') marketStall(st.x, st.y, s * 1.1, ['bread', 'wine', 'fruit'][(gx + gy) % 3], gx + gy);
+  const pts = [[0.86, 0.98], [0.92, 0.97], [0.80, 0.96], [0.99, 0.76]];
+  pts.forEach(([u, v], i) => { const p = P(u, v); drawWorker(p.x, p.y, s, gx * 3 + gy + i, ['#c8423a', '#4a78b0', '#e0b23a', '#5a9a3a'][i], i === 3 ? 'carry' : 'stand', i === 1); });
+}
+
 function drawVenue(gx, gy, baseLift, kind) {
   const def = (typeof CULTURE !== 'undefined' && CULTURE[kind]) ? CULTURE[kind]
             : { foot:[2,2], h:30, tiers:2, roof:'#c8b48a', accent:'#efe2c4' };
@@ -1465,6 +1517,28 @@ function drawVenue(gx, gy, baseLift, kind) {
       strokeRing(rMid, hO, edgeCol, Math.max(1, 0.6 * s));     // Vorderkante der Reihe
     }
 
+    // 1b) Publikum: sitzende Zuschauer je Reihe (voll, wenn die Spielstätte besetzt ist), gelegentlicher Jubel
+    { const tile = grid[gy] && grid[gy][gx], occ = (tile && tile.staffed) ? 0.82 : 0.14, lod = s < 0.5;
+      const PAL = ['#c8423a', '#e0b23a', '#4a78b0', '#e8e2d0', '#5a9a3a', '#8a5aa0', '#d8c8a8', '#b87a4a'], SK = ['#e0b994', '#caa07a', '#b98a63'];
+      const nPer = Math.round(NPt * (closed ? 1.5 : 1.15));
+      for (let r = 0; r < rows; r++) {
+        const f0 = r / rows, rO = rO0 - (rO0 - rI0) * f0, rI = rO0 - (rO0 - rI0) * ((r + 1) / rows), hO = seatTop * (1 - f0);
+        const rSeat = rO - (rO - rI) * 0.32, n = Math.max(4, Math.round(nPer * (rSeat / rO0)));
+        for (let i = 0; i < n; i++) {
+          const sd = gx * 131 + gy * 71 + r * 37 + i * 13;
+          if (rng2(sd, sd * 3 + 7) > occ) continue;
+          const t = (i + 0.2 + rng2(sd * 5, sd + 1) * 0.6) / n;
+          if (exits && exits.some(ex => Math.abs(t - ex.t) < ex.w * 1.4)) continue;
+          const p = pt(rSeat, t, hO);
+          ctx.fillStyle = PAL[(rng2(sd + 9, sd * 7) * PAL.length) | 0];
+          if (lod) { ctx.fillRect(p.x - 0.8 * s, p.y - 2 * s, 1.6 * s, 1.6 * s); continue; }
+          ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.3 * s, 1.15 * s, 1.35 * s, 0, 0, 7); ctx.fill();
+          ctx.fillStyle = SK[(rng2(sd * 11, sd) * 3) | 0]; ctx.beginPath(); ctx.arc(p.x, p.y - 3.1 * s, 0.8 * s, 0, 7); ctx.fill();
+          if (occ > 0.5 && Math.sin(animT * 2.6 + sd * 0.37) > 0.93) {          // Jubel: Arme hoch
+            ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = Math.max(1, 0.5 * s);
+            ctx.beginPath(); ctx.moveTo(p.x - 0.9 * s, p.y - 2.2 * s); ctx.lineTo(p.x - 1.5 * s, p.y - 4.6 * s); ctx.moveTo(p.x + 0.9 * s, p.y - 2.2 * s); ctx.lineTo(p.x + 1.5 * s, p.y - 4.6 * s); ctx.stroke(); }
+        } } }
+
     // 2) Ausgänge (vomitoria): recessed Treppengassen MITTEN durch die Ränge + dunkle Bogenmündung
     if (exits) for (const ex of exits) {
       const tc = ex.t, wt = ex.w;
@@ -1510,6 +1584,9 @@ function drawVenue(gx, gy, baseLift, kind) {
 
   // --- helle Steinplattform als Sockel ---
   ctx.fillStyle = shade(stone, -0.04); poly([g.N, g.E, g.S, g.W]);
+  ctx.strokeStyle = 'rgba(70,52,30,.16)'; ctx.lineWidth = Math.max(1, 0.6 * s);                 // Pflasterfugen
+  for (let k = 1; k < w * 4; k++) { const a = P(k / (w * 4), 0), b = P(k / (w * 4), 1); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  for (let k = 1; k < h * 4; k++) { const a = P(0, k / (h * 4)), b = P(1, k / (h * 4)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
 
   // ===== Theater: halbkreisförmige Sitztribüne (cavea) blickt auf eine vordere Bühne =====
   // Eigenständige Variante: hinten (N) ein Sitzhalbrund, das nach innen/unten abfällt,
@@ -1610,6 +1687,9 @@ function drawVenue(gx, gy, baseLift, kind) {
     band(rIn, 0, 1.5, 1.5, shade(accent, -0.10));   // rI=0 → Sehne durch die Mitte
     arcStroke(rIn, 1.5, 'rgba(88,68,38,0.5)', Math.max(1, 0.9 * s));
 
+    { const tile = grid[gy] && grid[gy][gx], ph = animT * 3 + gx;                                   // Schauspieler mit Masken
+      if (tile && tile.staffed) { const o = raise(P(0.5, 0.40), 1.5);
+        actor(o.x - 6 * s, o.y, s, '#7a5aa0', ph); actor(o.x + 1 * s, o.y - 1.5 * s, s, '#c8423a', ph + 2); actor(o.x + 7 * s, o.y + 0.5 * s, s, '#e0b23a', ph + 4); } }
     // 5) Bühne (pulpitum) + niedrige scaenae frons, vorne (S) mittig vor der Orchestra
     const stageH = 4, scH = wallH * 0.52;            // Podesthöhe / Höhe der Bühnenwand
     const gpt = (r, t) => { const a = aSc + (aEc - aSc) * t;
@@ -1636,6 +1716,7 @@ function drawVenue(gx, gy, baseLift, kind) {
       const a0 = lerp(fLt, fRt, u), a1 = lerp(wL, wR, u);
       ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke(); }
 
+    venueVisitors(P, s, gx, gy);
     let topYt = Math.min(arc(rOut, 0.5, seatTop).y, wL.y, wR.y);
     return { cx: g.bx, topY: topYt };
   }
@@ -1836,6 +1917,11 @@ function drawVenue(gx, gy, baseLift, kind) {
     ctx.strokeStyle = 'rgba(40,20,12,0.5)'; ctx.lineWidth = Math.max(1, 1.0 * s);
     ctx.beginPath(); bot.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke();
   }
+  { const tile = grid[gy] && grid[gy][gx], on = tile && tile.staffed, c0 = raise(P(0.43, 0.43), 2), ph = animT * 5 + gx;
+    if (on) { gladiator(c0.x - 4.5 * s, c0.y + 1 * s, s, 1, ph, true); gladiator(c0.x + 4.5 * s, c0.y - 0.5 * s, s, -1, ph + Math.PI, false);
+      if (kind === 'colosseum') { const a = animT * 0.9 + gx, lp = raise(P(0.45 + 0.09 * Math.cos(a), 0.45 + 0.08 * Math.sin(a)), 2);
+        lion(lp.x, lp.y, s, Math.sin(a) > 0 ? -1 : 1, animT * 6); } }
+    else drawWorker(c0.x, c0.y + 2 * s, s, gx + gy, '#9a8a6a', 'sweep'); }                              // Sand wird geharkt
   ctx.restore();   // Innenraum-Clip aufheben (Bühne/Banner/Masten danach unbeschnitten)
 
   // --- 5) Theater-Variante: hohe Bühnenwand (scaenae frons) an der hinteren (N-)Kante ---
@@ -1897,6 +1983,7 @@ function drawVenue(gx, gy, baseLift, kind) {
     }
   }
 
+  venueVisitors(P, s, gx, gy);
   return { cx: g.bx, topY };
 }
 
