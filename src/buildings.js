@@ -1801,9 +1801,12 @@ function drawVenue(gx, gy, baseLift, kind) {
     return (p1.y - p0.y) > 0; };
   let aMid = 0, yMax = -Infinity;                        // vorderster (tiefster) Randpunkt
   for (let i = 0; i < 720; i++) { const a = i / 720 * Math.PI * 2; const yy = rim(a).y; if (yy > yMax) { yMax = yy; aMid = a; } }
-  let aS = aMid, aE = aMid;                              // beidseitig erweitern, solange front-zugewandt
-  for (let i = 1; i <= 360; i++) { const a = aMid - i / 360 * Math.PI; if (!facing(a)) break; aS = a; }
-  for (let i = 1; i <= 360; i++) { const a = aMid + i / 360 * Math.PI; if (!facing(a)) break; aE = a; }
+  // Sichtbare Vorderseite = Bogen zwischen dem linkesten und rechtesten Bildpunkt des Ovals (über die Front).
+  // (Bei nicht-quadratischem Footprint ist das Oval im Bild schief – die Silhouette liegt an den x-Extremen.)
+  let aL = 0, aR = 0, xMin = Infinity, xMax = -Infinity;
+  for (let i = 0; i < 1440; i++) { const a = i / 1440 * Math.PI * 2, x = rim(a).x; if (x < xMin) { xMin = x; aL = a; } if (x > xMax) { xMax = x; aR = a; } }
+  let aS = aL, aE = aR; while (aE <= aS) aE += Math.PI * 2;
+  { let m = aMid; while (m < aS) m += Math.PI * 2; if (m > aE) { aS = aR; aE = aL; while (aE <= aS) aE += Math.PI * 2; } }
 
   // Wandfläche als gefüllter Zylinder-Umriss: Vorderkante am Boden (aS→aE) + Rückkante an der
   // Krone (über die Hinterseite zurück). Robust gegen Überlappung von Boden- und Kronen-Ellipse.
