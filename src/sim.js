@@ -453,7 +453,7 @@ function loop(now){
   const rawdt=Math.min((now-lastFrame)/1000,0.05); lastFrame=now;
   const k=speed>0?speed:0;                 // Pause friert ein, Zeitraffer beschleunigt
   const adt=rawdt*k;
-  animT+=adt; updateClouds(adt); updateAllWildlife(adt);
+  animT+=adt; updateClouds(adt); if(typeof updateDay==='function') updateDay(adt); updateAllWildlife(adt);
   if(typeof updateFlash==='function') updateFlash(rawdt);
   if(typeof updateFloaters==='function') updateFloaters(rawdt);   // UI-Feedback in Echtzeit
   if(typeof updateAmbient==='function') updateAmbient(rawdt);     // Ambient-Sound

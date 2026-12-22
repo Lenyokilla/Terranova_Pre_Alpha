@@ -651,6 +651,7 @@ function render(){
   const r=cv.parentElement.getBoundingClientRect();
   setViewRect(r);                         // ein Rect/Frame -> onScreen liest den Cache
   ctx.clearRect(0,0,r.width,r.height);
+  resetLights(); updateDay(0);
   groundTexOn=GroundTex.draw();             // durchgehende Boden-Textur (ersetzt die Einzelkachel-Füllung)
   // Pass 1 — nur FLACHES Terrain (Gras, Feld, Wald-Boden, Straße, Wasser) in einem tiefen-sortierten Durchgang.
   // Erhöhtes Terrain (Hügel, Berge) und Bäume kommen in den Objekt-Pass, damit sie korrekt
@@ -728,17 +729,20 @@ function render(){
     else if(o.k==='bridge')drawBridgeAt(o.x,o.y);
     else if(o.k==='tree') drawTreesAt(o.x,o.y);
     else if(o.k==='rock') drawRocksAt(o.x,o.y);
-    else if(o.k==='bld')  drawObjects(o.x,o.y);
+    else if(o.k==='bld'){ drawObjects(o.x,o.y); collectLights(o.x,o.y); }
     else if(o.k==='sheep')drawSheepOne(o.s);
     else if(o.k==='unit') drawUnit(o.u);
-    else                  drawWalker(o.w,o.gx,o.gy);
+    else                { drawWalker(o.w,o.gx,o.gy); collectWalkerLight(o.w,o.gx,o.gy); }
   }
+  drawAllWildlife();
+  drawFog(r.width,r.height);
+  drawWeather();
+  drawLighting(r.width,r.height);
+  drawNightLights();
+  drawAtmosphere(r.width,r.height);
   if(typeof selectedTile!=='undefined'&&selectedTile&&onScreen(selectedTile.x,selectedTile.y))
     drawSelectionRing(selectedTile.x,selectedTile.y);
   if(typeof selectedUnit!=='undefined'&&selectedUnit&&typeof drawUnitRing==='function') drawUnitRing(selectedUnit);
-  drawAllWildlife();
-  drawWeather();
-  drawAtmosphere(r.width,r.height);
   try{ drawFloaters(); }catch(e){}
   /* Ziele werden jetzt im Stadtbericht-Menü (📊) gezeigt, nicht mehr dauerhaft auf der Karte. */
 }
