@@ -1,7 +1,7 @@
 /* TERRA · main.js */
 // ---- Start ----
 window.addEventListener('resize',resize);
-{ const sub=document.querySelector('#title span'); if(sub) sub.textContent='Pre-Alpha · v'+GAME_VERSION; }
+{ const sub=document.querySelector('#title span'); if(sub) sub.textContent='Version '+GAME_VERSION; }
 let _loaded=false;
 if(hasSave()) _loaded=loadGame(true);
 if(!_loaded) generateTerrain();
@@ -13,7 +13,7 @@ if(!_loaded) centerCam();
 if('ResizeObserver' in window){ new ResizeObserver(()=>resize()).observe(cv.parentElement); }
 if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(()=>resize()).catch(()=>{}); }
 window.addEventListener('orientationchange',()=>setTimeout(resize,250));
-updateHUD(); initClouds(); initAllWildlife();
+updateHUD(); updateChips(); initClouds(); initAllWildlife();
 initSystemUI(); startTicks(); requestAnimationFrame(loop);
 setTimeout(()=>flash(_loaded
   ? 'Willkommen zurück — Spielstand geladen ✦'

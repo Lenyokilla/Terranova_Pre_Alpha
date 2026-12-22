@@ -13,18 +13,18 @@ function toggleSlots(mode){
   if(!mode){ if(box) box.style.display='none'; _slotMode=null; return; }
   _slotMode=mode;
   if(!box){ box=document.createElement('div'); box.id='slotBox';
-    box.style.cssText='position:absolute;left:10px;right:10px;top:calc(70px + env(safe-area-inset-top));z-index:31;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:2px solid var(--panel-line);border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);';
+    box.className='win';
     box.addEventListener('click',e=>{ const d=e.target.closest?e.target.closest('[data-slot],[data-close]'):e.target; if(!d) return;
       if(d.dataset.close){ toggleSlots(null); return; }
       const key=d.dataset.slot;
       if(_slotMode==='save'){ if(_slotInfo(key)&&!confirm('„'+SLOTS.find(s=>s.key===key).n+'“ überschreiben?')) return; saveToSlot(key); toggleSlots(null); }
       else { if(!_slotInfo(key)) return; if(!confirm('Diesen Spielstand laden? Ungespeicherter Fortschritt geht verloren.')) return; loadFromSlot(key); } });
     (document.getElementById('app')||document.body).appendChild(box); }
-  let h='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-family:Cinzel,serif;color:var(--gold);font-size:17px">'+(mode==='save'?'💾 Speichern':'📂 Laden')+'</div><button data-close="1" style="background:none;border:0;color:var(--paper);font-size:20px">✕</button></div><div style="height:8px"></div>';
+  let h='<div class="winHead"><div class="winT">'+(mode==='save'?'Speichern':'Laden')+'</div><button data-close="1" class="winX" aria-label="Schließen">✕</button></div><div style="height:8px"></div>';
   for(const S of SLOTS){ if(mode==='save'&&(S.auto||S.cur)) continue; if(mode==='load'&&S.cur) continue; const I=_slotInfo(S.key);
     const when=I&&I.at?new Date(I.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
-    h+='<div data-slot="'+S.key+'" style="background:#1c150d;border:1px solid var(--panel-line);border-radius:10px;padding:10px 12px;margin-bottom:8px;opacity:'+(mode==='load'&&!I?0.45:1)+'">'+
-       '<b>'+S.n+'</b><div style="font-size:12.5px;opacity:.8;margin-top:2px">'+(I?'Jahr '+I.year+' · '+I.pop.toLocaleString('de-DE')+' Einwohner · '+I.money.toLocaleString('de-DE')+' ⊚'+(when?' · '+when:''):'leer')+'</div></div>'; }
+    h+='<div data-slot="'+S.key+'" style="background:var(--field);border:0;border-radius:10px;padding:10px 12px;margin-bottom:8px;opacity:'+(mode==='load'&&!I?0.45:1)+'">'+
+       '<b>'+S.n+'</b><div style="font-size:14px;opacity:.8;margin-top:2px">'+(I?'Jahr '+I.year+' · '+I.pop.toLocaleString('de-DE')+' Einwohner · '+I.money.toLocaleString('de-DE')+' ⊚'+(when?' · '+when:''):'leer')+'</div></div>'; }
   box.innerHTML=h; box.style.display='block';
 }
 // Autosave alle 3 Minuten (nur wenn die Zeit läuft)

@@ -87,16 +87,16 @@ function renderGods(){
   if(!_godsOpen) return;
   let box=document.getElementById('godsBox');
   if(!box){ box=document.createElement('div'); box.id='godsBox';
-    box.style.cssText='position:absolute;left:10px;right:10px;top:calc(70px + env(safe-area-inset-top));z-index:30;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:2px solid var(--panel-line);border-radius:14px;padding:14px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:74vh;overflow:auto;';
-    box.addEventListener('click',e=>{ const d=e.target.dataset||{}; if(d.close) toggleGods(false); else if(d.god) holdFestival(d.god,+d.f); });
+    box.className='win';
+    box.addEventListener('click',e=>{ const d=(e.target.closest('button')||e.target).dataset||{}; if(d.close) toggleGods(false); else if(d.god) holdFestival(d.god,+d.f); });
     (document.getElementById('app')||document.body).appendChild(box); }
-  let h='<div style="display:flex;align-items:center;justify-content:space-between"><div style="font-family:Cinzel,serif;color:var(--gold);font-size:17px;letter-spacing:1px">🏛 Götter</div><button data-close="1" style="background:none;border:0;color:var(--paper);font-size:20px">✕</button></div>';
-  h+='<div style="font-size:12.5px;opacity:.8;margin:6px 0 10px">Etwa ein Tempel je 600 Einwohner hält einen Gott zufrieden. Feste heben die Gunst sofort.'+(GODSTATE.fest?' <b style="color:var(--gold)">Gerade: Fest für '+DEITIES[GODSTATE.fest.god].n+'</b>':'')+'</div>';
+  let h='<div class="winHead"><div class="winT">Götter</div><button data-close="1" class="winX" aria-label="Schließen">✕</button></div>';
+  h+='<div style="font-size:14px;opacity:.8;margin:6px 0 10px">Etwa ein Tempel je 600 Einwohner hält einen Gott zufrieden. Feste heben die Gunst sofort.'+(GODSTATE.fest?' <b style="color:var(--gold)">Gerade: Fest für '+DEITIES[GODSTATE.fest.god].n+'</b>':'')+'</div>';
   for(const k in DEITIES){ const g=DEITIES[k], f=Math.round(GODSTATE.fav[k]), col=f<20?'#c0533a':f<40?'#d08a3a':f<65?'#b8a878':f<85?'#7fb05a':'#e0c040';
-    h+='<div style="background:#1c150d;border:1px solid var(--panel-line);border-radius:10px;padding:9px 11px;margin-bottom:8px">'+
-      '<div style="display:flex;justify-content:space-between"><b>'+g.g+' '+g.n+'</b><span style="font-size:12.5px;color:'+col+'">'+godMood(f)+' · '+godTemples(k)+' Tempel</span></div>'+
-      '<div style="height:6px;background:#2a2016;border-radius:4px;overflow:hidden;margin:6px 0"><div style="height:100%;width:'+f+'%;background:'+col+'"></div></div>'+
-      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+FESTS.map((F,i)=>'<button data-god="'+k+'" data-f="'+i+'" style="flex:1;min-width:88px;background:#2a2016;border:1px solid var(--panel-line);border-radius:8px;color:var(--paper);font-size:11.5px;padding:5px 4px">'+F.n+'<br><span style="color:var(--gold)">'+F.cost+' ⊚</span></button>').join('')+'</div></div>'; }
+    h+='<div style="background:var(--field);border:0;border-radius:10px;padding:9px 11px;margin-bottom:8px">'+
+      '<div style="display:flex;justify-content:space-between"><b>'+g.g+' '+g.n+'</b><span style="font-size:14px;color:'+col+'">'+godMood(f)+' · '+godTemples(k)+' Tempel</span></div>'+
+      '<div style="height:6px;background:var(--btn);border-radius:4px;overflow:hidden;margin:6px 0"><div style="height:100%;width:'+f+'%;background:'+col+'"></div></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+FESTS.map((F,i)=>'<button data-god="'+k+'" data-f="'+i+'" style="flex:1;min-width:88px;background:var(--btn);border:0;border-radius:8px;color:var(--paper);font-size:13.5px;padding:5px 4px;min-height:44px;font-weight:700">'+F.n+'<br><span style="color:var(--gold)">'+F.cost+' ⊚</span></button>').join('')+'</div></div>'; }
   box.innerHTML=h; box.style.display='block';
 }
 function toggleGods(on){ _godsOpen=(on===undefined)?!_godsOpen:on; if(_godsOpen) renderGods(); else { const b=document.getElementById('godsBox'); if(b) b.style.display='none'; } }

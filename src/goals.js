@@ -55,20 +55,20 @@ let _goalsOpen=false;
 function renderGoals(){
   let box=document.getElementById('goalsBox');
   if(!box){ box=document.createElement('div'); box.id='goalsBox';
-    box.style.cssText='position:absolute;left:10px;right:10px;top:calc(70px + env(safe-area-inset-top));z-index:30;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:2px solid var(--panel-line);border-radius:14px;padding:14px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:70vh;overflow:auto;';
+    box.className='win';
     box.addEventListener('click',e=>{ if(e.target.dataset&&e.target.dataset.close) toggleGoals(false); });
     (document.getElementById('app')||document.body).appendChild(box); }
   const ri=rankIdx(), next=RANKS[ri+1], done=GOALSTATE.done.length;
-  const bar=(v,n)=>'<div style="height:6px;background:#1c150d;border-radius:4px;overflow:hidden;margin-top:5px"><div style="height:100%;width:'+Math.min(100,v/n*100).toFixed(0)+'%;background:var(--gold)"></div></div>';
-  let h='<div style="display:flex;align-items:center;justify-content:space-between"><div style="font-family:Cinzel,serif;color:var(--gold);font-size:17px;letter-spacing:1px">🎯 Aufgaben</div><button data-close="1" style="background:none;border:0;color:var(--paper);font-size:20px">✕</button></div>';
-  h+='<div style="margin:8px 0 12px;font-size:13px;opacity:.9">Rang: <b style="color:var(--gold)">'+RANKS[ri].n+'</b>'+(next?' · nächster Rang <b>'+next.n+'</b> bei '+next.need+' Zielen ('+done+'/'+next.need+')':' · höchster Rang erreicht!')+'</div>';
+  const bar=(v,n)=>'<div style="height:6px;background:var(--field);border-radius:4px;overflow:hidden;margin-top:5px"><div style="height:100%;width:'+Math.min(100,v/n*100).toFixed(0)+'%;background:var(--gold)"></div></div>';
+  let h='<div class="winHead"><div class="winT">Aufgaben</div><button data-close="1" class="winX" aria-label="Schließen">✕</button></div>';
+  h+='<div style="margin:8px 0 12px;font-size:14.5px;opacity:.9">Rang: <b style="color:var(--gold)">'+RANKS[ri].n+'</b>'+(next?' · nächster Rang <b>'+next.n+'</b> bei '+next.need+' Zielen ('+done+'/'+next.need+')':' · höchster Rang erreicht!')+'</div>';
   for(const g of activeGoals()){ let v=0,n=1; try{ [v,n]=g.p(); }catch(e){}
-    h+='<div style="background:#1c150d;border:1px solid var(--panel-line);border-radius:10px;padding:9px 11px;margin-bottom:8px">'+
+    h+='<div style="background:var(--field);border:0;border-radius:10px;padding:9px 11px;margin-bottom:8px">'+
        '<div style="display:flex;justify-content:space-between;gap:8px"><b>'+g.t+'</b><span style="color:var(--gold);white-space:nowrap">'+(g.r?'+'+g.r+' ⊚':'Ehre')+'</span></div>'+
-       '<div style="font-size:12.5px;opacity:.8;margin-top:2px">'+g.d+' · '+Math.min(Math.floor(v),n).toLocaleString('de-DE')+' / '+n.toLocaleString('de-DE')+'</div>'+bar(v,n)+'</div>'; }
+       '<div style="font-size:14px;opacity:.8;margin-top:2px">'+g.d+' · '+Math.min(Math.floor(v),n).toLocaleString('de-DE')+' / '+n.toLocaleString('de-DE')+'</div>'+bar(v,n)+'</div>'; }
   if(!activeGoals().length) h+='<div style="opacity:.8">Alle Aufgaben erfüllt – Rom ist stolz auf dich!</div>';
   const fin=MISSIONS.filter(g=>GOALSTATE.done.includes(g.id));
-  if(fin.length) h+='<div style="font-size:12px;opacity:.6;margin-top:8px">Erfüllt: '+fin.map(g=>'✓ '+g.t).join(' · ')+'</div>';
+  if(fin.length) h+='<div style="font-size:14px;opacity:.6;margin-top:8px">Erfüllt: '+fin.map(g=>'✓ '+g.t).join(' · ')+'</div>';
   box.innerHTML=h; box.style.display='block';
 }
 function toggleGoals(on){ _goalsOpen=(on===undefined)?!_goalsOpen:on; if(_goalsOpen) renderGoals(); else { const b=document.getElementById('goalsBox'); if(b) b.style.display='none'; } }

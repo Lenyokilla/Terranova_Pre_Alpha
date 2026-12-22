@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.34.0 Neue Oberfläche (ui.js): Leiste mit 5 Knöpfen, Baumenü mit echten Gebäudebildern und allen 12 Kategorien auf einen Blick, Streifen für das aktive Werkzeug mit „Fertig“, beschriftetes Menüfenster, kompaktes Info-Fenster mit Noch eins/Abreißen, Ziel- und Warnanzeige auf der Karte; Schriften liegen im Spiel (offline)
 //  0.33.0 Tempel drehbar: Eingang nach rechts oder links unten (🔄 im Info-Fenster), neue Tempel richten sich zur Straße aus; eigenes Info-Fenster für Tempel; Festschmuck hängt an der Eingangsseite
 //  0.32.1 Tempel: Feuerschalen stehen links und rechts vom Eingang statt an der Längsseite; Bauten davor verdecken sie richtig
 //  0.32.0 Triumphbogen neu: 3 Felder breit, Straße führt durch die Mitte (Läufer & Karren fahren hindurch), reich gegliedert mit Säulen, Reliefs, Dakerstatuen, Weiheinschrift und goldener Quadriga (arch.js)
@@ -61,7 +62,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.33.0';
+const GAME_VERSION='0.34.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -267,11 +268,11 @@ const GODS = {
   temple_minerva: { god:'Minerva', roof:'#6f7a43', accent:'#dde0b4', glyph:'🦉' }, // Oliv (Weisheit)
   temple_mars:    { god:'Mars',    roof:'#9c3424', accent:'#e7b3a0', glyph:'⚔️'  }, // Blutrot (Krieg)
   temple_venus:   { god:'Venus',   roof:'#c25f87', accent:'#f4cfdd', glyph:'🌹' }, // Rosé (Liebe)
-  temple_neptune: { god:'Neptune', roof:'#2c6b9c', accent:'#bcdcef', glyph:'🔱' }, // Meerblau
+  temple_neptune: { god:'Neptun', roof:'#2c6b9c', accent:'#bcdcef', glyph:'🔱' }, // Meerblau
 };
 Object.keys(GODS).forEach(k=>{
   const g=GODS[k];
-  BUILD[k] = { label:'Tempel · '+g.god, glyph:g.glyph, cost:120, service:'religion', every:17, up:4, jobs:2 };
+  BUILD[k] = { label:g.god+'tempel', glyph:g.glyph, cost:120, service:'religion', every:17, up:4, jobs:2 };
   LABOR[k] = [2,2];               // 2 Priester, Priorität wie Forum
   B3D[k]   = { wcol:g.accent };   // Priester-Läuferfarbe (Pflicht: sonst crasht der Spawner)
 });

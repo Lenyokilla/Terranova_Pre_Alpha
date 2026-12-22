@@ -6,59 +6,50 @@
 <title>TERRANOVA</title>
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#241b11">
+<meta name="theme-color" content="#74261d">
 <meta name="mobile-web-app-capable" content="yes">
 <!-- ===== iOS Homescreen ===== -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TERRANOVA">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png?v=0.5.4">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 <div id="app">
   <div id="topbar">
-    <div id="title">TERRA<span>Prototyp · isometrisch</span></div>
-    <div class="stat money"><span class="ic">⊚</span><span id="money">120</span></div>
+    <div id="title">TERRANOVA<span></span></div>
+    <div class="stat money"><b id="money">0</b><small>Denare</small></div>
     <button id="cheat">+500</button>
-    <div class="stat pop"><span class="ic">☖</span><span id="pop">0</span><span id="goal"></span></div>
-    <div class="stat season"><span id="season">🌱 Frühling</span></div>
+    <div class="stat pop"><b id="pop">0</b><small>Einwohner</small></div>
+    <div class="stat season"><b id="clock"></b><small id="season"></small></div>
   </div>
 
   <div id="stage">
     <canvas id="cv"></canvas>
-    <div id="hint">Tippe ein Werkzeug an · „Hand" zum Schieben &amp; Zoomen</div>
+    <div id="hint" class="hide"></div>
     <div id="banner" class="hide"></div>
-
-    <div id="sys">
-      <button id="sysToggle" title="Menü">☰</button>
-      <button id="bSave" title="Speichern">💾</button>
-      <button id="bLoad" title="Laden">📂</button>
-      <button id="bNew"  title="Neue Karte">✨</button>
-    </div>
-
     <div id="speed">
-      <button data-sp="0" title="Pause">⏸</button>
+      <button data-sp="0" aria-label="Pause"></button>
       <button data-sp="1" class="on">1×</button>
       <button data-sp="2">2×</button>
       <button data-sp="3">3×</button>
     </div>
-
-    <div id="zoom"><button id="zin">+</button><button id="zout">−</button></div>
-
+    <div id="zoom"><button id="zout" aria-label="Verkleinern"></button><button id="zin" aria-label="Vergrößern"></button></div>
     <div id="info" class="hide">
-      <button id="infoClose" title="Schließen">✕</button>
-      <button id="infoTurn" title="Gebäude drehen" hidden>🔄 Drehen</button>
-      <div id="infoHead"><span id="infoGlyph"></span><span id="infoTitle"></span></div>
-      <div id="infoBody"></div>
-      <div id="infoWarn"></div>
+      <div id="infoHead"><span id="infoGlyph"></span><span id="infoTitle"></span><button id="infoClose" aria-label="Schließen"></button></div>
+      <div id="infoScroll"><div id="infoBody"></div><div id="infoWarn"></div></div>
+      <div id="infoActs"><button id="infoTurn" hidden></button><button id="infoAgain"></button><button id="infoRaze"></button></div>
     </div>
   </div>
 
   <div id="dock"><div id="tools"></div></div>
+  <!-- Menüfenster: die Module hängen ihre Knöpfe hier ein, ui.js gruppiert und beschriftet sie -->
+  <div id="sys" hidden>
+    <button id="bSave" title="Speichern">💾</button>
+    <button id="bLoad" title="Laden">📂</button>
+    <button id="bNew" title="Neue Karte">✨</button>
+  </div>
 </div>
 
   <script src="./src/config.js"></script>
@@ -84,6 +75,7 @@
   <script src="./src/aqueduct.js"></script>
   <script src="./src/system.js"></script>
   <script src="./src/input.js"></script>
+  <script src="./src/ui.js"></script>
   <script src="./src/main.js"></script>
 </body>
 </html>

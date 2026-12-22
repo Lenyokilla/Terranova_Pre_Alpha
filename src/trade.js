@@ -55,17 +55,17 @@ function renderTrade(){
   if(!_tradeOpen) return;
   let box=document.getElementById('tradeBox');
   if(!box){ box=document.createElement('div'); box.id='tradeBox';
-    box.style.cssText='position:absolute;left:10px;right:10px;top:calc(70px + env(safe-area-inset-top));z-index:30;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:2px solid var(--panel-line);border-radius:14px;padding:14px 14px 10px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-height:74vh;overflow:auto;';
+    box.className='win';
     box.addEventListener('click',e=>{ const d=e.target.dataset||{}; if(d.close) toggleTrade(false); else if(d.k){ TRADESTATE.mode[d.k]=(TRADESTATE.mode[d.k]===d.m)?'':d.m; renderTrade(); } });
     (document.getElementById('app')||document.body).appendChild(box); }
   const n=tradeposts();
-  let h='<div style="display:flex;align-items:center;justify-content:space-between"><div style="font-family:Cinzel,serif;color:var(--gold);font-size:17px;letter-spacing:1px">⚖️ Handel</div><button data-close="1" style="background:none;border:0;color:var(--paper);font-size:20px">✕</button></div>';
-  h+='<div style="font-size:12.5px;opacity:.85;margin:6px 0 10px">'+(n?n+' Handelskontor'+(n>1?'e':'')+' aktiv · je Runde bis zu '+(2+n*2)+' Einheiten pro Ware':'<b style="color:#d08a3a">Kein besetztes Handelskontor</b> – bau eins (Güter-Menü), dann läuft der Handel.')+
+  let h='<div class="winHead"><div class="winT">Handel</div><button data-close="1" class="winX" aria-label="Schließen">✕</button></div>';
+  h+='<div style="font-size:14px;opacity:.85;margin:6px 0 10px">'+(n?n+' Handelskontor'+(n>1?'e':'')+' aktiv · je Runde bis zu '+(2+n*2)+' Einheiten pro Ware':'<b style="color:#d08a3a">Kein besetztes Handelskontor</b> – bau eins (Bauen › Stadt), dann läuft der Handel.')+
      '<br>Dieses Jahr: Ausfuhr <b style="color:#7fb05a">+'+TRADESTATE.year.exp+'</b> · Einfuhr <b style="color:#d08a3a">−'+TRADESTATE.year.imp+'</b> ⊚</div>';
-  const btn=(k,m,label,on,dis)=>'<button data-k="'+k+'" data-m="'+m+'" '+(dis?'disabled':'')+' style="min-width:64px;background:'+(on?'var(--gold)':'#2a2016')+';color:'+(on?'#241b11':'var(--paper)')+';border:1px solid var(--panel-line);border-radius:8px;font-size:11.5px;padding:4px 6px;opacity:'+(dis?0.35:1)+'">'+label+'</button>';
+  const btn=(k,m,label,on,dis)=>'<button data-k="'+k+'" data-m="'+m+'" '+(dis?'disabled':'')+' style="min-width:64px;background:'+(on?'var(--gold)':'var(--btn)')+';color:'+(on?'var(--field)':'var(--paper)')+';border:0;border-radius:8px;font-size:13.5px;padding:4px 9px;height:44px;font-weight:700;opacity:'+(dis?0.35:1)+'">'+label+'</button>';
   for(const k in TRADE_GOODS){ const G=TRADE_GOODS[k], m=TRADESTATE.mode[k]||'';
-    h+='<div style="display:flex;align-items:center;gap:6px;background:#1c150d;border:1px solid var(--panel-line);border-radius:10px;padding:6px 9px;margin-bottom:6px">'+
-       '<div style="flex:1">'+G.g+' '+G.n+'<div style="font-size:11px;opacity:.65">Verkauf '+G.p+' · Kauf '+(G.noImp?'–':Math.round(G.p*1.3))+'</div></div>'+
+    h+='<div style="display:flex;align-items:center;gap:6px;background:var(--field);border:0;border-radius:10px;padding:6px 9px;margin-bottom:6px">'+
+       '<div style="flex:1">'+G.g+' '+G.n+'<div style="font-size:13px;opacity:.65">Verkauf '+G.p+' · Kauf '+(G.noImp?'–':Math.round(G.p*1.3))+'</div></div>'+
        btn(k,'exp','Ausfuhr',m==='exp')+btn(k,'imp','Einfuhr',m==='imp',G.noImp)+'</div>'; }
   box.innerHTML=h; box.style.display='block';
 }

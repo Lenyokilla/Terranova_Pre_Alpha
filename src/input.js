@@ -90,132 +90,39 @@ function placeMulti(gx,gy,type){
 function flash(msg){hint.textContent=msg;hint.classList.remove('hide');
   clearTimeout(flash._t);flash._t=setTimeout(()=>hint.classList.add('hide'),1500);}
 
-// ---- HUD & Dock ----
+// ---- HUD ----
 const elMoney=document.getElementById('money'),elPop=document.getElementById('pop'),hint=document.getElementById('hint');
-const elGoal=document.getElementById('goal'),banner=document.getElementById('banner');
-const elSeason=document.getElementById('season');
-function updateHUD(){elMoney.textContent=money;elPop.textContent=pop;elGoal.textContent='/'+GOAL_POP;
-  if(elSeason&&typeof seasonIndex==='function'){ const si=seasonIndex(tickCount);
-    const yr=Math.floor(tickCount/YEAR_TICKS)+1;
-    const narrow=window.innerWidth<420; elSeason.textContent=SEASON_GLYPH[si]+(narrow?' J'+yr:' '+SEASONS[si]+' · J'+yr)+(ENV.dayOn&&typeof dayClock==='function'?' · '+dayClock():''); elSeason.title=SEASONS[si]+', Jahr '+yr; }
-  if(lost){banner.textContent='💸 Bankrott! Tippe +500 zum Weiterspielen';banner.className='lose';}
+const elClock=document.getElementById('clock'),elSeason=document.getElementById('season'),banner=document.getElementById('banner');
+function updateHUD(){
+  elMoney.textContent=Math.round(money).toLocaleString('de-DE'); elMoney.parentElement.classList.toggle('neg',money<0);
+  elPop.textContent=pop.toLocaleString('de-DE');
+  const si=seasonIndex(tickCount), yr=Math.floor(tickCount/YEAR_TICKS)+1;
+  if(ENV.dayOn&&typeof dayClock==='function'){ elClock.textContent=dayClock(); elSeason.textContent=SEASONS[si]+', Jahr '+yr; }
+  else { elClock.textContent=SEASONS[si]; elSeason.textContent='Jahr '+yr; }
+  if(lost){banner.textContent='Bankrott! Tippe oben auf +500 zum Weiterspielen';banner.className='lose';}
   else banner.className='hide';
   if(typeof refreshPanel==='function')refreshPanel();
+  if(typeof markPoor==='function')markPoor();
 }
-document.getElementById('cheat').onclick=()=>{money+=500;updateHUD();flash('+500 Denar (Testmodus)');};
+document.getElementById('cheat').onclick=()=>{money+=500;updateHUD();flash('+500 Denare (Testmodus)');};
 
-// ---- Aufklappbares System-Menü (☰ → Speichern/Laden/Neu/Bericht/Ton) ----
-(()=>{
-  const sys=document.getElementById('sys'), tog=document.getElementById('sysToggle');
-  if(!sys||!tog) return;
-  tog.onclick=(e)=>{ e.stopPropagation(); sys.classList.toggle('open'); };
-  // Nach Auswahl eines Eintrags Menü wieder einklappen
-  sys.addEventListener('click',(e)=>{ const b=e.target.closest('button');
-    if(b && b.id!=='sysToggle') sys.classList.remove('open'); });
-  // Tippen außerhalb schließt das Menü
-  document.addEventListener('click',(e)=>{ if(!sys.contains(e.target)) sys.classList.remove('open'); });
-})();
-
-// ---- Baumenü: Kategorien + Direktzugriff ----
-// Kategorien gruppieren die Baugebäude. Die Tempel werden automatisch aus BUILD
-// gezogen (service==='religion'), damit neue Götter aus config.js ohne Menü-
-// Änderung im Religions-Flyout erscheinen.
+// ---- Baumenü: Kategorien (Darstellung in ui.js) ----
+// pic = Gebäude, dessen Bild die Kategorie zeigt. Tempel, Schulen, Spielstätten usw. kommen automatisch aus BUILD.
+const _by=f=>Object.keys(BUILD).filter(k=>f(BUILD[k]));
 const CATS=[
-  {key:'prod',  label:'Produktion', glyph:'🏺',  items:['claypit','pottery','workshop']},
-  {key:'mat',   label:'Baustoffe',  glyph:'🪵',  items:['woodcutter','quarry','marblequarry','warehouse']},
-  {key:'food',  label:'Nahrung',    glyph:'🌾',  items:['grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','horreum','market']},
-  {key:'goods', label:'Güter',      glyph:'🫒',  items:['olivegrove','oilpress','vineyard','winery','pasture','weavery','tradepost']},
-  {key:'faith', label:'Religion',   glyph:'🏛️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='religion')},
-  {key:'health',label:'Gesundheit', glyph:'⚕️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='health')},
-  {key:'edu',   label:'Bildung',    glyph:'🎓', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='education')},
-  {key:'fun',   label:'Kultur',     glyph:'🎭', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='entertain')},
-  {key:'deco',  label:'Schmuck',    glyph:'🌳', items:Object.keys(BUILD).filter(k=>BUILD[k].deco&&!BUILD[k].monument)},
-  {key:'mon',   label:'Monumente',  glyph:'🏛', items:Object.keys(BUILD).filter(k=>BUILD[k].monument)},
-  {key:'mil',   label:'Militär',    glyph:'⚔️', items:['ironmine','smithy','wall','tower','gate','barracks']},
-  {key:'civic', label:'Sicherheit', glyph:'🛡',  items:['well','reservoir','aqueduct','fountain','forum','firehouse','engineer']},
+  {key:'ways',  label:'Wege',       pic:'bridge',      items:['road','bridge','roadblock']},
+  {key:'water', label:'Wasser',     pic:'fountain',    items:['well','fountain','reservoir','aqueduct']},
+  {key:'food',  label:'Nahrung',    pic:'mill',        items:['grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','horreum']},
+  {key:'mat',   label:'Rohstoffe',  pic:'woodcutter',  items:['woodcutter','quarry','marblequarry','ironmine','warehouse']},
+  {key:'goods', label:'Handwerk',   pic:'pottery',     items:['claypit','pottery','workshop','olivegrove','oilpress','vineyard','winery','pasture','weavery']},
+  {key:'civic', label:'Stadt',      pic:'market',      items:['market','forum','firehouse','engineer','tradepost']},
+  {key:'faith', label:'Tempel',     pic:'temple_jupiter',items:_by(b=>b.service==='religion')},
+  {key:'health',label:'Gesundheit', pic:'bathhouse',   items:_by(b=>b.service==='health')},
+  {key:'edu',   label:'Bildung',    pic:'library',     items:_by(b=>b.service==='education')},
+  {key:'fun',   label:'Spiele',     pic:'colosseum',   items:_by(b=>b.service==='entertain')},
+  {key:'deco',  label:'Schmuck',    pic:'statue',      items:_by(b=>b.deco)},
+  {key:'mil',   label:'Militär',    pic:'tower',       items:['wall','tower','gate','barracks','smithy']},
 ];
-const DIRECT=['road','bridge','roadblock','house','raze'];     // immer direkt erreichbar (kein Untermenü)
-
-const dockEl=document.getElementById('dock'); dockEl.style.position='relative';
-const toolsEl=document.getElementById('tools');           // untere Leiste: Kategorien + Direktzugriff
-// Flyout = obere Reihe mit den Gebäuden der offenen Kategorie.
-// Es liegt ABSOLUT über dem Dock (bottom:100%), also AUSSERHALB des Layout-Flusses
-// -> die Stage wird nicht mehr gestaucht. Alle nötigen Styles sind inline gesetzt,
-//    damit keine styles.css-Änderung erforderlich ist.
-const flyout=document.createElement('div'); flyout.id='flyout';
-Object.assign(flyout.style,{
-  position:'absolute', left:'0', right:'0', bottom:'100%', zIndex:'4',
-  display:'none', gap:'7px', overflowX:'auto', padding:'9px 8px',
-  background:'linear-gradient(0deg,var(--panel),var(--panel-2))',
-  borderTop:'1px solid var(--panel-line)',
-  boxShadow:'0 -7px 16px rgba(0,0,0,.4)'
-});
-dockEl.appendChild(flyout);
-let openCat=null;
-
-function syncTools(){document.querySelectorAll('.tool').forEach(t=>t.classList.toggle('active',t.dataset.key===tool));}
-// Kategorie-Knopf optisch öffnen/schließen (inline, ohne CSS-Klasse)
-function paintCat(btn,on){
-  btn.style.borderColor = on?'var(--gold)':'var(--panel-line)';
-  btn.style.background  = on?'#2c2012':'#22190e';
-  btn.style.boxShadow   = on?'0 0 0 1px var(--gold) inset':'none';
-  const c=btn.querySelector('.cat-c');
-  if(c){c.textContent=on?'▴':'▾'; c.style.color=on?'var(--gold)':'#a98';}
-}
-
-// Einzelner Bau-/Werkzeug-Knopf (Verhalten exakt wie zuvor)
-function makeTool(key){
-  const d=BUILD[key]; const b=document.createElement('button');
-  b.className='tool'+(d.util?' util':'')+(DIRECT.includes(key)?' direct':'');
-  b.dataset.key=key;
-  b.innerHTML='<span class="glyph">'+d.glyph+'</span><span class="nm">'+d.label+'</span>'+
-    '<span class="cost">'+(d.util?'—':d.cost)+'</span>';
-  b.onclick=()=>{
-    if(typeof audioInit==='function')audioInit(); if(typeof sfxClick==='function')sfxClick();
-    tool=(tool===key && key!=='hand')?'hand':key;          // erneutes Tippen -> zurück zur Navigation
-    if(tool!=='hand'&&typeof closePanel==='function')closePanel();
-    syncTools();
-    const d2=BUILD[tool];
-    let msg;
-    if(tool==='arch') msg='Triumphbogen — tippe auf eine gerade Straße, links und rechts je 1 Feld frei';
-    else if(tool==='roadblock') msg='Straßensperre — tippe auf eine Straße (Läufer kehren um)';
-    else if(tool==='bridge') msg='Brücke — über Wasser ziehen ('+BUILD.bridge.cost+' Denar/Feld)';
-    else if(tool==='wall') msg='Stadtmauer — über die Karte ziehen ('+BUILD.wall.cost+' Denar/Feld)';
-    else if(d2.util) msg=(tool==='hand'?'Karte schieben & zoomen':'Tippe ein Gebäude zum Abreißen');
-    else msg=d2.label+' — tippe auf die Karte ('+d2.cost+' Denar)';
-    flash(msg);};
-  return b;
-}
-
-// Kategorie öffnen/schließen (Toggle): zweites Tippen blendet die Untergebäude aus
-function openCategory(cat){
-  if(openCat===cat.key){closeFlyout(true);return;}         // gleiche Kategorie erneut -> zuklappen + zurück zur Navigation
-  openCat=cat.key; flyout.innerHTML='';
-  cat.items.forEach(k=>flyout.appendChild(makeTool(k)));
-  flyout.style.display='flex'; syncTools();
-  document.querySelectorAll('.cat').forEach(c=>paintCat(c,c.dataset.cat===cat.key));
-}
-function closeFlyout(resetTool){openCat=null; flyout.style.display='none'; flyout.innerHTML='';
-  document.querySelectorAll('.cat').forEach(c=>paintCat(c,false));
-  if(resetTool && tool!=='hand'){                          // Untermenü zu -> zurück zur Karten-Navigation
-    tool='hand'; syncTools();
-    if(typeof closePanel==='function')closePanel();
-    flash('Karte schieben & zoomen');}}
-
-// Untere Leiste: ZUERST die wichtigen Direkt-Werkzeuge (Straße/Sperre/Haus/Abriss),
-// dann ein Trenner, danach die Kategorie-Übermenüs der übrigen Gebäude.
-DIRECT.forEach(key=>{const b=makeTool(key);const sel=b.onclick;
-  b.onclick=e=>{closeFlyout();sel(e);};                    // Direktzugriff schließt ein offenes Flyout
-  toolsEl.appendChild(b);});
-const divider=document.createElement('div');
-Object.assign(divider.style,{flex:'0 0 auto',alignSelf:'stretch',width:'1px',margin:'3px 3px',background:'var(--panel-line)'});
-toolsEl.appendChild(divider);
-CATS.forEach(cat=>{const b=document.createElement('button');
-  b.className='tool cat'; b.dataset.cat=cat.key; b.style.background='#22190e';
-  b.innerHTML='<span class="glyph">'+cat.glyph+'</span><span class="nm">'+cat.label+'</span>'+
-    '<span class="cost cat-c" style="color:#a98">▾</span>';
-  b.onclick=()=>{if(typeof sfxClick==='function')sfxClick();openCategory(cat);};
-  toolsEl.appendChild(b);});
 
 // ---- Touch / Pointer ----
 const pointers=new Map(); let panLast=null,pinchLast=null,paintSet=new Set();
@@ -294,7 +201,8 @@ cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
       setHint('Brücke: '+n+' Felder · '+(n*cost)+' Denar'); }
     else { n=previewCells.filter(c=>grid[c.y][c.x].type==='empty'&&buildableTerr(grid[c.y][c.x])).length;
       cost=(tool==='wall'?BUILD.wall.cost:BUILD.road.cost);
-      setHint((tool==='wall'?'Mauer: ':'Straße: ')+n+' Felder · '+(n*cost)+' Denar'); }}
+      if(tool==='aqueduct') cost=BUILD.aqueduct.cost;
+      setHint((tool==='wall'?'Mauer: ':tool==='aqueduct'?'Aquädukt: ':'Straße: ')+n+' Felder · '+(n*cost)+' Denar'); }}
   else if(tool==='raze'){paintAt(e);}});
 function endPtr(e){pointers.delete(e.pointerId);
   if(pointers.size<2)pinchLast=null; if(pointers.size===0)panLast=null;

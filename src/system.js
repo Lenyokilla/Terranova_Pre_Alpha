@@ -86,7 +86,7 @@ function newGame(){
   if(typeof statReset==='function') statReset();   // Statistik-Historie für neue Karte leeren
   closePanel();
   generateTerrain(); centerCam(); initClouds(); initAllWildlife();
-  document.querySelectorAll('.tool').forEach(t=>t.classList.toggle('active',t.dataset.key==='hand'));
+  setTool('hand'); updateChips();
   setSpeed(1);
   updateHUD(); saveGame(true);
   flash('Neue Karte ✦');
@@ -212,7 +212,7 @@ function describeTile(x,y){
       {k:'Funktion', v:'Handel mit dem Reich (⚖️ im Menü)'},
       {k:'Ausfuhr', v:ex+' Waren', cls:ex?'ok':''}, {k:'Einfuhr', v:im+' Waren', cls:im?'ok':''},
       {k:'Dieses Jahr', v:'+'+TRADESTATE.year.exp+' / −'+TRADESTATE.year.imp+' Denare'},
-    ], warns:(ex+im)?[]:['Noch keine Ware freigegeben – im ⚖️-Fenster Ausfuhr/Einfuhr wählen.']};
+    ], warns:(ex+im)?[]:['Noch keine Ware freigegeben – unter Menü › Handel Ausfuhr/Einfuhr wählen.']};
   }
   if(t.type==='horreum'){
     let n=0; for(let yy=Math.max(0,y-HORREUM_RANGE);yy<=Math.min(GRID-1,y+HORREUM_RANGE);yy++)for(let xx=Math.max(0,x-HORREUM_RANGE);xx<=Math.min(GRID-1,x+HORREUM_RANGE);xx++) if(grid[yy][xx].type==='house') n++;
@@ -560,7 +560,7 @@ function describeTile(x,y){
   }
   if(t.type.indexOf('temple_')===0){
     const k=t.type.slice(7), g=DEITIES[k], f=GODSTATE.fav[k];
-    return {glyph:g.g, title:'Tempel · '+g.n, rows:[
+    return {glyph:g.g, title:g.n+'tempel', rows:[
       {k:'Funktion', v:'Priester bringen den Glauben in nahe Häuser'},
       {k:'Gunst', v:godMood(f), cls:f<40?'bad':f>=65?'ok':''},
       {k:'Eingang', v:templeFace(x,y)==='sw'?'nach links unten':'nach rechts unten'},
@@ -579,6 +579,7 @@ function turnSelected(){
   renderPanel();
 }
 
+let infoMore=false;                       // alle Hinweise ausgeklappt?
 function renderPanel(){
   if(!selectedTile)return;
   const {x,y}=selectedTile;
@@ -592,13 +593,16 @@ function renderPanel(){
     if(!tt.staffed) d.warns.push('Keine freien Arbeitskräfte — mehr Einwohner/Häuser bringen Arbeiter.');
   }
   const tb=document.getElementById('infoTurn'); if(tb) tb.hidden=tt.type.indexOf('temple_')!==0;   // Dreh-Knopf nur bei Tempeln
-  _infoGlyph().textContent=d.glyph;
+  const again=document.getElementById('infoAgain'); again.hidden=tt.type==='ruin'||!BUILD[tt.type];
+  putThumb(_infoGlyph(),tt.type,44,tt.type==='house'?tt.lvl:0);
   _infoHead().textContent=d.title;
   _infoBody().innerHTML=d.rows.map(r=>
-    '<div class="irow"><span class="ik">'+r.k+'</span>'+
+    '<div class="irow'+((String(r.k)+r.v).length>23?' wide':'')+'"><span class="ik">'+r.k+'</span>'+
     '<span class="iv'+(r.cls?' '+r.cls:'')+'">'+r.v+'</span></div>').join('');
-  _infoWarn().innerHTML=d.warns.length
-    ? d.warns.map(w=>'<div class="iwarn">⚠ '+w+'</div>').join('') : '';
+  // nur der wichtigste Hinweis, die übrigen auf Wunsch
+  const W=infoMore?d.warns:d.warns.slice(0,1), rest=d.warns.length-W.length;
+  _infoWarn().innerHTML=W.map(w=>'<div class="iwarn">'+w+'</div>').join('')+
+    (rest>0?'<button id="infoMore">'+(rest===1?'Noch 1 Hinweis':'Noch '+rest+' Hinweise')+' zeigen</button>':'');
 }
 
 /* ============================================================
@@ -619,6 +623,7 @@ function initSystemUI(){
     b.onclick=()=>setSpeed(+b.dataset.sp);
   });
   updateSpeedUI();
+  _infoWarn().addEventListener('click',e=>{ if(e.target.id==='infoMore'){ infoMore=true; renderPanel(); } });
 
   const cl=document.getElementById('infoClose');
   if(cl)cl.onclick=()=>closePanel();

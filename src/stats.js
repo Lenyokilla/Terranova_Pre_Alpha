@@ -112,12 +112,12 @@
       if(pr!=null){ rows+='<div class="gBar"><i style="width:'+(pr*100).toFixed(0)+'%"></i></div>'; }
       rows+='</div>';
     }
-    return '<div class="rSec">AUFGABEN</div>'+rows;
+    return '<div class="rSec">Aufgaben</div>'+rows;
   }
 
   function renderBody(){
     const popNow=last(H.pop), moNow=last(H.money);
-    let statsHTML='<div class="rSec">STATISTIK</div>';
+    let statsHTML='<div class="rSec">Verlauf</div>';
     statsHTML+=block('Einwohner', fmt(popNow),
       chart([{vals:H.pop,color:'#9ec6e8',fill:'rgba(158,198,232,.16)'}],{min:0}));
     statsHTML+=block('Kontostand', fmt(moNow)+' D',
@@ -132,7 +132,7 @@
     statsHTML+=block('Zufriedenheit', last(H.satis)+'%',
       chart([{vals:H.satis,color:'#86c98b',fill:'rgba(134,201,139,.14)'}],{min:0,max:100}),
       'Wasser · Nahrung · Waren · Gesundheit · Unterhaltung in bewohnten Häusern');
-    return goalsHTML()+statsHTML;
+    return statsHTML+goalsHTML();
   }
 
   // ---------- UI ----------
@@ -142,31 +142,20 @@
     if(document.getElementById('reportCSS'))return;
     const st=document.createElement('style'); st.id='reportCSS';
     st.textContent=`
-    #report{position:absolute;inset:0;z-index:9;display:flex;align-items:flex-end;justify-content:center;
-      background:rgba(8,6,3,.55);backdrop-filter:blur(2px);}
+    #report{position:absolute;inset:0;z-index:30;display:flex;align-items:flex-end;background:rgba(12,8,6,.55);}
     #report.hide{display:none;}
-    #reportSheet{width:100%;max-width:520px;max-height:88%;overflow-y:auto;-webkit-overflow-scrolling:touch;
-      background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--panel-line);
-      border-top:2px solid var(--gold);border-radius:18px 18px 0 0;
-      padding:14px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -14px 40px rgba(0,0,0,.55);position:relative;}
-    #reportClose{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:9px;
-      border:1px solid var(--panel-line);background:#1c150d;color:var(--paper);font-size:15px;font-weight:700;}
-    #reportClose:active{background:#b1542d;}
-    .rHead{font-family:'Cinzel',serif;font-weight:700;font-size:17px;letter-spacing:1.5px;color:var(--gold);margin:2px 0 12px;}
-    .rSec{font-size:11px;font-weight:700;letter-spacing:1.5px;color:#cdbfa3;opacity:.8;margin:14px 0 7px;}
+    #reportSheet.win{position:relative;width:100%;max-height:calc(100% - var(--sat) - 70px);}
+    .rSec{font-size:16px;font-weight:700;margin:14px 0 7px;}
     .gRow{padding:6px 0;border-bottom:1px dashed rgba(74,58,36,.5);}
     .gRow:last-child{border-bottom:0;}
-    .gT{font-size:13px;font-weight:600;color:#ece8dc;} .gDone .gT{color:#86c98b;}
+    .gT{font-size:14.5px;font-weight:600;color:#ece8dc;} .gDone .gT{color:#86c98b;}
     .gBar{height:4px;border-radius:3px;background:rgba(255,255,255,.14);margin-top:5px;overflow:hidden;}
     .gBar i{display:block;height:100%;background:var(--gold);}
-    .rCard{background:#1c150d;border:1px solid var(--panel-line);border-radius:12px;padding:9px 11px 7px;margin-bottom:9px;}
+    .rCard{background:var(--field);border-radius:8px;padding:9px 11px 7px;margin-bottom:9px;}
     .rCardTop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;}
-    .rCardT{font-size:12px;font-weight:600;color:#cdbfa3;}
+    .rCardT{font-size:14.5px;font-weight:600;color:#cdbfa3;}
     .rCardV{font-size:16px;font-weight:700;color:var(--paper);}
-    .rCardF{font-size:10.5px;color:#a99;opacity:.85;margin-top:4px;}
-    #btnReport,#btnSound{width:40px;height:40px;border-radius:11px;border:1px solid var(--panel-line);
-      background:rgba(28,21,13,.85);color:var(--paper);font-size:18px;backdrop-filter:blur(4px);}
-    #btnReport:active,#btnSound:active{background:var(--gold);}
+    .rCardF{font-size:13px;color:var(--mute);opacity:.85;margin-top:4px;}
     #btnSound.off{opacity:.5;}
     `;
     document.head.appendChild(st);
@@ -174,10 +163,10 @@
 
   function buildPanel(){
     _overlay=document.createElement('div'); _overlay.id='report'; _overlay.className='hide';
-    _sheet=document.createElement('div'); _sheet.id='reportSheet';
-    _sheet.innerHTML='<button id="reportClose" title="Schließen">✕</button><div class="rHead">STADTBERICHT</div><div id="reportBody"></div>';
+    _sheet=document.createElement('div'); _sheet.id='reportSheet'; _sheet.className='win';
+    _sheet.innerHTML='<div class="winHead"><div class="winT">Statistik</div><button id="reportClose" class="winX" aria-label="Schließen">✕</button></div><div id="reportBody"></div>';
     _overlay.appendChild(_sheet);
-    (document.getElementById('stage')||document.body).appendChild(_overlay);
+    (document.getElementById('app')||document.body).appendChild(_overlay);
     _overlay.addEventListener('click',e=>{ if(e.target===_overlay) closeReport(); });
     _sheet.querySelector('#reportClose').onclick=closeReport;
   }
