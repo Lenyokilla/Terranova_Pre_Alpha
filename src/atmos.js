@@ -46,7 +46,7 @@ function activity(kind){
   return _smooth(r[0]-fd,r[0]+fd,d)*(1-_smooth(r[1]-fd,r[1]+fd,d));
 }
 // eine einzelne Figur ist da, wenn die Aktivität über ihrer persönlichen Schwelle liegt (so leert sich der Platz allmählich)
-function present(kind,seed){ const a=activity(kind); if(a>=0.999) return true; const h=Math.sin(seed*12.9898+4.1)*43758.5453; return a>(h-Math.floor(h))*0.9+0.05; }
+function present(kind,seed){ if(kind==='always') return true; const a=activity(kind); if(a>=0.999) return true; const h=Math.sin(seed*12.9898+4.1)*43758.5453; return a>(h-Math.floor(h))*0.9+0.05; }
 // Uhrzeit für die Anzeige (z.B. „06:40“)
 function dayClock(){ const m=Math.floor(ENV.day*24*60); return String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60/10)*10).padStart(2,'0'); }
 
@@ -148,6 +148,8 @@ function collectLights(x,y){
   const f=B.foot||[1,1], e=((TERR[t.terr]||TERR.grass).elev||0)*STEP*s;
   const H=_occH(tp,t);
   if(H>0) _lops.push({t:'o',kind:'bld',gx:x,gy:y,e,boxes:_occShape(tp,H).map(([u0,v0,u1,v1,hh])=>({x0:x+u0*f[0],y0:y+v0*f[1],x1:x+u1*f[0],y1:y+v1*f[1],H:hh,e}))});
+  if(t.burning>0){ const p=project(x+0.5,y+0.5); _lops.push({t:'L',k:'fire',big:true,ground:p.y-e+4*s,x:p.x,y:p.y-e-(H*0.55)*s,gx:x+0.5,gy:y+1.05,ph:(x*7+y)%13}); return; }
+  if(tp==='ruin'){ if(t.smolder>0){ const p=project(x+0.5,y+0.5); _lops.push({t:'L',k:'lamp',x:p.x,y:p.y-e-2*s,gx:x+0.5,gy:y+0.5,ph:x%9}); } return; }
   if(_NOLAMP.test(tp) || tp.indexOf('temple_')===0) return;
   const hsh=((x*2654435761)^(y*40503))>>>0, late=ENV.day>0.9||ENV.day<0.2;
   // Lampen sitzen in Fenstern der beiden sichtbaren Fronten (SW- und SE-Wand)
@@ -220,11 +222,12 @@ function drawLightMap(w,h,amb){
   const lights=[];
   const glowAt=(L)=>{
     const fl=L.k==='fire'? 0.88+0.12*Math.sin(animT*9+L.ph)*Math.sin(animT*5.7+L.ph*2) : 0.95+0.05*Math.sin(animT*3+L.ph);
-    const R=(L.k==='fire'?46:9)*s*fl;
+    const R=(L.big?95:L.k==='fire'?46:9)*s*fl;
     g.globalCompositeOperation='lighter'; g.globalAlpha=a*(L.k==='fire'?1:0.7);
     g.drawImage(spr,L.x-R,L.y-R,R*2,R*2);
-    if(L.k==='fire'){ const R2=34*s*fl; g.save(); g.translate(L.x,L.y+8*s); g.scale(1,0.5); g.globalAlpha=a*0.6; g.drawImage(spr,-R2,-R2,R2*2,R2*2); g.restore(); }
-    L.box={x0:L.x-R,y0:L.y-R,x1:L.x+R,y1:L.y+R+12*s};
+    if(L.big){ g.drawImage(spr,L.x-R*0.5,L.y-R*0.5,R,R); }                 // Großbrand: heller Kern
+    if(L.k==='fire'){ const R2=(L.big?80:34)*s*fl; g.save(); g.translate(L.x,L.ground!=null?L.ground:L.y+8*s); g.scale(1,0.5); g.globalAlpha=a*0.6; g.drawImage(spr,-R2,-R2,R2*2,R2*2); g.restore(); }
+    L.box={x0:L.x-R,y0:L.y-R,x1:L.x+R,y1:L.y+R+(L.big?40:12)*s};
   };
   const hit=(A,B)=>A.x0<B.x1&&A.x1>B.x0&&A.y0<B.y1&&A.y1>B.y0;
   // Streiflicht: Wandflächen (Umriss-Quader), die einem Feuer zugewandt sind

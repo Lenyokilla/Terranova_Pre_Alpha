@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.18.0 Brände: Feuer brennt sichtbar (Flammen, Ruß, Funken, Rauchsäule, nachts helles Feuerlicht), springt auf Nachbarn über, Feuerwache schickt Löschtrupps, Feuerwehrleute löschen im Vorbeigehen; abgebrannte/eingestürzte Gebäude werden zu Ruinen (schwelen, mindern Attraktivität, abreißbar)
 //  0.17.1 Licht: Gebäude und Bäume am Feuer verdecken mit ihrer echten Silhouette (Maske) statt mit Kastenformen; Streiflicht nur innerhalb der Silhouette; Lichtkarte in voller Auflösung
 //  0.17.0 Nahzoom bis 3,6×: Bäume/Straßen in scharfer Auflösungsstufe, Bodendetails (Grashalme, Blüten, Kiesel, Herbstlaub, Ähren), Gesichter bei Bewohnern
 //  0.16.2 Tempel: Akrotere als Marmorstatuen (Gottheit auf der Giebelspitze, Victorien an den Ecken) statt Kugeln; Marmor-Inschrifttafeln statt farbiger Scheiben auf dem Gebälk
@@ -42,7 +43,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.17.1';
+const GAME_VERSION='0.18.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -86,6 +87,7 @@ const BUILD={
   quarry:      {label:'Steinbruch',  glyph:'⛏️', cost:50, every:13, up:2, jobs:2},   // bricht Stein am Fels
   marblequarry:{label:'Marmorbruch', glyph:'🪨', cost:70, every:14, up:2, jobs:2},   // bricht Marmor
   warehouse:   {label:'Lagerhaus',   glyph:'📦', cost:90, up:2, size:2},             // 2×2 Lager (Holz/Stein/Marmor)
+  ruin:        {label:'Ruine', glyph:'🏚', cost:0, up:0, hidden:true},                // Brand- oder Einsturzruine (abreißen, um neu zu bauen)
   horreum:     {label:'Kornspeicher', glyph:'🛖', cost:140, up:2},                    // Vorrat: Häuser im Umkreis verbrauchen Nahrung halb so schnell, mildert Dürre
   roadblock:{label:'Sperre',  glyph:'🚧', cost:0,  util:true},   // Straßensperre: Läufer meiden diese Kachel (Steuerung)
   raze:    {label:'Abriss',   glyph:'⛏', cost:0,  util:true},
@@ -153,6 +155,9 @@ function winterAmount(t){ const ph=seasonPhase(t);
 // ---- Gefahren (Brand / Einsturz) ----
 const RISK_GRACE=80;        // Ticks ohne Abdeckung, bis die Warnung erscheint
 const RISK_FUSE=120;        // weitere Ticks Schonfrist, bevor wirklich etwas passiert (Zeit für Feuerwache)
+const BURN_TICKS=28;        // so lange brennt ein Gebäude, bis es zur Ruine wird
+const FIRE_SPREAD=0.07;     // Chance/Tick, dass ein Brand auf ein Nachbargebäude überspringt
+const FIREHOUSE_REACH=6;    // Löschtrupps der Feuerwache rücken bis hierhin aus
 const FIRE_CHANCE=0.0018;   // Wahrscheinlichkeit/Tick für Brand (nach Warnung + Schonfrist)
 const COLLAPSE_CHANCE=0.0012;// Wahrscheinlichkeit/Tick für Einsturz (nach Warnung + Schonfrist)
 const PLAGUE_CHANCE=0.0014; // Wahrscheinlichkeit/Tick für einen Seuchen-Toten in einem ungesunden Haus (nach Warnung + Schonfrist)
@@ -352,7 +357,7 @@ ORDER.splice(ORDER.indexOf('raze'), 0, ...Object.keys(DECO));
 
 // Industrie & Lager mindern die Attraktivität in der Nähe (Reichweite UGLY_RANGE).
 // Werte negativ — der Schmuck muss die Wohngegend von der Produktion trennen.
-const DECO_UGLY = { claypit:-3, pottery:-3, workshop:-3, quarry:-3, marblequarry:-3, woodcutter:-2, warehouse:-2, mill:-2, bakery:-1, farm:-1,
+const DECO_UGLY = { ruin:-4, claypit:-3, pottery:-3, workshop:-3, quarry:-3, marblequarry:-3, woodcutter:-2, warehouse:-2, mill:-2, bakery:-1, farm:-1,
   oilpress:-3, winery:-3, weavery:-3, smithy:-3, ironmine:-3, olivegrove:-1, vineyard:-1, pasture:-1, vegfarm:-1, livestock:-2 };
 const UGLY_RANGE   = 2;
 // ---- Schwellen ----

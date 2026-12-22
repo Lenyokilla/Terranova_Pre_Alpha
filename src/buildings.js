@@ -1027,6 +1027,7 @@ function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   if (kind === 'garden') return drawGarden(gx, gy, baseLift);
   if (kind === 'statue') return drawStatue(gx, gy, baseLift);
   if (kind === 'horreum') return drawHorreum(gx, gy, baseLift);
+  if (kind === 'ruin') return drawRuin(gx, gy, baseLift);
   if (kind === 'arch') return drawTriumphArch(gx, gy, baseLift);
   if (kind === 'column') return drawHonorColumn(gx, gy, baseLift);
   
@@ -3306,4 +3307,103 @@ function inscriptionPlaque(A, B, C, D, s) {
   for (let r = 0; r < 2; r++) { const t = 0.36 + r * 0.3, L = ins(a, d, t), R = ins(b, c, t);
     for (let k = 0; k < 6; k++) { const u = 0.12 + (k + 0.5) / 6 * 0.76; ctx.fillRect(L.x + (R.x - L.x) * u - 0.45 * s, L.y + (R.y - L.y) * u - 0.3 * s, 0.9 * s, 0.6 * s); } }
   ctx.lineWidth = 1;
+}
+
+
+// ============================================================
+//  BRÄNDE & RUINEN
+// ============================================================
+// Flammen, Funken und eine dunkle Rauchsäule über einem brennenden Gebäude (Stärke wächst mit der Branddauer);
+// nach dem Löschen (charred) nur noch schwelender, heller Rauch.
+function drawBurning(gx, gy) {
+  const t = grid[gy][gx], s = cam.scale, e = ((TERR[t.terr] || TERR.grass).elev || 0) * STEP * s;
+  const H = (typeof _occH === 'function') ? _occH(t.type, t) : 30;
+  const p = project(gx + 0.5, gy + 0.5), cx = p.x, base = p.y - e;
+  const top = base - H * 0.72 * s, wind = ENV.wind;
+  const burning = t.burning > 0, prog = burning ? 1 - t.burning / BURN_TICKS : 0, k = burning ? 0.45 + 0.55 * Math.min(1, prog * 1.6) : 0;
+  // Rauchsäule (bei Brand dunkel, nach dem Löschen hell und dünn)
+  const nP = burning ? 14 : 7;
+  for (let i = 0; i < nP; i++) {
+    const tt = ((animT * (burning ? 0.55 : 0.35) + i / nP) % 1);
+    const px = cx + Math.sin(tt * 5 + i + gx) * 3 * s + tt * (8 + 34 * wind) * s, py = top - 4 * s - tt * (burning ? 70 : 40) * s;
+    const r = (3 + tt * (burning ? 11 : 6)) * s;
+    const col = burning ? (tt < 0.25 ? '52,40,34' : '70,66,64') : '150,148,144';
+    ctx.fillStyle = 'rgba(' + col + ',' + ((burning ? 0.5 : 0.28) * (1 - tt) * (burning ? k + 0.3 : 1)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill();
+  }
+  if (!burning) return;
+  // Ruß an den Wänden
+  ctx.fillStyle = 'rgba(30,20,14,' + (0.45 * k).toFixed(3) + ')';
+  const W = TW * 0.42 * s;
+  ctx.beginPath(); ctx.moveTo(cx - W, base - 2 * s); ctx.lineTo(cx, base + W * 0.5 - 2 * s); ctx.lineTo(cx + W, base - 2 * s); ctx.lineTo(cx + W, top + 4 * s); ctx.lineTo(cx, top + W * 0.5); ctx.lineTo(cx - W, top + 4 * s); ctx.closePath(); ctx.fill();
+  // Flammenzungen über Dach und aus den Fenstern
+  const nF = 7;
+  for (let i = 0; i < nF; i++) {
+    const u = (i + 0.5) / nF, x = cx + (u - 0.5) * 2 * W * 0.85, y = top + Math.abs(u - 0.5) * W * 0.5 + 2 * s;
+    const ph = animT * (8 + i) + i * 2.1 + gx, h = (8 + 10 * k + Math.sin(ph) * 4) * s * (0.7 + 0.3 * Math.sin(i * 1.7));
+    const lean = (wind * 5 + Math.sin(ph * 0.7) * 1.5) * s, w = (2.4 + k * 1.6) * s;
+    for (const [col, f] of [['rgba(220,70,20,0.85)', 1], ['rgba(255,150,40,0.95)', 0.72], ['rgba(255,230,140,1)', 0.4]]) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w * f, y);
+      ctx.quadraticCurveTo(x - w * f * 0.6 + lean * 0.3, y - h * f * 0.6, x + lean * f, y - h * f);
+      ctx.quadraticCurveTo(x + w * f * 0.7 + lean * 0.2, y - h * f * 0.5, x + w * f, y); ctx.closePath(); ctx.fill(); }
+  }
+  for (let i = 0; i < 2; i++) { const side = i ? 1 : -1, x = cx + side * W * 0.5, y = base - H * 0.32 * s;   // Flammen aus Fenstern
+    const h = (4 + 3 * Math.sin(animT * 9 + i)) * s * k; ctx.fillStyle = 'rgba(255,140,40,0.9)';
+    ctx.beginPath(); ctx.moveTo(x - 1.5 * s, y); ctx.quadraticCurveTo(x, y - h * 1.2, x + wind * 2 * s, y - h * 1.6); ctx.quadraticCurveTo(x + 1 * s, y - h * 0.6, x + 1.5 * s, y); ctx.fill(); }
+  // Funken
+  ctx.fillStyle = 'rgba(255,200,90,0.9)';
+  for (let i = 0; i < 10; i++) { const tt = (animT * 0.9 + i * 0.137) % 1, x = cx + Math.sin(i * 7.3 + animT) * W * 0.6 + tt * wind * 20 * s, y = top - tt * 50 * s;
+    ctx.globalAlpha = 1 - tt; ctx.fillRect(x, y, 0.9 * s, 0.9 * s); }
+  ctx.globalAlpha = 1;
+  // Löschtrupp: wenn eine Feuerwache in Reichweite ist, kippen zwei Männer Eimer ins Feuer
+  if (grid.some((row, yy) => Math.abs(yy - gy) <= FIREHOUSE_REACH && row.some((c, xx) => c.type === 'firehouse' && c.staffed && Math.abs(xx - gx) <= FIREHOUSE_REACH))) {
+    for (let i = 0; i < 2; i++) { const q = project(gx + 0.5 + (i ? 0.62 : -0.1), gy + (i ? 0.45 : 1.12)), wx = q.x, wy = q.y - e;
+      _workKind = 'always'; drawWorker(wx, wy, s, gx * 3 + i, '#b8442e', 'stand'); _workKind = 'work';
+      const ph = (animT * 1.4 + i * 0.5) % 1;                                          // Wasserschwall
+      if (ph < 0.45) { ctx.strokeStyle = 'rgba(170,210,240,' + (0.8 * (1 - ph / 0.45)).toFixed(2) + ')'; ctx.lineWidth = Math.max(1, 1.2 * s); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(wx + (i ? -2 : 2) * s, wy - 8 * s); ctx.quadraticCurveTo((wx + cx) / 2, wy - 18 * s, cx + (i ? 4 : -4) * s, top + 6 * s); ctx.stroke(); ctx.lineCap = 'butt'; } }
+  }
+}
+// Ruine: verkohlte Mauerreste mit gezackter Oberkante, gestürzte Balken, Schutthaufen; schwelt nach einem Brand noch eine Weile
+function drawRuin(gx, gy, baseLift) {
+  const t = grid[gy][gx], s = cam.scale, fire = t.ruinKind === 'fire';
+  const c = isoCorners(gx, gy, baseLift, 0), P = (u, v, h) => { const p = project(gx + u, gy + v); return { x: p.x, y: p.y - (baseLift || 0) * s - h * s }; };
+  const R = (i) => rng2(gx * 13 + i * 7, gy * 31 + i * 3);
+  // verbrannter / staubiger Boden
+  ctx.save(); ctx.translate(c.bx, c.by); ctx.scale(1, TH / TW);
+  const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, TW * 0.48 * s);
+  gr.addColorStop(0, fire ? 'rgba(30,22,16,.75)' : 'rgba(120,108,90,.6)'); gr.addColorStop(1, fire ? 'rgba(40,30,20,0)' : 'rgba(120,108,90,0)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, TW * 0.48 * s, 0, 7); ctx.fill(); ctx.restore();
+  const L = Math.max(0, Math.min(4, t.ruinLvl | 0)), wallH = 8 + L * 4;
+  const big = t.ruinOf && t.ruinOf !== 'house';
+  const stone = big ? '#b4a68a' : ['#b79f7a', '#c4ad86', '#d1c2a2', '#d8ccb0', '#e2d8c2'][L];
+  const sw = shade(stone, fire ? -0.42 : -0.12), se = shade(stone, fire ? -0.55 : -0.28);
+  // Mauerreste: zwei Wandstücke (SW und SE) mit unregelmäßiger Bruchkante
+  const wall = (u0, v0, u1, v1, col, seed) => { const n = 6, pts = [];
+    for (let i = 0; i <= n; i++) { const u = i / n; pts.push(P(0.12 + (u0 + (u1 - u0) * u) * 0.76, 0.12 + (v0 + (v1 - v0) * u) * 0.76, 0)); }
+    const tops = pts.map((p, i) => ({ x: p.x, y: p.y - wallH * s * (0.25 + 0.75 * R(seed + i)) * (i === 0 || i === n ? 1 : (R(seed + 20 + i) < 0.3 ? 0.35 : 1)) }));
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const p of pts) ctx.lineTo(p.x, p.y);
+    for (let i = n; i >= 0; i--) ctx.lineTo(tops[i].x, tops[i].y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,22,14,.4)'; ctx.lineWidth = Math.max(0.6, 0.5 * s); ctx.beginPath(); for (let i = 0; i <= n; i++) i ? ctx.lineTo(tops[i].x, tops[i].y) : ctx.moveTo(tops[i].x, tops[i].y); ctx.stroke();
+    if (fire) { ctx.fillStyle = 'rgba(20,14,10,.5)'; for (let i = 1; i < n; i += 2) { const a = lerp(pts[i], tops[i], 0.5); ctx.fillRect(a.x - 1 * s, a.y - 2 * s, 2 * s, 3 * s); } }   // ausgebrannte Fensterhöhlen
+  };
+  wall(0, 0, 0, 1, sw, 1);          // linke Rückwand-Reste (NW)
+  wall(0, 0, 1, 0, se, 9);          // rechte Rückwand-Reste (NE)
+  // Schutthaufen
+  for (let i = 0; i < 9; i++) { const q = P(0.25 + R(40 + i) * 0.55, 0.3 + R(50 + i) * 0.55, 0), r = (1.4 + R(60 + i) * 2.4) * s;
+    ctx.fillStyle = i % 3 === 0 ? shade(stone, -0.2) : i % 3 === 1 ? '#8a7f70' : (fire ? '#3a2e24' : '#a8977c');
+    ctx.beginPath(); ctx.ellipse(q.x, q.y - r * 0.4, r * 1.3, r * 0.8, 0, 0, 7); ctx.fill(); }
+  // verkohlte Balken / Dachsparren
+  ctx.lineCap = 'round';
+  for (let i = 0; i < (fire ? 4 : 2); i++) { const a = P(0.2 + R(70 + i) * 0.6, 0.25 + R(80 + i) * 0.5, 0), b = P(0.3 + R(90 + i) * 0.5, 0.2 + R(95 + i) * 0.6, 4 + R(99 + i) * wallH * 0.7);
+    ctx.strokeStyle = fire ? '#241a12' : '#6a4a2c'; ctx.lineWidth = Math.max(1, 1.6 * s); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  ctx.lineCap = 'butt';
+  // Glut + Rauch, solange es schwelt
+  if (t.smolder > 0) { const k = Math.min(1, t.smolder / 30);
+    for (let i = 0; i < 4; i++) { const q = P(0.35 + R(110 + i) * 0.35, 0.4 + R(120 + i) * 0.35, 0), fl = 0.6 + 0.4 * Math.sin(animT * 4 + i * 2);
+      ctx.fillStyle = 'rgba(255,' + (90 + 60 * fl | 0) + ',30,' + (0.8 * k * fl).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(q.x, q.y - 1 * s, 1.4 * s, 0.7 * s, 0, 0, 7); ctx.fill(); }
+    for (let i = 0; i < 6; i++) { const tt = (animT * 0.3 + i / 6) % 1, q = P(0.5, 0.55, 2);
+      ctx.fillStyle = 'rgba(120,116,112,' + (0.32 * (1 - tt) * k).toFixed(3) + ')'; ctx.beginPath();
+      ctx.arc(q.x + tt * (6 + 26 * ENV.wind) * s + Math.sin(tt * 6 + i) * 2 * s, q.y - tt * 40 * s, (2 + tt * 7) * s, 0, 7); ctx.fill(); } }
+  return { cx: c.cx, topY: P(0.5, 0.5, wallH).y };
 }

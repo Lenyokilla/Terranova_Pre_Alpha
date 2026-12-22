@@ -800,7 +800,7 @@ function render(){
     else if(o.k==='bridge')drawBridgeAt(o.x,o.y);
     else if(o.k==='tree'){ drawTreesAt(o.x,o.y); collectTreeOcc(o.x,o.y); }
     else if(o.k==='rock') drawRocksAt(o.x,o.y);
-    else if(o.k==='bld'){ drawObjects(o.x,o.y); collectLights(o.x,o.y); }
+    else if(o.k==='bld'){ drawObjects(o.x,o.y); const bt=grid[o.y][o.x]; if(bt.burning>0||bt.charred>0) drawBurning(o.x,o.y); collectLights(o.x,o.y); }
     else if(o.k==='sheep')drawSheepOne(o.s);
     else if(o.k==='barge')drawBargeOne(o.b);
     else if(o.k==='brazier')drawBrazier(o.b);

@@ -182,6 +182,15 @@ function describeTile(x,y){
       {k:'Personal', v:'keines — wirkt sofort, auch ohne Straße'},
     ], warns:['Industrie & Lager in der Nähe mindern die Wirkung — Wohngegend und Produktion trennen.']};
   }
+  if(t.type==='ruin'){
+    const of=t.ruinOf&&BUILD[t.ruinOf]?BUILD[t.ruinOf].label:'Gebäude';
+    return {glyph:'🏚', title:'Ruine', rows:[
+      {k:'Früher', v:of},
+      {k:'Ursache', v:t.ruinKind==='fire'?'Brand':'Einsturz'},
+      {k:'Zustand', v:t.smolder>0?'schwelt noch':'abgekühlt', cls:t.smolder>0?'bad':''},
+      {k:'Wirkung', v:'mindert die Attraktivität der Umgebung'},
+    ], warns:['Mit dem Abriss-Werkzeug räumen, um hier neu zu bauen.']};
+  }
   if(t.type==='horreum'){
     let n=0; for(let yy=Math.max(0,y-HORREUM_RANGE);yy<=Math.min(GRID-1,y+HORREUM_RANGE);yy++)for(let xx=Math.max(0,x-HORREUM_RANGE);xx<=Math.min(GRID-1,x+HORREUM_RANGE);xx++) if(grid[yy][xx].type==='house') n++;
     const rg=ENV.regime==='drought'?'Dürre (Ernte 80 % statt 60 %)':ENV.regime==='wet'?'Regenzeit (reiche Ernte)':'normal';
@@ -528,6 +537,7 @@ function renderPanel(){
   const {x,y}=selectedTile;
   const d=describeTile(x,y);
   const tt=grid[y][x];
+  if(tt.burning>0){ d.warns=d.warns||[]; d.warns.unshift('🔥 Brennt! Noch etwa '+tt.burning+' Ticks bis zur Ruine – eine Feuerwache in '+FIREHOUSE_REACH+' Feldern schickt Löschtrupps.'); }
   if(BUILD[tt.type]&&BUILD[tt.type].jobs){                       // globale Arbeitskräfte
     d.rows.push({k:'Arbeitskräfte', v: tt.staffed?('besetzt ('+BUILD[tt.type].jobs+')'):'keine', cls: tt.staffed?'ok':'bad'});
     d.rows.push({k:'Arbeiter (Stadt)', v: workersFree+' frei / '+workersTotal+' gesamt'});

@@ -359,7 +359,7 @@ function tick(){
     } else {                                                 // Dienst-Läufer: Umgebung versorgen + wandern
       for(const [nx,ny] of neighbors(w.x,w.y)){
         if(!inBounds(nx,ny))continue; const t=grid[ny][nx];
-        if(w.service==='fire'){ if(riskable(t.type))t.fireSafe=SERVICE_LIFE; continue; }   // Brandschutz
+        if(w.service==='fire'){ if(riskable(t.type))t.fireSafe=SERVICE_LIFE; if(t.burning>0&&Math.random()<0.5){ extinguish(t,'🚒 Ein Feuerwehrmann hat einen Brand gelöscht'); } continue; }   // Brandschutz + Löschen
         if(w.service==='eng'){ if(riskable(t.type))t.engSafe=SERVICE_LIFE; continue; }      // Statik
         if(t.type==='house'){
           if(w.service==='water')t.water=SERVICE_LIFE;
@@ -390,14 +390,23 @@ function tick(){
   walkers=next;
   if(typeof tickUnits==='function') tickUnits();   // Militär: Kasernen stellen auf, Kohorten marschieren
   // Gefahren: Brand & Einsturz (Abdeckung durch Feuerwache / Bauingenieur)
+  const fh=[]; for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x]; if(t.type==='firehouse'&&t.staffed) fh.push([x,y]); if(t.smolder>0)t.smolder--; if(t.charred>0)t.charred--; }
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x]; if(!riskable(t.type))continue;
+    if(t.burning>0){                                                    // brennt gerade
+      t.burning--;
+      const near=fh.some(([fx,fy])=>Math.max(Math.abs(fx-x),Math.abs(fy-y))<=FIREHOUSE_REACH);
+      if(near && t.burning<BURN_TICKS-3 && Math.random()<0.14){ extinguish(t,'🚒 Löschtrupp hat einen Brand gelöscht'); continue; }
+      if(Math.random()<FIRE_SPREAD){ const nb=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]][(Math.random()*8)|0], nx=x+nb[0], ny=y+nb[1];
+        if(inBounds(nx,ny)){ const n=grid[ny][nx]; if(riskable(n.type)&&!(n.burning>0)&&Math.random()<(n.fireSafe>0?0.3:1)) startFire(n); } }
+      if(t.burning<=0) burnDown(t);
+      continue; }
     if(t.fireSafe>0)t.fireSafe--; if(t.engSafe>0)t.engSafe--;
     if(t.fireSafe>0){ t.rF=0; t.fireRisk=false; }
     else { t.rF=(t.rF||0)+1; if(t.rF>=RISK_GRACE){ t.fireRisk=true;
-      if(t.rF>=RISK_GRACE+RISK_FUSE && Math.random()<FIRE_CHANCE){ razeTile(t); if(typeof flash==='function')flash('🔥 Brand: ein Gebäude ist abgebrannt!'); continue; } } }
+      if(t.rF>=RISK_GRACE+RISK_FUSE && Math.random()<FIRE_CHANCE){ startFire(t); fireNews('🔥 Feuer! Ein Gebäude brennt – Feuerwache in der Nähe?'); continue; } } }
     if(t.engSafe>0){ t.rC=0; t.collapseRisk=false; }
     else { t.rC=(t.rC||0)+1; if(t.rC>=RISK_GRACE){ t.collapseRisk=true;
-      if(t.rC>=RISK_GRACE+RISK_FUSE && Math.random()<COLLAPSE_CHANCE){ razeTile(t); if(typeof flash==='function')flash('🏚 Einsturz: ein Gebäude ist eingestürzt!'); continue; } } }
+      if(t.rC>=RISK_GRACE+RISK_FUSE && Math.random()<COLLAPSE_CHANCE){ toRuin(t,'collapse'); if(typeof flash==='function')flash('🏚 Einsturz: ein Gebäude ist eingestürzt!'); continue; } } }
   }
   // Bewohner-Dynamik
   pop=0;
@@ -498,13 +507,20 @@ function scheduleTick(){
     commitMoves(); lastTick=performance.now(); tick(); scheduleTick();
   }, TICK/speed);
 }
+// ---- Brände: Feuer brennt mehrere Ticks, springt über, wird gelöscht oder hinterlässt eine Ruine ----
+let _fireNewsT=-99;
+function fireNews(msg){ if(tickCount-_fireNewsT>12 && typeof flash==='function'){ flash(msg); _fireNewsT=tickCount; } }
+function startFire(t){ if(!t||t.burning>0||!riskable(t.type)) return false; t.burning=BURN_TICKS; t.fireRisk=false; t.rF=0; return true; }
+function extinguish(t,msg){ t.burning=0; t.fireSafe=SERVICE_LIFE; t.charred=80; fireNews(msg); }
+function toRuin(t,kind){ const of=t.type, lv=t.lvl; razeTile(t); t.type='ruin'; t.ruinOf=of; t.ruinLvl=lv; t.ruinKind=kind; t.smolder=kind==='fire'?60:0; }
+function burnDown(t){ toRuin(t,'fire'); fireNews('🔥 Ein Gebäude ist niedergebrannt – nur eine Ruine bleibt'); }
 // Blitzeinschlag: trifft er ein ungeschütztes, brennbares Gebäude, kann es abbrennen (Feuerwache schützt)
 function lightningStrike(x,y){
   let best=null;
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){ const row=grid[y+dy], t=row&&row[x+dx]; if(t&&riskable(t.type)&&!best) best=t; }
   if(!best) return;
   if(best.fireSafe>0) { if(typeof flash==='function') flash('⚡ Blitzeinschlag – die Feuerwache hat gelöscht'); return; }
-  if(Math.random()<0.3){ razeTile(best); if(typeof flash==='function') flash('⚡🔥 Blitzeinschlag: ein Gebäude ist abgebrannt!'); }
+  if(Math.random()<0.45){ startFire(best); if(typeof flash==='function') flash('⚡🔥 Blitzeinschlag: ein Gebäude brennt!'); }
   else if(typeof flash==='function') flash('⚡ Blitzeinschlag – zum Glück kein Brand');
 }
 function startTicks(){ lastTick=performance.now(); scheduleTick(); }
