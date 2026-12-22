@@ -277,13 +277,36 @@ function drawMountain(gx,gy){
   const T=project(gx,gy), B=project(gx+1,gy+1);
   return {cx:(tT.x+tB.x)/2, cy:(T.y+B.y)/2, topY:Math.min(tT.y,tR.y,tB.y,tL.y)};
 }
-function waterDeco(g){const s=cam.scale;                                  // fließende Wellen
-  const d=Math.sin(animT*1.3 + (g.cx+g.cy)*0.018)*3.2*s;
-  ctx.strokeStyle='rgba(230,240,245,.30)';ctx.lineWidth=1.2;
-  ctx.beginPath();
-  ctx.moveTo(g.cx-8*s+d,g.cy);ctx.lineTo(g.cx+8*s+d,g.cy);
-  ctx.moveTo(g.cx-5*s-d,g.cy+5*s);ctx.lineTo(g.cx+7*s-d,g.cy+5*s);
-  ctx.stroke();
+function waterDeco(g){const s=cam.scale;                                  // Wellenkämme, Glitzern, Uferschaum
+  const gx=g.gx, gy=g.gy, h=((gx*73856093)^(gy*19349663))>>>0;
+  // Wellenkämme: kleine Bögen, die mit dem Wind wandern (stärkerer Wind = mehr, hellere Kämme)
+  const nW=1+(ENV.wind>0.7?2:1), wa=(0.16+0.22*ENV.wind)*(0.45+0.55*ENV.daylight);
+  ctx.strokeStyle='rgba(232,242,248,'+wa.toFixed(3)+')'; ctx.lineWidth=Math.max(0.8,1*s); ctx.lineCap='round';
+  for(let i=0;i<nW;i++){ const ph=((animT*(0.12+0.18*ENV.wind)+((h>>(i*4))%16)/16)%1);
+    const x=g.cx+(ph-0.5)*22*s, y=g.cy+(((h>>(i*5+2))%9)-4)*1.4*s, k=Math.sin(ph*Math.PI);
+    ctx.globalAlpha=k; ctx.beginPath(); ctx.moveTo(x-4*s,y); ctx.quadraticCurveTo(x-1*s,y-1.6*s,x+2*s,y-0.3*s); ctx.stroke(); }
+  ctx.globalAlpha=1;
+  // Glitzern: kurze Sonnen- (nachts Mond-) Reflexe
+  const day=ENV.daylight;
+  for(let i=0;i<3;i++){ const hh=(h>>(i*7))&1023, v=Math.sin(animT*(1.7+i*0.4)+hh);
+    if(v<0.9) continue; const k=Math.pow((v-0.9)/0.1,2);
+    const x=g.cx+((hh%23)-11)*1.1*s, y=g.cy+(((hh>>4)%11)-5)*0.9*s;
+    ctx.fillStyle=day>0.3?'rgba(255,252,236,'+(0.9*k*day).toFixed(3)+')':'rgba(206,220,255,'+(0.55*k*(1-day)).toFixed(3)+')';
+    ctx.beginPath(); ctx.ellipse(x,y,2.6*k*s,0.55*s,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x,y,0.5*s,1.2*k*s,0,0,7); ctx.fill(); }
+  // Uferschaum: weiße, pulsierende Gischt-Tupfen an den Landkanten
+  const N=[[0,-1],[1,0],[0,1],[-1,0]];
+  const T=project(gx,gy),R=project(gx+1,gy),B=project(gx+1,gy+1),L=project(gx,gy+1);
+  const E=[[T,R],[R,B],[B,L],[L,T]];
+  for(let k=0;k<4;k++){ const row=grid[gy+N[k][1]], t=row&&row[gx+N[k][0]];
+    if(!t||t.terr==='water') continue;
+    const [a,b]=E[k];
+    for(let i=0;i<5;i++){ const u=(i+0.5)/5+(((h>>(i+k))%5)-2)*0.03;
+      const ph=(animT*0.5+i*0.23+k*0.31+(h%13)/13)%1, pull=0.16+0.1*Math.sin(ph*Math.PI*2);
+      const ex=a.x+(b.x-a.x)*u, ey=a.y+(b.y-a.y)*u, x=ex+(g.cx-ex)*pull, y=ey+(g.cy-ey)*pull;
+      const al=(0.2+0.3*Math.sin(ph*Math.PI))*(0.5+0.5*day)*(0.6+0.4*ENV.wind);
+      ctx.fillStyle='rgba(246,250,252,'+al.toFixed(3)+')';
+      ctx.beginPath(); ctx.ellipse(x,y,(1.6+1.2*Math.sin(ph*Math.PI))*s,0.7*s,0,0,7); ctx.fill(); } }
 }
 function furrowDeco(g){const s=cam.scale;                                 // Ackerfurchen + Pflänzchen
   ctx.strokeStyle='rgba(120,95,40,.4)';ctx.lineWidth=1;

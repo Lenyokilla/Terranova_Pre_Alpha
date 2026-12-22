@@ -282,7 +282,7 @@ function drawGround(x,y){
     const base=td.top[0], t0=project(x,y), b0=project(x+1,y+1);
     const g=groundTexOn ? {tt:t0,rt:project(x+1,y),bt:b0,lt:project(x,y+1),cx:(t0.x+b0.x)/2,cy:(t0.y+b0.y)/2,topY:t0.y,lift:0}
                         : terrainBlock(x,y,0,base,shade(base,-0.10),shade(base,-0.26),base);
-    waterDeco(g);
+    g.gx=x; g.gy=y; waterDeco(g);
     drawBridge(x,y,g);
     return;
   }
@@ -300,7 +300,7 @@ function drawGround(x,y){
   } else g=terrainBlock(x,y,e,topCol,sL,sR,seam);
   if(roadLike){ drawRoad(x,y,g); return; }                // Sperre bekommt das Sperr-Objekt im Pass 2
   if(c.type==='empty'){
-    if(td.water) waterDeco(g);
+    if(td.water){ g.gx=x; g.gy=y; waterDeco(g); }
     else if(td.furrow) furrowDeco(g);
     else if(td.trees){ /* Bäume kommen im tiefensortierten Objekt-Pass (drawTreesAt) */ }
     else if(td.rocks){ rockFloorDeco(x,y,g); /* Brocken kommen im Objekt-Pass (drawRocksAt) */ }
@@ -662,7 +662,7 @@ function render(){
   for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
     if(c.terr==='water'){
       if(!groundTexOn){ waterDiamond(g.x,g.y,1.04,'#3f7d9c'); waterBlob(g.x,g.y,1.14,'#3f7d9c'); }   // ohne Textur: alte Rauten
-      const t=project(g.x,g.y),b=project(g.x+1,g.y+1); waterDeco({cx:(t.x+b.x)/2,cy:(t.y+b.y)/2});
+      const t=project(g.x,g.y),b=project(g.x+1,g.y+1); waterDeco({cx:(t.x+b.x)/2,cy:(t.y+b.y)/2,gx:g.x,gy:g.y});
       if(c.school) drawFishSchool((t.x+b.x)/2,(t.y+b.y)/2);
     } else if(c.terr==='mountain' || td.elev>0){ /* erhöht -> Pass 2 (tiefensortiert) */ }
     else drawGround(g.x,g.y);
