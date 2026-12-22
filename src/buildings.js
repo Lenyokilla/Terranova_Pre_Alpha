@@ -124,21 +124,49 @@ function wavyLine(a, b, amp, col) {
 }
 
 // Dachziegel nur angedeutet: wenige sanfte Wellenlinien parallel zur Traufe
-function tileFace(P0, P1, apex, color) {
-  const rows = 5, col = 'rgba(214,96,70,0.55)', amp = 0.9 * cam.scale;   // helles Ziegelrot statt fast schwarz
-  for (let i = 1; i < rows; i++) {
-    const t = i / rows;
-    wavyLine(lerp(P0, apex, t), lerp(P1, apex, t), amp, col);
+function tileFace(P0, P1, apex, color) { tiledQuad(P0, P1, apex, apex); }
+// Ziegeldeckung auf einer Dachfläche: Traufe A–B, First D–C (bei Walmdach-Dreiecken C=D=Spitze)
+function tiledQuad(A, B, C, D) {
+  const s = cam.scale, n = Math.max(6, Math.round(Math.hypot(B.x - A.x, B.y - A.y) / (4.2 * s)));
+  ctx.lineCap = 'round';
+  for (let i = 1; i < n; i++) {
+    const t = i / n, p = lerp(A, B, t), q = lerp(D, C, t), q2 = lerp(p, q, 0.94);
+    ctx.strokeStyle = 'rgba(55,18,8,.34)'; ctx.lineWidth = Math.max(1, 0.75 * s);           // Rinne zwischen den Hohlziegeln
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q2.x, q2.y); ctx.stroke();
+    const t2 = (i - 0.4) / n, p2 = lerp(A, B, t2), r2 = lerp(p2, lerp(D, C, t2), 0.94);
+    ctx.strokeStyle = 'rgba(255,232,210,.20)'; ctx.lineWidth = Math.max(1, 0.6 * s);          // Licht auf dem Ziegelrücken
+    ctx.beginPath(); ctx.moveTo(p2.x, p2.y); ctx.lineTo(r2.x, r2.y); ctx.stroke();
   }
+  ctx.strokeStyle = 'rgba(55,18,8,.20)'; ctx.lineWidth = Math.max(1, 0.6 * s);              // Ziegelreihen quer
+  for (let j = 1; j < 4; j++) { const a = lerp(A, D, j / 4), b = lerp(B, C, j / 4); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(40,14,6,.42)'; ctx.lineWidth = Math.max(1, 1.2 * s);              // Traufkante
+  ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+  ctx.lineCap = 'butt';
 }
 
 function hipRoof(c, color, roofH, tiled) {
   const apex = { x: (c.Nt.x + c.Et.x + c.St.x + c.Wt.x) / 4, y: (c.Nt.y + c.Et.y + c.St.y + c.Wt.y) / 4 - roofH * cam.scale };
+  if (c.W && c.S && c.E) {                                                   // Wände: Traufschatten oben, Schmutz am Fuß, Eckkante
+    const wh = Math.max(1, (c.W.y - c.Wt.y) / cam.scale), ev = Math.min(0.35, 3.2 / wh), fv = Math.min(0.3, 2.2 / wh);
+    wallPatch(c.W, c.S, c.Wt, c.St, 0, 1, 1 - ev, 1, 'rgba(30,18,8,.22)');
+    wallPatch(c.S, c.E, c.St, c.Et, 0, 1, 1 - ev, 1, 'rgba(20,12,6,.24)');
+    wallPatch(c.W, c.S, c.Wt, c.St, 0, 1, 0, fv, 'rgba(40,28,14,.20)');
+    wallPatch(c.S, c.E, c.St, c.Et, 0, 1, 0, fv, 'rgba(30,20,10,.22)');
+    ctx.strokeStyle = 'rgba(255,248,230,.18)'; ctx.lineWidth = Math.max(1, 0.8 * cam.scale);   // Lichtkante an der Ecke
+    ctx.beginPath(); ctx.moveTo(c.W.x, c.W.y); ctx.lineTo(c.Wt.x, c.Wt.y); ctx.stroke();
+  }
   const cl = shade(color, 0.10), cr = shade(color, -0.22), cb = shade(color, -0.36);
   ctx.fillStyle = cb; poly([c.Nt, c.Wt, apex]); poly([c.Nt, c.Et, apex]);   // hintere Flächen
   ctx.fillStyle = cl; poly([c.Wt, c.St, apex]);                           // SW (hell)
   ctx.fillStyle = cr; poly([c.St, c.Et, apex]);                           // SE (dunkel)
   if (tiled) { tileFace(c.Wt, c.St, apex, cl); tileFace(c.St, c.Et, apex, cr); }
+  else {                                                                     // Stroh/Reet: feine Halmstruktur
+    ctx.lineWidth = Math.max(1, 0.6 * cam.scale);
+    for (const [P0, P1, a] of [[c.Wt, c.St, .22], [c.St, c.Et, .28]]) { ctx.strokeStyle = 'rgba(70,52,22,' + a + ')';
+      for (let i = 1; i < 12; i++) { const p = lerp(P0, P1, i / 12), q = lerp(p, apex, 0.88); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); } }
+    ctx.strokeStyle = 'rgba(60,44,18,.45)'; ctx.lineWidth = Math.max(1, 1.2 * cam.scale);
+    ctx.beginPath(); ctx.moveTo(c.Wt.x, c.Wt.y + 0.8 * cam.scale); ctx.lineTo(c.St.x, c.St.y + 0.8 * cam.scale); ctx.lineTo(c.Et.x, c.Et.y + 0.8 * cam.scale); ctx.stroke();
+  }
   ctx.strokeStyle = 'rgba(30,20,12,.30)'; ctx.lineWidth = Math.max(1, 1.2 * cam.scale); // First/Grat
   ctx.beginPath(); ctx.moveTo(c.Wt.x, c.Wt.y); ctx.lineTo(apex.x, apex.y); ctx.lineTo(c.St.x, c.St.y); ctx.lineTo(c.Et.x, c.Et.y); ctx.stroke();
   const win = (typeof winterAmount==='function') ? winterAmount(tickCount) : 0;   // Schnee auf dem Dach
@@ -189,6 +217,15 @@ function wallBrickLines(bl, br, tl, tr, count, color, s) {
   for (let i = 1; i <= count; i++) { const v = i / (count + 1);
     const a = lerp(bl, tl, v), b = lerp(br, tr, v);
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  // versetzte Stoßfugen zwischen den Lagen -> Quader-/Ziegelmauerwerk statt Bretter
+  if (s > 0.45) {
+    ctx.globalAlpha = 0.55; ctx.lineWidth = Math.max(0.8, 0.7 * s);
+    for (let i = 0; i <= count; i++) { const v0 = i / (count + 1), v1 = (i + 1) / (count + 1), off = (i % 2) * 0.083;
+      for (let u = 0.083 + off; u < 0.98; u += 0.166) {
+        const p = lerp(lerp(bl, br, u), lerp(tl, tr, u), v0), q = lerp(lerp(bl, br, u), lerp(tl, tr, u), v1);
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); } }
+    ctx.globalAlpha = 1;
+  }
 }
 
 function wallArch(bl, br, tl, tr, u0, u1, v0, v1, darkCol, archCol, s) {
@@ -446,7 +483,7 @@ function drawInsula(gx, gy, lvl, baseLift) {
 
   // ---- Dächer ----
   if (L === 0) {                                                   // Hütte: Strohdach
-    const apexY = hipRoof(c, '#b89a5a', 10, false);
+    const apexY = hipRoof({ Nt: c.Nt, Et: c.Et, St: c.St, Wt: c.Wt }, '#b89a5a', 10, false);
     const apex = { x: c.cx, y: apexY };
     ctx.strokeStyle = 'rgba(110,84,40,.45)'; ctx.lineWidth = Math.max(1, 0.7 * s);
     for (const [P0, P1] of [[c.Wt, c.St], [c.St, c.Et]]) for (let i = 1; i < 9; i++) {   // Halmstruktur
@@ -783,18 +820,15 @@ function drawIronmine(gx,gy,baseLift){
   ctx.fillStyle=gSW; poly([g0.W,g0.S,gr.St,gr.Wt]);
   const gSE=ctx.createLinearGradient(g0.S.x,gr.St.y,g0.E.x,g0.E.y); gSE.addColorStop(0,shade(rim,-0.24)); gSE.addColorStop(1,shade(rim,-0.40));
   ctx.fillStyle=gSE; poly([g0.S,g0.E,gr.Et,gr.St]);
-  const ctr={x:gr.cx,y:gr.cy+1*s};
-  const I=p=>({x:ctr.x+(p.x-ctr.x)*0.74,y:ctr.y+(p.y-ctr.y)*0.74+1*s});
-  ctx.fillStyle='#4a3020'; poly([I(gr.Nt),I(gr.Et),I(gr.St),I(gr.Wt)]);
-  miniCube(gr.cx-3*s,gr.cy+3*s,3.0*s,3.0*s,bTop,bLeft,bRight);
-  miniCube(gr.cx+3*s,gr.cy+3.6*s,3.0*s,3.0*s,bTop,bLeft,bRight);
-  ctx.fillStyle='rgba(200,110,60,.55)'; ctx.beginPath(); ctx.ellipse(gr.cx-3*s,gr.cy+2.2*s,1.1*s,0.7*s,0,0,7); ctx.fill();   // Rost-Ader
-  // Stützbalken über der Grube
-  const ax=gr.cx-5*s, ay=gr.Nt.y+2*s;
-  ctx.strokeStyle='#5a3d22'; ctx.lineWidth=Math.max(1.6,2*s); ctx.lineCap='round';
-  ctx.beginPath(); ctx.moveTo(ax-3*s,ay+8*s); ctx.lineTo(ax,ay-5*s); ctx.lineTo(ax+3*s,ay+8*s); ctx.stroke();
-  ctx.lineCap='butt';
-  return {cx:gr.cx, topY:gr.Nt.y};
+  ctx.fillStyle=shade(rim,0.04); poly([gr.Nt,gr.Et,gr.St,gr.Wt]);
+  pitDetail(gr,'#5a3a26','#7a4a30',gx*5+gy*9,true,[bTop,bLeft,bRight]);
+  for(const [dx,dy] of [[-2,0],[1,1.4],[-0.5,2.6]]){ ctx.fillStyle='rgba(210,120,64,.75)'; ctx.beginPath(); ctx.ellipse(gr.cx+dx*s,gr.cy+dy*s,1.1*s,0.6*s,0.3,0,7); ctx.fill(); }   // Rost-Adern
+  // Erzlore auf Schienenbohlen am Rand
+  const lx=gr.Wt.x+9*s, ly=gr.Wt.y+2*s;
+  ctx.strokeStyle='#4a3020'; ctx.lineWidth=Math.max(1,0.8*s); ctx.beginPath(); ctx.moveTo(lx-6*s,ly+3*s); ctx.lineTo(lx+6*s,ly-3*s); ctx.stroke();
+  miniCube(lx,ly+1*s,3.4*s,2.4*s,'#6e5236','#4e3824','#3e2c1c');
+  ctx.fillStyle='#7a4a30'; ctx.beginPath(); ctx.ellipse(lx,ly-1.6*s,2.4*s,1*s,0,0,7); ctx.fill();
+  return {cx:gr.cx, topY:gr.Nt.y-8*s};
 }
 function drawSmithy(gx,gy,baseLift){
   const s=cam.scale, wall='#8d8480', roof='#5a4a44';
@@ -1091,13 +1125,13 @@ function drawTemple(gx, gy, baseLift, kind) {
   const gR = ctx.createLinearGradient(ridgeF.x, ridgeF.y, e3.Et.x, e3.Et.y);
   gR.addColorStop(0, shade(roof, -0.10)); gR.addColorStop(1, shade(roof, -0.30));
   ctx.fillStyle = gR; poly([ridgeF, e3.Et, e3.Nt, ridgeB]);
-  for (let i=1;i<5;i++){ const t=i/5; stroke2(lerp(e3.Et,ridgeF,t), lerp(e3.Nt,ridgeB,t), 'rgba(224,108,82,0.42)'); }   // helles Ziegelrot statt Schwarz
+  tiledQuad(e3.Et, e3.Nt, ridgeB, ridgeF);                                   // Ziegeldeckung (abgewandte Seite)
 
   // linke Dachfläche (SW, zugewandt -> heller) = sichtbare Längsseite
   const gL = ctx.createLinearGradient(ridgeF.x, ridgeF.y, e3.St.x, e3.St.y);
   gL.addColorStop(0, shade(roof, 0.12)); gL.addColorStop(1, shade(roof, -0.04));
   ctx.fillStyle = gL; poly([ridgeF, e3.St, e3.Wt, ridgeB]);
-  for (let i=1;i<5;i++){ const t=i/5; stroke2(lerp(e3.St,ridgeF,t), lerp(e3.Wt,ridgeB,t), 'rgba(224,108,82,0.30)'); }   // helle Ziegelrillen (terrakotta)
+  tiledQuad(e3.St, e3.Wt, ridgeB, ridgeF);                                   // Ziegeldeckung (zugewandte Seite)
 
   stroke2(ridgeF, ridgeB, 'rgba(30,20,10,0.38)', 2);   // First betonen
 
@@ -1734,6 +1768,38 @@ function drawVenue(gx, gy, baseLift, kind) {
   return { cx: g.bx, topY };
 }
 
+// Grube mit abgetreppten Abbauwänden, Arbeiter mit Spitzhacke, Schutt; optional Hebebock mit pendelndem Block
+function pitDetail(gr, floorCol, faceCol, seed, crane, blockCol) {
+  const s = cam.scale, ctr = { x: gr.cx, y: gr.cy + 1 * s };
+  const I = (p, k, dy) => ({ x: ctr.x + (p.x - ctr.x) * k, y: ctr.y + (p.y - ctr.y) * k + dy * s });
+  // drei Abbaustufen: jede Stufe tiefer und kleiner, hintere Wände sichtbar (NW hell, NE dunkler)
+  const steps = [[0.80, 0.5], [0.62, 2.4], [0.44, 4.4]];
+  for (let i = 0; i < steps.length; i++) {
+    const [k, dy] = steps[i], [k2, dy2] = steps[Math.min(i + 1, 2)];
+    const a = [I(gr.Nt, k, dy), I(gr.Et, k, dy), I(gr.St, k, dy), I(gr.Wt, k, dy)];
+    ctx.fillStyle = shade(floorCol, -0.06 * i); poly(a);
+    if (i < 2) { const b = [I(gr.Nt, k2, dy2), I(gr.Et, k2, dy2), I(gr.St, k2, dy2), I(gr.Wt, k2, dy2)];
+      ctx.fillStyle = shade(faceCol, 0.04); poly([a[3], a[0], b[0], b[3]]);                  // NW-Wand (beleuchtet)
+      ctx.fillStyle = shade(faceCol, -0.22); poly([a[0], a[1], b[1], b[0]]);                 // NE-Wand (Schatten)
+      ctx.strokeStyle = 'rgba(30,22,14,.35)'; ctx.lineWidth = Math.max(1, 0.6 * s);          // Abbauspuren
+      for (let t = 0.2; t < 1; t += 0.2) { const p = lerp(a[3], a[0], t), q = lerp(b[3], b[0], t); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); } }
+  }
+  ctx.fillStyle = shade(faceCol, -0.3);                                                       // Schutt/Splitt
+  for (let i = 0; i < 10; i++) { const u = rng2(seed + i, seed * 3 + i), v = rng2(seed * 5 + i, seed + i * 7);
+    const p = { x: ctr.x + (u - 0.5) * 22 * s, y: ctr.y + 3 * s + (v - 0.5) * 9 * s }; ctx.beginPath(); ctx.ellipse(p.x, p.y, 0.9 * s, 0.6 * s, 0, 0, 7); ctx.fill(); }
+  drawHarvester(ctr.x - 4 * s, ctr.y + 5 * s, s * 0.8, seed);                                 // Arbeiter mit Hacke
+  if (crane) {                                                                                 // Hebebock + pendelnder Block am Seil
+    const ax = gr.cx + 6 * s, ay = gr.Nt.y + 1 * s, sw = Math.sin(animT * 1.3 + seed) * 1.2 * s;
+    ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1.6, 2 * s); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax - 5 * s, ay + 10 * s); ctx.lineTo(ax, ay - 7 * s); ctx.lineTo(ax + 5 * s, ay + 10 * s); ctx.stroke();
+    ctx.lineWidth = Math.max(1, 1.2 * s); ctx.beginPath(); ctx.moveTo(ax, ay - 7 * s); ctx.lineTo(ax - 7 * s, ay - 4 * s); ctx.stroke();   // Ausleger
+    ctx.strokeStyle = 'rgba(60,40,20,.8)'; ctx.lineWidth = Math.max(1, 0.6 * s);
+    ctx.beginPath(); ctx.moveTo(ax - 7 * s, ay - 4 * s); ctx.lineTo(ax - 7 * s + sw, ay + 4 * s); ctx.stroke();
+    ctx.lineCap = 'butt';
+    miniCube(ax - 7 * s + sw, ay + 7 * s, 2.6 * s, 2.6 * s, blockCol[0], blockCol[1], blockCol[2]);
+    ctx.fillStyle = '#6e4a2a'; ctx.beginPath(); ctx.arc(ax - 1.5 * s, ay + 8 * s, 1.8 * s, 0, 7); ctx.fill();          // Seiltrommel
+  }
+}
 function drawClaypit(gx, gy, baseLift) {
   const s = cam.scale, rim = '#9c7b4e', brickCol = '#a4593d';
   const g0 = isoCorners(gx, gy, baseLift, 0), gr = isoCorners(gx, gy, baseLift, 4);
@@ -1749,11 +1815,11 @@ function drawClaypit(gx, gy, baseLift) {
   wallBrickLines(g0.W, g0.S, gr.Wt, gr.St, 2, 'rgba(60,20,10,0.25)', s);
   wallBrickLines(g0.S, g0.E, gr.St, gr.Et, 2, 'rgba(40,10,5,0.30)', s);
   ctx.fillStyle = shade(rim, -0.05); poly([gr.Nt, gr.Et, gr.St, gr.Wt]);
-  const ctr = { x: gr.cx, y: gr.cy + 1 * s };
-  const I = p => ({ x: ctr.x + (p.x - ctr.x) * 0.70, y: ctr.y + (p.y - ctr.y) * 0.70 + 1 * s });
-  ctx.fillStyle = '#5c4328'; poly([I(gr.Nt), I(gr.Et), I(gr.St), I(gr.Wt)]);
-  ctx.fillStyle = '#b67f4c';
-  for (const [dx, dy] of [[-5, 1], [4, 3], [1, -2]]) { ctx.beginPath(); ctx.ellipse(ctr.x + dx * s, ctr.y + dy * s, 4 * s, 2.2 * s, 0, 0, 7); ctx.fill(); }
+  pitDetail(gr, '#7a5634', '#9c6a40', gx * 3 + gy * 11, false);
+  ctx.fillStyle = 'rgba(70,110,140,.55)'; ctx.beginPath(); ctx.ellipse(gr.cx + 3 * s, gr.cy + 4.5 * s, 3.2 * s, 1.4 * s, 0, 0, 7); ctx.fill();   // Wasserlache
+  for (const [dx, dy, r] of [[7, -3, 3.2], [9.5, -1, 2.4]]) {                                          // Lehmhaufen am Rand
+    ctx.fillStyle = '#9c6a40'; ctx.beginPath(); ctx.ellipse(gr.cx + dx * s, gr.cy + dy * s, r * s, r * 0.6 * s, 0, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#b8824e'; ctx.beginPath(); ctx.ellipse(gr.cx + (dx - 0.8) * s, gr.cy + (dy - 0.5) * s, r * 0.5 * s, r * 0.3 * s, 0, Math.PI, 0); ctx.fill(); }
   return { cx: gr.cx, topY: gr.Nt.y };
 }
 
@@ -2140,13 +2206,23 @@ function drawFirehouse(gx, gy, baseLift) {
   wallBrickLines(c.S, c.E, c.St, c.Et, 3, 'rgba(95, 45, 30, 0.45)', s);
   wallArch(c.W, c.S, c.Wt, c.St, 0.28, 0.72, 0.0, 0.65, '#2b2018', '#a44e32', s);
   wallPatch(c.S, c.E, c.St, c.Et, 0.35, 0.65, 0.45, 0.75, '#18130f');
-  const r = isoCorners(gx, gy, baseLift, h + 4);
-  ctx.fillStyle = shade(roof, -0.18); poly([c.Wt, c.St, r.St, r.Wt]);
-  ctx.fillStyle = shade(roof, -0.32); poly([c.St, c.Et, r.Et, r.St]);
-  ctx.fillStyle = roof; poly([r.Nt, r.Et, r.St, r.Wt]);
-  ctx.fillStyle = '#5a4530'; ctx.beginPath(); ctx.ellipse(r.cx, r.cy - 1 * s, 7 * s, 4 * s, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#3a7da1'; ctx.beginPath(); ctx.ellipse(r.cx, r.cy - 2.2 * s, 5.5 * s, 3 * s, 0, 0, 7); ctx.fill();
-  return { cx: c.cx, topY: r.Nt.y };
+  // lederne Löscheimer an einem Wandbrett (SE-Wand)
+  for (let i = 0; i < 4; i++) { const p = lerp(lerp(c.S, c.E, 0.12 + i * 0.07), lerp(c.St, c.Et, 0.12 + i * 0.07), 0.55);
+    ctx.fillStyle = '#6a3a20'; ctx.beginPath(); ctx.moveTo(p.x - 1.2 * s, p.y - 1 * s); ctx.lineTo(p.x + 1.2 * s, p.y - 1 * s); ctx.lineTo(p.x + 0.9 * s, p.y + 1.8 * s); ctx.lineTo(p.x - 0.9 * s, p.y + 1.8 * s); ctx.closePath(); ctx.fill(); }
+  const topY = hipRoof(c, roof, 10, true);
+  // Wachturm-Laterne auf dem First mit rotem Vigiles-Wimpel
+  const lx = c.cx, ly = topY + 2 * s;
+  ctx.fillStyle = '#8a8070'; ctx.fillRect(lx - 2 * s, ly - 6 * s, 4 * s, 6 * s);
+  ctx.fillStyle = '#2b2018'; ctx.fillRect(lx - 1 * s, ly - 5 * s, 2 * s, 3 * s);
+  ctx.fillStyle = shade(roof, -0.1); ctx.beginPath(); ctx.moveTo(lx - 3 * s, ly - 6 * s); ctx.lineTo(lx + 3 * s, ly - 6 * s); ctx.lineTo(lx, ly - 9.5 * s); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#4a3020'; ctx.lineWidth = Math.max(1, 0.7 * s); ctx.beginPath(); ctx.moveTo(lx, ly - 9.5 * s); ctx.lineTo(lx, ly - 15 * s); ctx.stroke();
+  const fl = Math.sin(animT * 3 + gx) * 1 * s; ctx.fillStyle = '#c0533a';
+  ctx.beginPath(); ctx.moveTo(lx, ly - 15 * s); ctx.lineTo(lx + 5 * s, ly - 13.5 * s + fl); ctx.lineTo(lx, ly - 12 * s); ctx.closePath(); ctx.fill();
+  // Wasserfass vor dem Tor
+  const fb = lerp(c.W, c.S, 0.15); ctx.fillStyle = '#6e4a2a'; ctx.beginPath(); ctx.ellipse(fb.x + 2 * s, fb.y - 2 * s, 2.4 * s, 3 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3a7da1'; ctx.beginPath(); ctx.ellipse(fb.x + 2 * s, fb.y - 4.6 * s, 2.1 * s, 0.9 * s, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = Math.max(1, 0.6 * s); ctx.beginPath(); ctx.ellipse(fb.x + 2 * s, fb.y - 2 * s, 2.4 * s, 3 * s, 0, 0, 7); ctx.stroke();
+  return { cx: c.cx, topY: ly - 15 * s };
 }
 
 function drawEngineer(gx, gy, baseLift) {
@@ -2371,21 +2447,13 @@ function drawQuarry(gx, gy, baseLift, marble) {
   const gSE = ctx.createLinearGradient(g0.S.x, gr.St.y, g0.E.x, g0.E.y);
   gSE.addColorStop(0, shade(rim, -0.24)); gSE.addColorStop(1, shade(rim, -0.40));
   ctx.fillStyle = gSE; poly([g0.S, g0.E, gr.Et, gr.St]);
-  // Grubensohle (eingelassen)
-  const ctr = { x: gr.cx, y: gr.cy + 1 * s };
-  const I = p => ({ x: ctr.x + (p.x - ctr.x) * 0.74, y: ctr.y + (p.y - ctr.y) * 0.74 + 1 * s });
-  ctx.fillStyle = marble ? '#cfcabf' : '#5e5a52'; poly([I(gr.Nt), I(gr.Et), I(gr.St), I(gr.Wt)]);
-  // zugeschnittene Blöcke
-  miniCube(gr.cx - 3 * s, gr.cy + 3 * s, 3.0 * s, 3.0 * s, bTop, bLeft, bRight);
-  miniCube(gr.cx + 3 * s, gr.cy + 3.6 * s, 3.0 * s, 3.0 * s, bTop, bLeft, bRight);
-  miniCube(gr.cx, gr.cy + 1 * s, 3.0 * s, 3.6 * s, bTop, bLeft, bRight);
-  // Holzderrick (Hebebock) über der Grube
-  const ax = gr.cx + 5 * s, ay = gr.Nt.y + 2 * s;
-  ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1.6, 2 * s); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(ax - 4 * s, ay + 8 * s); ctx.lineTo(ax, ay - 6 * s); ctx.lineTo(ax + 4 * s, ay + 8 * s); ctx.stroke();
-  ctx.lineWidth = Math.max(1, 1 * s); ctx.beginPath(); ctx.moveTo(ax, ay - 6 * s); ctx.lineTo(ax + 2 * s, ay - 1 * s); ctx.stroke();
-  ctx.lineCap = 'butt';
-  return { cx: gr.cx, topY: gr.Nt.y };
+  ctx.fillStyle = shade(rim, 0.06); poly([gr.Nt, gr.Et, gr.St, gr.Wt]);                     // Grubenrand
+  pitDetail(gr, marble ? '#d8d3c8' : '#7a756d', marble ? '#e6e1d6' : '#8d8780', gx * 7 + gy * 3, true, [bTop, bLeft, bRight]);
+  // fertige Blöcke am Rand gestapelt
+  miniCube(gr.Wt.x + 7 * s, gr.Wt.y + 1 * s, 3.0 * s, 3.0 * s, bTop, bLeft, bRight);
+  miniCube(gr.Wt.x + 11 * s, gr.Wt.y + 3 * s, 3.0 * s, 3.0 * s, bTop, bLeft, bRight);
+  miniCube(gr.Wt.x + 9 * s, gr.Wt.y - 1 * s, 3.0 * s, 3.0 * s, bTop, bLeft, bRight);
+  return { cx: gr.cx, topY: gr.Nt.y - 8 * s };
 }
 
 // Lagerhaus-Bucht (1 von 4 Feldern): Holzdielen-Plattform, Eckpfosten, Waren je Rohstoff
