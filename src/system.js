@@ -3,7 +3,7 @@
 /* ============================================================
    1) SPEICHERN & LADEN  (localStorage)
    ============================================================ */
-const SAVE_KEY='terra_save_v1';
+let SAVE_KEY='terra_save_v1';
 
 function hasSave(){ try{return !!localStorage.getItem(SAVE_KEY);}catch(e){return false;} }
 
@@ -575,8 +575,8 @@ function renderPanel(){
    ============================================================ */
 function initSystemUI(){
   const sv=document.getElementById('bSave'), ld=document.getElementById('bLoad'), nw=document.getElementById('bNew');
-  if(sv)sv.onclick=()=>saveGame(false);
-  if(ld)ld.onclick=()=>loadGame(false);
+  if(sv)sv.onclick=()=>(typeof toggleSlots==='function'?toggleSlots('save'):saveGame(false));
+  if(ld)ld.onclick=()=>(typeof toggleSlots==='function'?toggleSlots('load'):loadGame(false));
   if(nw)nw.onclick=()=>newGame();
   const sys=document.getElementById('sys');
   if(sys&&!document.getElementById('bExport')){

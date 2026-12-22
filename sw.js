@@ -1,27 +1,27 @@
-/* TERRA Service Worker — network-first (immer frischer Code online, offline aus Cache) */
+/* TERRA Service Worker — network-first mit Zeitlimit; alle Spieldateien werden vorab gecacht (Offline-Spiel) */
 const CACHE = 'terra-runtime';
-self.addEventListener('install', (e) => { self.skipWaiting(); });
+const CORE = ['./','./index.html','./styles.css','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png','./src/config.js','./src/world.js','./src/gfx.js','./src/buildings.js','./src/render.js','./src/weather.js','./src/atmos.js','./src/wildlife.js','./src/audio.js','./src/sim.js','./src/military.js','./src/stats.js','./src/goals.js','./src/gods.js','./src/trade.js','./src/raids.js','./src/advisor.js','./src/saves.js','./src/system.js','./src/input.js','./src/main.js'];
+self.addEventListener('install', (e) => { self.skipWaiting();
+  e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => fetch(u, { cache: 'reload' }).then(r => r.ok && c.put(u, r)).catch(() => {}))))); });
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {
   const keys = await caches.keys();
   await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
   await self.clients.claim();
 })()); });
+const timeout = (ms) => new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms));
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  if (new URL(req.url).origin !== location.origin) return;      // Schriften etc. normal laden
   e.respondWith((async () => {
     try {
-      const fresh = await fetch(req, { cache: 'reload' });   // am Browser-/HTTP-Cache vorbei -> immer frischer Code
-      const cache = await caches.open(CACHE);
-      cache.put(req, fresh.clone()).catch(() => {});
+      const fresh = await Promise.race([fetch(req, { cache: 'reload' }), timeout(3500)]);   // schlechtes Netz: nach 3,5 s auf Cache
+      if (fresh && fresh.ok) { const cache = await caches.open(CACHE); cache.put(req, fresh.clone()).catch(() => {}); }
       return fresh;
     } catch (err) {
-      const cached = await caches.match(req);
+      const cached = await caches.match(req, { ignoreSearch: true });
       if (cached) return cached;
-      if (req.mode === 'navigate') {
-        const idx = await caches.match('./index.html');
-        if (idx) return idx;
-      }
+      if (req.mode === 'navigate') { const idx = await caches.match('./index.html'); if (idx) return idx; }
       throw err;
     }
   })());

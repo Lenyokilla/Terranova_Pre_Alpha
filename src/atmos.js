@@ -61,7 +61,7 @@ function _fogSprite(){
   return _fogSpr=c;
 }
 function drawFog(w,h){
-  if(ENV.fog<0.04) return;
+  if(ENV.fog<0.04 || QUALITY.eco) return;
   const s=cam.scale, spr=_fogSprite(), a=Math.min(0.85,ENV.fog);
   const drift=(animT*(1.5+ENV.wind*4))%60;
   const tint=ENV.daylight>0.5?1:0.6+0.4*ENV.daylight;
@@ -212,7 +212,7 @@ function _opBox(op){
   return {x0:x0-6*s,y0:y0-22*s,x1:x1+6*s,y1:y1+4*s};
 }
 function drawLightMap(w,h,amb){
-  const K=1;                                                  // Auflösung der Lichtkarte (CSS-Pixel × K)
+  const K=QUALITY.eco?0.6:1;                                  // Auflösung der Lichtkarte (CSS-Pixel × K; sparsam: gröber)
   const W=Math.ceil(w*K), H=Math.ceil(h*K);
   if(!_LM){ _LM=document.createElement('canvas'); _SC=document.createElement('canvas'); }
   if(_LM.width!==W||_LM.height!==H){ _LM.width=_SC.width=W; _LM.height=_SC.height=H; }
@@ -240,7 +240,7 @@ function drawLightMap(w,h,amb){
     if(op.t==='L'){ glowAt(op); lights.push(op); continue; }
     const bb=_opBox(op);
     const fires=lights.filter(L=>L.k==='fire'&&hit(bb,L.box));
-    if(!fires.length){                                        // kein Feuer in der Nähe: grober Umriss reicht (nur Öllampen-Schein)
+    if(!fires.length || QUALITY.eco){                          // kein Feuer in der Nähe (oder Sparmodus): grober Umriss reicht
       if(!lights.some(L=>hit(bb,L.box))) continue;
       g.globalCompositeOperation='source-over'; g.globalAlpha=1; g.fillStyle=amb; g.beginPath();
       if(op.kind==='tree'){ const k=op.s; g.ellipse(op.x,op.y-20*k,12*k,12*k,0,0,7); } else for(const o of op.boxes) _occPoly(g,o);

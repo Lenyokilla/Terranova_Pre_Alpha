@@ -731,7 +731,7 @@ function render(){
     else drawGround(g.x,g.y);
   }
   // Nahzoom: feine Bodendetails (Grashalme, Blüten, Kiesel, Laub) – blenden ab Zoom 1,5 ein
-  if(cam.scale>1.5){ const a=Math.min(1,(cam.scale-1.5)/0.6);
+  if(cam.scale>1.5 && !QUALITY.eco){ const a=Math.min(1,(cam.scale-1.5)/0.6);
     for(const g of ground){ const c=grid[g.y][g.x]; if(c.type==='empty'&&(c.terr==='grass'||c.terr==='meadow'||c.terr==='forest'||c.terr==='field')) groundDetail(g.x,g.y,c.terr,a); } }
   // Schilf an den Ufern (nur an flachem Boden gezeichnet -> an allen Ufern sichtbar)
   for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;

@@ -509,7 +509,8 @@ function loop(now){
   const sig=_viewSig();
   const dirty = speed>0 || floaters.length>0 || ENV.flash>0 || !!ENV.bolt || sig!==_lastSig;
   _lastSig=sig;
-  if(dirty) render();
+  const nowMs=performance.now();
+  if(dirty && !(QUALITY.eco && nowMs-QUALITY.lastDraw<31)){ QUALITY.lastDraw=nowMs; render(); qualityMeasure(performance.now()-nowMs); }
   requestAnimationFrame(loop);
 }
 // Tempo-gesteuerter Tick-Scheduler (statt festem Intervall) — respektiert Pause/Zeitraffer
