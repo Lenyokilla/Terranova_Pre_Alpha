@@ -750,6 +750,7 @@ function render(){
       else if(BUILD[c.type]&&BUILD[c.type].foot){ const f=BUILD[c.type].foot;
         items.push({d:(x+f[0]-1)+(y+f[1]-1)+0.02,k:'bld',x,y}); }     // große Spielstätte: Tiefe = vordere Ecke des Footprints
       else items.push({d:x+y,k:'bld',x,y});
+      if(c.type.indexOf('temple_')===0&&!(c.anchor&&!c.master)) for(const b of templeBraziers(x,y)) items.push({d:b.gx+b.gy,k:'brazier',b});
     }
   }
   for(const w of walkers){const gx=w.x+(w.dx||0)*w.prog, gy=w.y+(w.dy||0)*w.prog;
@@ -788,11 +789,12 @@ function render(){
     if(o.k==='mtn')       drawMountain(o.x,o.y);
     else if(o.k==='hill') drawGround(o.x,o.y);
     else if(o.k==='bridge')drawBridgeAt(o.x,o.y);
-    else if(o.k==='tree') drawTreesAt(o.x,o.y);
+    else if(o.k==='tree'){ drawTreesAt(o.x,o.y); collectTreeOcc(o.x,o.y); }
     else if(o.k==='rock') drawRocksAt(o.x,o.y);
     else if(o.k==='bld'){ drawObjects(o.x,o.y); collectLights(o.x,o.y); }
     else if(o.k==='sheep')drawSheepOne(o.s);
     else if(o.k==='barge')drawBargeOne(o.b);
+    else if(o.k==='brazier')drawBrazier(o.b);
     else if(o.k==='unit') drawUnit(o.u);
     else                { drawWalker(o.w,o.gx,o.gy); collectWalkerLight(o.w,o.gx,o.gy); }
   }

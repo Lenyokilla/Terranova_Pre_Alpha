@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.16.0 Neues Lichtsystem: tiefensortierte Lichtkarte (Gebäude & Bäume verdecken Licht, Licht bringt echte Farben hervor, Streiflicht auf Wänden), Feuerschalen als echte Objekte (tagsüber kalt), Öllampen an den Hausfronten
 //  0.15.3 Fix Licht-Verdeckung: passende Umrisse je Bauart (Säule/Statue schlank, Bogen schmal, Gebäude leicht eingerückt) statt voller Feldblöcke
 //  0.15.2 Feuerschalen mit Verdeckung: Bauten davor schneiden den Schein ab, zugewandte Wände bekommen Streiflicht
 //  0.15.1 Nachtlicht: einheitliche sanfte Öllampen an/in Gebäuden, Tempel mit 2 hellen Feuerschalen, keine Laternen mehr bei Bewohnern
@@ -37,7 +38,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.15.3';
+const GAME_VERSION='0.16.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
