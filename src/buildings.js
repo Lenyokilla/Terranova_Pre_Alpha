@@ -1289,16 +1289,14 @@ function drawTemple(gx, gy, baseLift, kind) {
   stroke2(e3.St, ridgeF, shade(roof, 0.20), 1.2); stroke2(e3.Et, ridgeF, shade(roof, 0.20), 1.2);
   stroke2(e3.St, e3.Et, shade(roof, -0.26), 1.2);   // Horizontalgesims (Traufe)
 
-  // ---- Akrotere (Firstspitze + Traufenecken) in Akzentfarbe ----
-  ctx.fillStyle = accent;
-  ctx.beginPath(); ctx.arc(ridgeF.x, ridgeF.y - 2 * s, 2.6 * s, 0, 7); ctx.fill();
-  for (const p of [e3.St, e3.Et]) { ctx.beginPath(); ctx.arc(p.x, p.y, 1.6 * s, 0, 7); ctx.fill(); }
+  // ---- Akrotere: Marmorstatuen auf Giebelspitze (Gottheit) und Traufecken (Victorien) ----
+  marbleFigure(ridgeF.x, ridgeF.y + 0.5 * s, s * 0.95, 'god', gx + gy);
+  marbleFigure(e3.St.x, e3.St.y + 0.3 * s, s * 0.7, 'nikeL', gx);
+  marbleFigure(e3.Et.x, e3.Et.y + 0.3 * s, s * 0.7, 'nikeR', gy);
 
-  // ---- Götter-Medaillon mittig auf dem Gebälk ----
+  // ---- Weihinschrift auf dem Gebälk (Marmortafel) ----
   const mb = lerp(e2.St, e2.Et, 0.5), mt = lerp(e3.St, e3.Et, 0.5);
-  const mx = (mb.x + mt.x) / 2, my = (mb.y + mt.y) / 2;
-  ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(mx, my, 2.7 * s, 0, 7); ctx.fill();
-  ctx.strokeStyle = shade(roof, -0.20); ctx.lineWidth = Math.max(1, 1 * s); ctx.stroke();
+  inscriptionPlaque(e2.St, e2.Et, e3.St, e3.Et, s);
 
   { const p = frontPt(b0,'SE',0.3,6); drawWorker(p.x, p.y, s, gx + gy, accent, 'stand', true);                 // Priester
     const a = frontPt(b0,'SE',0.55,5); ctx.fillStyle = '#d8ccb0'; ctx.fillRect(a.x - 2 * s, a.y - 4 * s, 4 * s, 4 * s);              // Opferaltar
@@ -1361,8 +1359,7 @@ function drawHealth(gx, gy, baseLift, kind) {
   // ---- Emblem-Scheibe in Akzentfarbe (mittig auf dem Gebälk) ----
   const mb = lerp(e2.St, e2.Et, 0.5), mt = lerp(e3.St, e3.Et, 0.5);
   const mx = (mb.x + mt.x) / 2, my = (mb.y + mt.y) / 2;
-  ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(mx, my, 2.6 * s, 0, 7); ctx.fill();
-  ctx.strokeStyle = shade(roof, -0.20); ctx.lineWidth = Math.max(1, 1 * s); ctx.stroke();
+  inscriptionPlaque(e2.St, e2.Et, e3.St, e3.Et, s);
 
   { const sd = gx * 5 + gy * 3;
     if (kind === 'bathhouse') { steam(apex.x - 4 * s, apex.y + 4 * s, s, sd); const w = frontPt(b0,'SW',0.4,6); drawWorker(w.x, w.y, s, sd, '#bfe4ef', 'stand', true);
@@ -3267,4 +3264,46 @@ function drawHorreum(gx, gy, baseLift) {
   if (typeof propSack === 'function') { const f = P(0.5, v1 + 0.16, 0); propSack(f.x - 5 * s, f.y, s); propSack(f.x - 2.5 * s, f.y + 1.2 * s, s); }
   if (typeof drawWorker === 'function' && grid[gy][gx].staffed !== false) { const f = P(0.62, v1 + 0.2, 0); drawWorker(f.x, f.y, s, gx + gy, '#c9b591', 'carry'); }
   return { cx: P(0.5, 0.5, 0).x, topY: ridgeA.y };
+}
+
+// Kleine Marmorstatue als Dachschmuck (Akroterion): 'god' = stehende Gottheit mit erhobenem Arm,
+// 'nikeL'/'nikeR' = geflügelte Victoria an den Traufecken. Licht von links oben.
+function marbleFigure(x, y, s, pose, seed) {
+  const M = '#f3eee2', MS = '#cbc2ad', ED = 'rgba(70,60,40,.45)';
+  ctx.lineWidth = Math.max(0.6, 0.45 * s); ctx.strokeStyle = ED;
+  ctx.fillStyle = MS; ctx.fillRect(x - 1.6 * s, y - 1.2 * s, 3.2 * s, 1.2 * s);          // kleiner Sockel
+  ctx.fillStyle = M; ctx.fillRect(x - 1.6 * s, y - 1.2 * s, 1.9 * s, 1.2 * s);
+  const by = y - 1.2 * s;
+  if (pose === 'god') {
+    const H = 9.5 * s;
+    ctx.fillStyle = M; ctx.beginPath(); ctx.moveTo(x - 1.6 * s, by); ctx.lineTo(x + 1.6 * s, by); ctx.lineTo(x + 1 * s, by - H * 0.7); ctx.lineTo(x - 1 * s, by - H * 0.7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = MS; ctx.beginPath(); ctx.moveTo(x + 0.2 * s, by); ctx.lineTo(x + 1.6 * s, by); ctx.lineTo(x + 1 * s, by - H * 0.7); ctx.lineTo(x + 0.2 * s, by - H * 0.7); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(120,108,84,.45)'; ctx.beginPath(); ctx.moveTo(x - 0.5 * s, by - 0.5 * s); ctx.lineTo(x - 0.2 * s, by - H * 0.6); ctx.stroke();   // Faltenwurf
+    ctx.fillStyle = M; ctx.strokeStyle = ED; ctx.beginPath(); ctx.arc(x, by - H * 0.82, 1.15 * s, 0, 7); ctx.fill(); ctx.stroke();   // Kopf
+    ctx.lineCap = 'round'; ctx.strokeStyle = M; ctx.lineWidth = Math.max(0.9, 0.9 * s);                                              // erhobener Arm
+    ctx.beginPath(); ctx.moveTo(x - 0.8 * s, by - H * 0.62); ctx.lineTo(x - 2.4 * s, by - H * 1.0); ctx.stroke();
+    ctx.strokeStyle = MS; ctx.lineWidth = Math.max(0.6, 0.45 * s); ctx.beginPath(); ctx.moveTo(x - 2.6 * s, by - H * 1.12); ctx.lineTo(x - 2.2 * s, by + 0.2 * s); ctx.stroke();   // Zepter
+    ctx.lineCap = 'butt';
+  } else {
+    const dir = pose === 'nikeR' ? 1 : -1, H = 7 * s;
+    ctx.fillStyle = MS; ctx.strokeStyle = ED;                                                                                         // Flügel
+    ctx.beginPath(); ctx.moveTo(x, by - H * 0.65); ctx.quadraticCurveTo(x + dir * 3.6 * s, by - H * 1.05, x + dir * 3.2 * s, by - H * 0.35); ctx.quadraticCurveTo(x + dir * 2 * s, by - H * 0.45, x, by - H * 0.4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = M; ctx.beginPath(); ctx.moveTo(x - 1.2 * s, by); ctx.lineTo(x + 1.2 * s, by); ctx.lineTo(x + 0.7 * s - dir * 0.6 * s, by - H * 0.72); ctx.lineTo(x - 0.7 * s - dir * 0.6 * s, by - H * 0.72); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x - dir * 0.6 * s, by - H * 0.86, 0.95 * s, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = M; ctx.lineWidth = Math.max(0.7, 0.6 * s); ctx.beginPath(); ctx.moveTo(x - dir * 0.4 * s, by - H * 0.62); ctx.lineTo(x - dir * 2.4 * s, by - H * 0.8); ctx.stroke();
+    ctx.strokeStyle = '#9fb27a'; ctx.lineWidth = Math.max(0.6, 0.4 * s); ctx.beginPath(); ctx.arc(x - dir * 2.8 * s, by - H * 0.84, 0.7 * s, 0, 7); ctx.stroke();   // Lorbeerkranz
+  }
+  ctx.lineWidth = 1;
+}
+// Marmortafel mit angedeuteter Inschrift mittig auf dem Gebälk (Unterkante A-B, Oberkante C-D)
+function inscriptionPlaque(A, B, C, D, s) {
+  const p0 = lerp(A, B, 0.3), p1 = lerp(A, B, 0.7), q0 = lerp(C, D, 0.3), q1 = lerp(C, D, 0.7);
+  const ins = (p, q, t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+  const a = ins(p0, q0, 0.2), b = ins(p1, q1, 0.2), c = ins(p1, q1, 0.8), d = ins(p0, q0, 0.8);
+  ctx.fillStyle = '#f1ebdc'; poly([a, b, c, d]);
+  ctx.strokeStyle = 'rgba(90,74,48,.45)'; ctx.lineWidth = Math.max(0.6, 0.5 * s); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.closePath(); ctx.stroke();
+  ctx.fillStyle = 'rgba(80,62,36,.55)';
+  for (let r = 0; r < 2; r++) { const t = 0.36 + r * 0.3, L = ins(a, d, t), R = ins(b, c, t);
+    for (let k = 0; k < 6; k++) { const u = 0.12 + (k + 0.5) / 6 * 0.76; ctx.fillRect(L.x + (R.x - L.x) * u - 0.45 * s, L.y + (R.y - L.y) * u - 0.3 * s, 0.9 * s, 0.6 * s); } }
+  ctx.lineWidth = 1;
 }
