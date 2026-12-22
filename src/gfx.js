@@ -80,8 +80,11 @@ function leafCol(base){
 // Jeder Baum wird EINMAL in hoher Auflösung mit vielen Blattbüscheln, Licht- und Schattenseite
 // gezeichnet und danach nur noch skaliert eingesetzt -> viel mehr Detail bei weniger Rechenzeit.
 // 3 Varianten je Art; Laubfarbe folgt der Jahreszeit (neue Sprites werden bei Bedarf erzeugt).
+// Auflösungsstufe für vorgezeichnete Sprites: bei starkem Zoom eine scharfe Version (gleiche Form, mehr Pixel)
+const ZOOM_MAX=3.6;
+function spriteRS(){ const d=(window.devicePixelRatio||1)*cam.scale; return d>6?10:d>3.2?6:3; }
 const TreeSprites=(function(){
-  const RS=3, cache=new Map();
+  let RS=3; const cache=new Map();
   function rnd(seed){ let v=(seed*7919+104729)%2147483647; if(v<=0)v+=2147483646; return ()=>{ v=(v*16807)%2147483647; return v/2147483647; }; }
   function hx(c){ if(c[0]==='#'){const n=parseInt(c.slice(1),16); return [(n>>16)&255,(n>>8)&255,n&255];}
     const m=c.match(/\d+/g); return m?[+m[0],+m[1],+m[2]]:[80,120,60]; }
@@ -143,9 +146,9 @@ const TreeSprites=(function(){
     return {c,W,H,ax,ay};
   }
   function get(type,seed,col){
-    const v=((seed%3)+3)%3, key=type+v+col;
+    const v=((seed%3)+3)%3, rs=spriteRS(), key=type+v+col+'@'+rs;
     let sp=cache.get(key);
-    if(!sp){ if(cache.size>90) cache.clear();
+    if(!sp){ if(cache.size>(rs>3?40:90)) cache.clear(); RS=rs;
       const rgb=hx(col);
       sp = type==='leaf'?leafTree(rgb,v) : type==='pine'?pineTree(rgb,v) : firTree(rgb,v);
       cache.set(key,sp); }

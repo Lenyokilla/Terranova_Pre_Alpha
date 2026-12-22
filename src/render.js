@@ -5,7 +5,7 @@
 // unregelmäßige Basaltplatten mit Licht-/Schattenkante, Fahrspuren in Laufrichtung, Bordsteine NUR an
 // Außenkanten (Straßen verschmelzen nahtlos), Gras in den Randfugen, Schnee im Winter.
 const RoadSprites=(function(){
-  const RS=3, PAD=4, W=TW+PAD*2, H=TH+PAD*2, cache=new Map();
+  let RS=3; const PAD=4, W=TW+PAD*2, H=TH+PAD*2, cache=new Map();
   function rnd(seed){ let v=(seed*7919+1013)%2147483647; if(v<=0)v+=2147483646; return ()=>{ v=(v*16807)%2147483647; return v/2147483647; }; }
   // Diamant-Ecken im Sprite (Welt-px): oben, rechts, unten, links
   const T={x:W/2,y:PAD}, R={x:W/2+TW/2,y:PAD+TH/2}, B={x:W/2,y:PAD+TH}, L={x:W/2-TW/2,y:PAD+TH/2};
@@ -55,8 +55,8 @@ const RoadSprites=(function(){
       g.fillStyle='rgba(250,252,255,'+(0.5*snow/4).toFixed(2)+')'; for(let k=0;k<30;k++){ const p=P(r(),r()); g.beginPath(); g.ellipse(p.x,p.y,1.5+r()*2,0.8+r(),0,0,7); g.fill(); } }
     return c;
   }
-  function get(mask,variant,snow){ const k=mask+'|'+variant+'|'+snow; let c=cache.get(k);
-    if(!c){ if(cache.size>200) cache.clear(); c=build(mask,variant,snow); cache.set(k,c); } return c; }
+  function get(mask,variant,snow){ const rs=spriteRS(), k=mask+'|'+variant+'|'+snow+'@'+rs; let c=cache.get(k);
+    if(!c){ if(cache.size>(rs>3?48:200)) cache.clear(); RS=rs; c=build(mask,variant,snow); cache.set(k,c); } return c; }
   return {get, W, H, PAD};
 })();
 function roadNbr(x,y){ if(!inBounds(x,y))return false; const t=grid[y][x].type; return t==='road'||t==='roadblock'||t==='gate'; }
@@ -621,6 +621,12 @@ function drawWalker(w,gx,gy){
   ctx.fillStyle=w.sk; ctx.beginPath(); ctx.arc(X+f*1.9*s,headY+0.3*s,0.45*s,0,7); ctx.fill();                       // Nase
   if(w.fem){ ctx.fillStyle=w.tu?'#a85a4a':'#d8cfb8'; ctx.beginPath(); ctx.arc(X-f*0.2*s,headY-0.4*s,2.2*s,Math.PI*0.95,Math.PI*2.05); ctx.lineTo(X-f*2.2*s,headY+2.6*s); ctx.closePath(); ctx.fill(); }   // Kopftuch
   else { ctx.fillStyle=w.hr; ctx.beginPath(); ctx.arc(X-f*0.25*s,headY-0.5*s,2.0*s,Math.PI,0); ctx.lineTo(X-f*2*s,headY+0.6*s); ctx.closePath(); ctx.fill(); }
+  if(s>2){ const k=Math.min(1,(s-2)/0.8); ctx.globalAlpha=k;                                   // Nahzoom: Auge, Braue, Mund, Ohr
+    ctx.fillStyle='#2a1c12'; ctx.beginPath(); ctx.arc(X+f*1.05*s,headY-0.15*s,0.28*s,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(50,32,20,.7)'; ctx.lineWidth=Math.max(0.5,0.22*s); ctx.beginPath(); ctx.moveTo(X+f*0.6*s,headY-0.75*s); ctx.lineTo(X+f*1.5*s,headY-0.7*s); ctx.stroke();
+    ctx.strokeStyle='rgba(130,60,50,.75)'; ctx.beginPath(); ctx.moveTo(X+f*0.9*s,headY+1.0*s); ctx.lineTo(X+f*1.5*s,headY+0.95*s); ctx.stroke();
+    if(!w.fem){ ctx.fillStyle=skinD; ctx.beginPath(); ctx.ellipse(X-f*0.3*s,headY+0.1*s,0.4*s,0.6*s,0,0,7); ctx.fill(); }
+    ctx.globalAlpha=1; }
   // vorderer Arm: schwingt beim Gehen bzw. hält die Last auf dem Kopf
   ctx.strokeStyle=w.sk; ctx.lineWidth=Math.max(1,1.15*s);
   if(carry){ ctx.beginPath(); ctx.moveTo(X+f*0.8*s,shY+0.4*s); ctx.lineTo(X+f*2.2*s,shY-1.6*s); ctx.lineTo(X+f*1.2*s,headY-2.6*s); ctx.stroke(); }
@@ -724,6 +730,9 @@ function render(){
     } else if(c.terr==='mountain' || td.elev>0){ /* erhöht -> Pass 2 (tiefensortiert) */ }
     else drawGround(g.x,g.y);
   }
+  // Nahzoom: feine Bodendetails (Grashalme, Blüten, Kiesel, Laub) – blenden ab Zoom 1,5 ein
+  if(cam.scale>1.5){ const a=Math.min(1,(cam.scale-1.5)/0.6);
+    for(const g of ground){ const c=grid[g.y][g.x]; if(c.type==='empty'&&(c.terr==='grass'||c.terr==='meadow'||c.terr==='forest'||c.terr==='field')) groundDetail(g.x,g.y,c.terr,a); } }
   // Schilf an den Ufern (nur an flachem Boden gezeichnet -> an allen Ufern sichtbar)
   for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
     if(c.type==='empty'&&c.terr!=='water'&&c.terr!=='mountain'&&!(td.elev>0)) shoreReeds(g.x,g.y); }
@@ -867,5 +876,42 @@ function drawSelectionRing(x,y){
   ctx.lineWidth=Math.max(2,2.6*cam.scale);
   ctx.shadowColor='rgba(201,162,39,.55)'; ctx.shadowBlur=9;
   ctx.beginPath();ctx.moveTo(t.x,t.y);ctx.lineTo(r.x,r.y);ctx.lineTo(b.x,b.y);ctx.lineTo(l.x,l.y);ctx.closePath();ctx.stroke();
+  ctx.restore();
+}
+
+// ---- Nahzoom-Bodendetails: deterministisch je Feld, nur sichtbar wenn man nah dran ist ----
+function groundDetail(x,y,terr,a){
+  const s=cam.scale, win=(typeof winterAmount==='function')?winterAmount(tickCount):0, si=seasonIndex(tickCount);
+  let h=((x*73856093)^(y*19349663))>>>0; const rnd=()=>{ h=(h*1103515245+12345)>>>0; return (h>>>8)/16777216; };
+  const T=project(x,y), R=project(x+1,y), B=project(x+1,y+1), L=project(x,y+1);
+  const P=(u,v)=>({x:T.x+(R.x-T.x)*u+(L.x-T.x)*v, y:T.y+(R.y-T.y)*u+(L.y-T.y)*v});
+  ctx.save(); ctx.globalAlpha=a; ctx.lineCap='round';
+  const sway=(ENV.wind*1.2+Math.sin(animT*(1.2+ENV.wind)+x*0.7+y)*0.6)*s;
+  if(terr==='field'){                                             // Ähren/Stoppeln in Reihen
+    ctx.strokeStyle=win>0.4?'rgba(200,190,160,.6)':si===2?'rgba(170,140,60,.7)':'rgba(150,140,50,.7)'; ctx.lineWidth=Math.max(0.6,0.35*s);
+    for(let i=0;i<18;i++){ const p=P(0.08+rnd()*0.84,0.08+rnd()*0.84), hh=(2+rnd()*1.6)*s;
+      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+sway*0.6,p.y-hh); ctx.stroke(); }
+    ctx.restore(); return; }
+  // Grashalme: Büschel mit hellen und dunklen Halmen
+  const nT = terr==='meadow'?9:terr==='forest'?5:7;
+  const dark = win>0.4?'rgba(120,130,110,.55)':si===2?'rgba(110,110,40,.6)':'rgba(56,92,30,.6)';
+  const lite = win>0.4?'rgba(200,205,200,.5)':si===2?'rgba(196,170,80,.6)':'rgba(170,200,90,.6)';
+  ctx.lineWidth=Math.max(0.6,0.32*s);
+  for(let i=0;i<nT;i++){ const p=P(0.06+rnd()*0.88,0.06+rnd()*0.88), n=4+(rnd()*4|0);
+    for(let k=0;k<n;k++){ const dx=(rnd()-0.5)*2.2*s, hh=(1.6+rnd()*2.2)*s, lean=(rnd()-0.5)*1.4*s+sway*0.5;
+      ctx.strokeStyle=k%2?lite:dark; ctx.beginPath(); ctx.moveTo(p.x+dx,p.y); ctx.quadraticCurveTo(p.x+dx+lean*0.3,p.y-hh*0.6,p.x+dx+lean,p.y-hh); ctx.stroke(); } }
+  // Blüten (Frühling/Sommer, Wiese mehr)
+  if(win<0.3 && si<2){ const nF=terr==='meadow'?7:terr==='grass'?3:1, COL=['#f4f1e6','#e8c94a','#c75a8a','#7b8fd6','#e07a4a'];
+    for(let i=0;i<nF;i++){ const p=P(0.1+rnd()*0.8,0.1+rnd()*0.8), c=COL[(rnd()*COL.length)|0];
+      ctx.strokeStyle='rgba(60,90,30,.6)'; ctx.lineWidth=Math.max(0.5,0.25*s); ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+sway*0.4,p.y-2.4*s); ctx.stroke();
+      ctx.fillStyle=c; for(let k=0;k<5;k++){ const an=k/5*Math.PI*2; ctx.beginPath(); ctx.arc(p.x+sway*0.4+Math.cos(an)*0.55*s,p.y-2.4*s+Math.sin(an)*0.35*s,0.42*s,0,7); ctx.fill(); }
+      ctx.fillStyle='#f0c840'; ctx.beginPath(); ctx.arc(p.x+sway*0.4,p.y-2.4*s,0.3*s,0,7); ctx.fill(); } }
+  // Herbstlaub im Wald / auf Gras
+  if(si===2 && (terr==='forest'||rnd()<0.4)){ const COL=['#c0682a','#d89a32','#a8452a','#8a5a2a'];
+    for(let i=0;i<(terr==='forest'?8:3);i++){ const p=P(rnd(),rnd()); ctx.fillStyle=COL[(rnd()*4)|0]; ctx.beginPath(); ctx.ellipse(p.x,p.y,0.8*s,0.45*s,rnd()*3,0,7); ctx.fill(); } }
+  // Kiesel
+  for(let i=0;i<2;i++){ if(rnd()<0.5) continue; const p=P(0.1+rnd()*0.8,0.1+rnd()*0.8), r=(0.5+rnd()*0.6)*s;
+    ctx.fillStyle='rgba(120,112,100,.7)'; ctx.beginPath(); ctx.ellipse(p.x,p.y,r*1.3,r*0.8,0,0,7); ctx.fill();
+    ctx.fillStyle='rgba(220,214,200,.6)'; ctx.beginPath(); ctx.ellipse(p.x-r*0.3,p.y-r*0.25,r*0.6,r*0.35,0,0,7); ctx.fill(); }
   ctx.restore();
 }
