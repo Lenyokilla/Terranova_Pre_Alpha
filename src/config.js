@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.9.1  Betriebe mit Hof-Leben: Arbeiter, Warenstapel, Rauch, Funken, Stoffleinen, Hühner; Dachkram entfernt
 //  0.9.0  Alle Gebäude: Hohlziegel-Dächer, Quadermauerwerk, Traufschatten, Strohstruktur; Tempeldächer; Feuerwache, Gruben (Stein/Marmor/Eisen/Lehm) neu
 //  0.8.1  Straßen als Pflaster-Sprites (Bordsteine nur außen, Fahrspuren, Gras in Fugen), detaillierte Bewohner
 //  0.8.0  Bäume als detaillierte Sprites (3 Varianten je Art), Häuser mit Ziegel-/Strohdach, Läden, Balkonen, Sonnensegeln
@@ -18,7 +19,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.9.0';
+const GAME_VERSION='0.9.1';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;

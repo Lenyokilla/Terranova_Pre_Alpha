@@ -551,6 +551,93 @@ function drawInsula(gx, gy, lvl, baseLift) {
   return { cx: c.cx, topY: r.Nt.y };
 }
 
+
+// ============================================================
+//  HOF-LEBEN: wiederverwendbare Details für Betriebe & öffentliche Bauten
+// ============================================================
+const _SWN = { x: -0.894, y: 0.447 }, _SEN = { x: 0.894, y: 0.447 };          // Außen-Normalen der Sichtwände
+function frontPt(c, wall, u, out) {                                            // Bodenpunkt vor einer Sichtwand (u entlang, out = Abstand nach außen in px)
+  const s = cam.scale, p = wall === 'SW' ? lerp(c.W, c.S, u) : lerp(c.S, c.E, u), n = wall === 'SW' ? _SWN : _SEN;
+  return { x: p.x + n.x * out * s, y: p.y + n.y * out * s };
+}
+function propSack(x, y, s, col) {
+  ctx.fillStyle = 'rgba(20,14,8,.22)'; ctx.beginPath(); ctx.ellipse(x + 1 * s, y + 0.4 * s, 2.6 * s, 1 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y - 2 * s, 2.2 * s, 2.6 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = shade(col, -0.25); ctx.beginPath(); ctx.ellipse(x + 0.9 * s, y - 1.8 * s, 1.2 * s, 2.2 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = shade(col, -0.15); ctx.fillRect(x - 0.7 * s, y - 5.2 * s, 1.4 * s, 1 * s);
+}
+function propCrate(x, y, s) { miniCube(x, y, 3.2 * s, 3.2 * s, '#a27a4c', '#7e5a34', '#684828');
+  ctx.strokeStyle = 'rgba(40,26,12,.5)'; ctx.lineWidth = Math.max(1, 0.5 * s); ctx.beginPath(); ctx.moveTo(x - 3.2 * s, y - 3.2 * s); ctx.lineTo(x, y - 1.6 * s); ctx.stroke(); }
+function propBarrel(x, y, s, lie) {
+  ctx.fillStyle = 'rgba(20,14,8,.22)'; ctx.beginPath(); ctx.ellipse(x + 1 * s, y + 0.4 * s, 2.8 * s, 1 * s, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7a4a28'; ctx.fillRect(x - 2.2 * s, y - 5 * s, 4.4 * s, 5 * s);
+  ctx.fillStyle = '#5e3a1e'; ctx.fillRect(x + 0.4 * s, y - 5 * s, 1.8 * s, 5 * s);
+  ctx.fillStyle = '#8a5a34'; ctx.beginPath(); ctx.ellipse(x, y - 5 * s, 2.2 * s, 0.9 * s, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = Math.max(1, 0.6 * s);
+  for (const v of [1.2, 3.6]) { ctx.beginPath(); ctx.moveTo(x - 2.2 * s, y - v * s); ctx.lineTo(x + 2.2 * s, y - v * s); ctx.stroke(); }
+}
+function propLogs(x, y, s) {
+  for (const [dx, dy] of [[0, 0], [2.4, 1.2], [1.2, -1.8]]) {
+    ctx.fillStyle = '#8a5a34'; ctx.beginPath(); ctx.ellipse(x + dx * s, y + dy * s - 1 * s, 3.4 * s, 1.1 * s, -0.46, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c8a070'; ctx.beginPath(); ctx.ellipse(x + dx * s - 3 * s, y + dy * s + 0.4 * s, 0.9 * s, 1.1 * s, 0, 0, 7); ctx.fill(); }
+}
+function chimneySmoke(x, y, s, seed, hot) {
+  ctx.fillStyle = '#7a6a58'; ctx.fillRect(x - 1.6 * s, y - 6 * s, 3.2 * s, 6 * s);
+  ctx.fillStyle = '#5e5044'; ctx.fillRect(x + 0.2 * s, y - 6 * s, 1.4 * s, 6 * s);
+  ctx.fillStyle = '#3a2e24'; ctx.fillRect(x - 1.8 * s, y - 6.8 * s, 3.6 * s, 1 * s);
+  for (let i = 0; i < 5; i++) {                                                  // aufsteigende, wachsende, verblassende Rauchwolken
+    const t = ((animT * 0.35 + i / 5 + seed * 0.13) % 1);
+    const px = x + Math.sin(t * 5 + seed) * 2 * s + t * 6 * s, py = y - 8 * s - t * 22 * s, r = (1.6 + t * 3.4) * s;
+    ctx.fillStyle = 'rgba(' + (hot ? '90,84,80' : '200,196,190') + ',' + (0.45 * (1 - t)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); }
+  if (hot) for (let i = 0; i < 3; i++) { const t = ((animT * 0.9 + i / 3 + seed) % 1);    // Funken
+    ctx.fillStyle = 'rgba(255,170,60,' + (1 - t).toFixed(2) + ')'; ctx.fillRect(x + Math.sin(t * 9 + i) * 2 * s, y - 7 * s - t * 9 * s, 0.9 * s, 0.9 * s); }
+}
+// Arbeiter: action = 'hammer' | 'carry' | 'hoe' | 'sweep' | 'stand' (toga = Bürger im Gewand)
+function drawWorker(x, y, s, seed, col, action, toga) {
+  const ph = animT * 4 + seed, sk = ['#d8b48c', '#caa07a', '#b98a63'][seed % 3 | 0] || '#caa07a';
+  ctx.fillStyle = 'rgba(20,14,8,.24)'; ctx.beginPath(); ctx.ellipse(x + 0.8 * s, y, 3.2 * s, 1.3 * s, 0, 0, 7); ctx.fill();
+  const walk = action === 'carry' ? Math.sin(ph * 1.5) : 0;
+  ctx.lineCap = 'round';
+  if (!toga) { ctx.strokeStyle = shade(sk, -0.2); ctx.lineWidth = Math.max(1, 1.2 * s);
+    ctx.beginPath(); ctx.moveTo(x, y - 5 * s); ctx.lineTo(x - 1 * s + walk * 1.2 * s, y); ctx.moveTo(x, y - 5 * s); ctx.lineTo(x + 1 * s - walk * 1.2 * s, y); ctx.stroke(); }
+  const bend = action === 'hoe' ? Math.max(0, Math.sin(ph)) * 1.5 * s : 0;
+  ctx.fillStyle = toga ? '#ece6d6' : col; ctx.beginPath();
+  ctx.moveTo(x - 1.8 * s + bend, y - 9.5 * s + bend); ctx.lineTo(x + 1.8 * s + bend, y - 9.5 * s + bend); ctx.lineTo(x + (toga ? 2.4 : 2.1) * s, y - (toga ? 0.4 : 4) * s); ctx.lineTo(x - (toga ? 2.4 : 2.1) * s, y - (toga ? 0.4 : 4) * s); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.beginPath(); ctx.moveTo(x + 0.4 * s + bend, y - 9.5 * s + bend); ctx.lineTo(x + 1.8 * s + bend, y - 9.5 * s + bend); ctx.lineTo(x + 2.1 * s, y - (toga ? 0.4 : 4) * s); ctx.lineTo(x + 0.6 * s, y - (toga ? 0.4 : 4) * s); ctx.closePath(); ctx.fill();
+  if (toga) { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 0.9 * s); ctx.beginPath(); ctx.moveTo(x - 1.6 * s, y - 9 * s); ctx.lineTo(x + 2 * s, y - 3 * s); ctx.stroke(); }   // Toga-Bahn / Clavus
+  const hx = x + bend, hy = y - 11.3 * s + bend;
+  ctx.fillStyle = sk; ctx.beginPath(); ctx.arc(hx, hy, 1.7 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = ['#2e2016', '#4a3220', '#8a8278'][(seed * 7 | 0) % 3]; ctx.beginPath(); ctx.arc(hx, hy - 0.5 * s, 1.75 * s, Math.PI, 0); ctx.fill();
+  ctx.strokeStyle = sk; ctx.lineWidth = Math.max(1, 1 * s);
+  if (action === 'hammer') { const a = Math.sin(ph * 2) * 0.9;                                 // Hammerschlag
+    const ex = hx + 2.6 * s, ey = hy + 2 * s - a * 2.6 * s; ctx.beginPath(); ctx.moveTo(hx + 0.8 * s, hy + 2.6 * s); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = '#5e3e22'; ctx.lineWidth = Math.max(1, 0.8 * s); ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex + 1.6 * s, ey - 2.4 * s); ctx.stroke();
+    ctx.fillStyle = '#5a5a60'; ctx.fillRect(ex + 0.6 * s, ey - 3.6 * s, 2.4 * s, 1.4 * s); }
+  else if (action === 'carry') { ctx.beginPath(); ctx.moveTo(hx + 0.6 * s, hy + 2.6 * s); ctx.lineTo(hx + 1.8 * s, hy - 0.6 * s); ctx.stroke();
+    ctx.fillStyle = '#d8c8a0'; ctx.beginPath(); ctx.ellipse(hx + 1.4 * s, hy - 1.8 * s, 2.2 * s, 1.5 * s, 0.3, 0, 7); ctx.fill(); }
+  else if (action === 'hoe') { const a = Math.sin(ph); ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, 0.8 * s);
+    ctx.beginPath(); ctx.moveTo(hx + 1 * s, hy + 3 * s); ctx.lineTo(hx + 4 * s, y - 1 * s - a * 2 * s); ctx.stroke(); }
+  else if (action === 'sweep') { const a = Math.sin(ph * 1.4); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = Math.max(1, 0.7 * s);
+    ctx.beginPath(); ctx.moveTo(hx + 1 * s, hy + 3 * s); ctx.lineTo(x + 3 * s + a * 1.5 * s, y); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.moveTo(hx + 0.8 * s, hy + 2.6 * s); ctx.lineTo(hx + 1.6 * s + Math.sin(ph * 0.5) * 0.6 * s, hy + 5.6 * s); ctx.stroke(); }
+  ctx.lineCap = 'butt';
+}
+function clothLine(a, b, s, cols, seed) {                                          // Trockenleine mit flatternden Tüchern
+  for (const p of [a, b]) { ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, 0.9 * s); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 9 * s); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(60,40,20,.7)'; ctx.lineWidth = Math.max(1, 0.5 * s); ctx.beginPath(); ctx.moveTo(a.x, a.y - 8.5 * s); ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 7 * s, b.x, b.y - 8.5 * s); ctx.stroke();
+  cols.forEach((col, i) => { const t = (i + 0.6) / (cols.length + 0.4), p = lerp(a, b, t), py = p.y - 8.2 * s + Math.sin(t * Math.PI) * 1.2 * s, fl = Math.sin(animT * 3 + seed + i) * 0.8 * s;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p.x - 1.6 * s, py); ctx.lineTo(p.x + 1.6 * s, py); ctx.lineTo(p.x + 1.6 * s + fl, py + 4.6 * s); ctx.lineTo(p.x - 1.6 * s + fl, py + 4.2 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(p.x + 0.4 * s + fl * 0.5, py, 1.2 * s, 4.4 * s); });
+}
+function hens(c, s, seed) {                                                         // pickende Hühner vor dem Hof
+  for (let i = 0; i < 3; i++) { const p = frontPt(c, i % 2 ? 'SE' : 'SW', 0.25 + i * 0.25, 5 + (i % 2) * 2), peck = Math.max(0, Math.sin(animT * 5 + seed + i * 2));
+    ctx.fillStyle = 'rgba(20,14,8,.2)'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 1.6 * s, 0.6 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = i === 1 ? '#a8744a' : '#f0ebe0'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.4 * s, 1.5 * s, 1.1 * s, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x + 1.3 * s, p.y - 2.2 * s + peck * 1.2 * s, 0.75 * s, 0, 7); ctx.fill();
+    ctx.fillStyle = '#c8423a'; ctx.fillRect(p.x + 1.1 * s, p.y - 3.1 * s + peck * 1.2 * s, 0.6 * s, 0.5 * s); }
+}
+
 // ==== HAUPT-RENDERING FUNKTION (mit Status-Effekten für Häuser) ====
 // ===== Öl-Kette: Olivenhain & Ölpresse =====
 
@@ -590,7 +677,7 @@ function drawOilpress(gx,gy,baseLift){
   wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(85,65,35,0.36)',s);
   const topY=hipRoof(c,roof,9,true);
   // Hebelpresse im Hof: schräger Balken mit Gewichtsstein, darunter Auffangschale
-  const px=c.cx+8*s, py=topY+11*s;
+  const pp=frontPt(c,'SE',0.5,9), px=pp.x+2*s, py=pp.y-3*s;   // Hebelpresse vor dem Haus
   ctx.strokeStyle='#6e4a2a'; ctx.lineWidth=Math.max(1.6,2*s); ctx.lineCap='round';
   ctx.beginPath(); ctx.moveTo(px-6*s,py-9*s); ctx.lineTo(px-6*s,py+2*s); ctx.stroke();     // Ständer
   ctx.beginPath(); ctx.moveTo(px-6*s,py-6*s); ctx.lineTo(px+7*s,py-1*s); ctx.stroke();      // Hebelbalken
@@ -598,7 +685,8 @@ function drawOilpress(gx,gy,baseLift){
   ctx.fillStyle='#7d7166'; ctx.beginPath(); ctx.ellipse(px+7*s,py-0.5*s,2.2*s,1.6*s,0,0,7); ctx.fill();  // Gewichtsstein
   ctx.fillStyle='#5e7a86'; ctx.beginPath(); ctx.ellipse(px-2*s,py+3*s,3*s,1.7*s,0,0,7); ctx.fill();       // Auffangschale
   ctx.fillStyle='#a8842a'; ctx.beginPath(); ctx.ellipse(px-2*s,py+2.6*s,2*s,1*s,0,0,7); ctx.fill();       // Öl darin
-  potShape(c.cx-9*s,topY+9*s,'#a8842a','amph',s,1.0);
+  { const sd = gx * 3 + gy * 5; for (let i = 0; i < 3; i++) { const p = frontPt(c,'SE',0.55 + i * 0.12, 3 + (i % 2) * 2); potShape(p.x, p.y, '#a8842a', 'amph', s, 0.75); }
+    const w = frontPt(c,'SW',0.35,6); drawWorker(w.x, w.y, s, sd, '#9a8a5a', 'carry'); propSack(frontPt(c,'SW',0.15,4).x, frontPt(c,'SW',0.15,4).y, s, '#6f8f3f'); }
   return {cx:c.cx, topY};
 }
 
@@ -751,15 +839,9 @@ function drawWinery(gx,gy,baseLift){
   wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(110,60,40,0.30)',s);
   wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(85,45,30,0.36)',s);
   const topY=hipRoof(c,roof,9,true);
-  // gestapelte Weinfässer im Hof
-  for(const [bx,by,r] of [[-8,10,3.2],[-2,11,3.2],[-5,7.4,3.0]]){
-    const x=c.cx+bx*s, y=topY+by*s;
-    ctx.fillStyle='#7a4a28'; ctx.beginPath(); ctx.ellipse(x,y,r*s,r*0.62*s,0,0,7); ctx.fill();
-    ctx.strokeStyle='#4a2a14'; ctx.lineWidth=Math.max(1,0.7*s);
-    ctx.beginPath(); ctx.ellipse(x,y,r*s,r*0.62*s,0,0,7); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(x,y,r*0.4*s,r*0.62*s,0,0,7); ctx.stroke();
-  }
-  potShape(c.cx+9*s,topY+8*s,'#7a2f3a','amph',s,1.0);
+  { const sd = gx * 9 + gy; const p = frontPt(c,'SE',0.35,5); propBarrel(p.x, p.y, s); const q = frontPt(c,'SE',0.5,4); propBarrel(q.x, q.y, s);
+    const w = frontPt(c,'SW',0.3,6); drawWorker(w.x, w.y, s, sd, '#8a4a5a', 'carry');
+    const k = frontPt(c,'SW',0.62,4); ctx.fillStyle = '#7a5634'; ctx.beginPath(); ctx.ellipse(k.x, k.y - 1 * s, 3.4 * s, 1.6 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#6a3f6f'; ctx.beginPath(); ctx.ellipse(k.x, k.y - 1.6 * s, 2.6 * s, 1.1 * s, 0, 0, 7); ctx.fill(); }   // Traubenbottich
   return {cx:c.cx, topY};
 }
 
@@ -799,13 +881,9 @@ function drawWeavery(gx,gy,baseLift){
   wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(90,80,50,0.30)',s);
   wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(70,60,35,0.36)',s);
   const topY=hipRoof(c,roof,8,true);
-  // Wäscheleine mit gefärbten Stoffbahnen im Hof
-  const lx=c.cx-9*s, rx=c.cx+9*s, ly=topY+4*s;
-  ctx.strokeStyle='#6e4a2a'; ctx.lineWidth=Math.max(1,0.9*s);
-  ctx.beginPath(); ctx.moveTo(lx,ly+9*s); ctx.lineTo(lx,ly); ctx.lineTo(rx,ly); ctx.lineTo(rx,ly+9*s); ctx.stroke();
-  const cols=['#7a5aa0','#a8842a','#7a2f3a'];
-  for(let i=0;i<3;i++){ const x0=lx+(i+0.5)*(rx-lx)/3;
-    ctx.fillStyle=cols[i]; ctx.fillRect(x0-2.6*s,ly+0.5*s,5.2*s,5*s); }
+  { const sd = gx * 4 + gy * 7; clothLine(frontPt(c,'SE',0.15,6), frontPt(c,'SE',0.85,6), s, ['#7a5aa0', '#c8423a', '#e8e2d0', '#4a78b0'], sd);
+    const w = frontPt(c,'SW',0.3,5); drawWorker(w.x, w.y, s, sd, '#7a5aa0', 'stand'); const b = frontPt(c,'SW',0.55,4);
+    ctx.fillStyle = '#d8d0c0'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 1.6 * s, 2.8 * s, 2 * s, 0, 0, 7); ctx.fill(); }   // Wollballen
   return {cx:c.cx, topY};
 }
 
@@ -848,11 +926,13 @@ function drawSmithy(gx,gy,baseLift){
   ctx.fillStyle='rgba(30,20,15,0.92)'; ctx.beginPath(); ctx.arc(kx,ky,2.4*s,Math.PI,0); ctx.closePath(); ctx.fill();
   ctx.fillStyle='rgba(250,120,40,'+flick.toFixed(2)+')'; ctx.beginPath(); ctx.arc(kx,ky,1.6*s,Math.PI,0); ctx.closePath(); ctx.fill();
   const topY=hipRoof(c,roof,8,true);
-  // Amboss + Werkzeug im Hof
-  const ax=c.cx-8*s, ay=topY+10*s;
-  ctx.fillStyle='#3a3632'; ctx.fillRect(ax-2.6*s,ay-1*s,5.2*s,1.6*s);
-  ctx.fillStyle='#54504a'; ctx.beginPath(); ctx.moveTo(ax-2.6*s,ay-1*s); ctx.lineTo(ax+2.6*s,ay-1*s); ctx.lineTo(ax+1.6*s,ay-3*s); ctx.lineTo(ax-1.6*s,ay-3*s); ctx.closePath(); ctx.fill();
-  ctx.fillStyle='#2a2622'; ctx.fillRect(ax-1*s,ay+0.6*s,2*s,2.2*s);
+  { const sd = gx * 6 + gy * 2; const ch = { x: c.cx + 6 * s, y: topY + 6 * s }; chimneySmoke(ch.x, ch.y, s, sd, true);
+    const a = frontPt(c,'SE',0.35,6); ctx.fillStyle = '#3a3a40'; ctx.fillRect(a.x - 2.2 * s, a.y - 3.4 * s, 4.4 * s, 1.4 * s); ctx.fillStyle = '#4a4a52'; ctx.fillRect(a.x - 1 * s, a.y - 2 * s, 2 * s, 2 * s);   // Amboss
+    const glow = 0.5 + 0.5 * Math.sin(animT * 6 + sd); ctx.fillStyle = 'rgba(255,150,60,' + (0.5 + 0.4 * glow).toFixed(2) + ')'; ctx.fillRect(a.x - 1.4 * s, a.y - 4 * s, 2 * s, 0.7 * s);   // glühendes Eisen
+    drawWorker(a.x - 4 * s, a.y + 1 * s, s, sd, '#5a4a3a', 'hammer');
+    const r = frontPt(c,'SW',0.4,3); ctx.strokeStyle = '#8a8a90'; ctx.lineWidth = Math.max(1, 0.8 * s);
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(r.x - 3 * s + i * 2 * s, r.y); ctx.lineTo(r.x - 3 * s + i * 2 * s + 0.6 * s, r.y - 7 * s); ctx.stroke(); }   // Waffenständer
+    ctx.fillStyle = '#6e4a2a'; ctx.fillRect(r.x - 4 * s, r.y - 4.6 * s, 8 * s, 0.9 * s); }
   return {cx:c.cx, topY};
 }
 
@@ -2251,6 +2331,11 @@ function drawEngineer(gx, gy, baseLift) {
   ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(u0.x, u0.y - 3 * s); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(u1.x, u1.y - 3 * s); ctx.stroke();
   ctx.lineCap = 'butt';
+  { const sd = gx * 3 + gy * 3; propCrate(frontPt(c,'SE',0.6,4).x, frontPt(c,'SE',0.6,4).y, s); propCrate(frontPt(c,'SE',0.72,6).x, frontPt(c,'SE',0.72,6).y, s);
+    const w = frontPt(c,'SW',0.35,6); drawWorker(w.x, w.y, s, sd, '#5b7da8', 'hammer');
+    const p = frontPt(c,'SE',0.25,5); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = Math.max(1, 0.8 * s);    // Gerüststangen / Messlatte (Groma)
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 10 * s); ctx.moveTo(p.x - 3 * s, p.y - 9 * s); ctx.lineTo(p.x + 3 * s, p.y - 9 * s); ctx.stroke();
+    ctx.fillStyle = '#3a2a1a'; for (const dx of [-3, 3]) { ctx.beginPath(); ctx.moveTo(p.x + dx * s, p.y - 9 * s); ctx.lineTo(p.x + dx * s, p.y - 6 * s); ctx.stroke(); } }
   return { cx: c.cx, topY };
 }
 
@@ -2281,6 +2366,9 @@ function drawMill(gx, gy, baseLift) {
     ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = Math.max(1.5, 1.8 * s); ctx.beginPath(); ctx.moveTo(hub.x, hub.y); ctx.lineTo(ex, ey); ctx.stroke();
   }
   ctx.fillStyle = '#3a2412'; ctx.beginPath(); ctx.arc(hub.x, hub.y, 2.2 * s, 0, 7); ctx.fill();
+  { const sd = gx * 7 + gy; propSack(frontPt(c,'SW',0.15,3).x, frontPt(c,'SW',0.15,3).y, s, '#ece0c8'); propSack(frontPt(c,'SW',0.27,4).x, frontPt(c,'SW',0.27,4).y, s, '#e2d4b4');
+    propSack(frontPt(c,'SW',0.2,7).x, frontPt(c,'SW',0.2,7).y, s, '#ece0c8'); const w = frontPt(c,'SE',0.3,6); drawWorker(w.x, w.y, s, sd, '#b8a27a', 'carry');
+    ctx.fillStyle = 'rgba(240,236,226,.35)'; for (let i = 0; i < 4; i++) { const t = ((animT * 0.4 + i / 4) % 1), p = frontPt(c,'SW',0.5,2); ctx.beginPath(); ctx.arc(p.x + t * 4 * s, p.y - 6 * s - t * 8 * s, (1 + t * 2) * s, 0, 7); ctx.fill(); } }   // Mehlstaub
   return { cx: c.cx, topY };
 }
 
@@ -2314,6 +2402,11 @@ function drawBakery(gx, gy, baseLift) {
   for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(ch.x + Math.sin(animT * 1.4 + i) * 2 * s, topY - (7 + i * 4) * s, (1.6 + i * 1.1) * s, 0, 7); ctx.fill(); }
   // Brotlaib auf der Fensterbank
   ctx.fillStyle = '#caa46e'; ctx.beginPath(); ctx.ellipse(c.cx + 2 * s, topY + 6 * s, 2.2 * s, 1.3 * s, 0, 0, 7); ctx.fill();
+  { const sd = gx * 5 + gy * 3; const t = frontPt(c,'SE',0.62,4);
+    ctx.fillStyle = '#7a5634'; ctx.fillRect(t.x - 4 * s, t.y - 4 * s, 8 * s, 1.4 * s); ctx.fillStyle = '#5e4128'; ctx.fillRect(t.x - 3.4 * s, t.y - 2.6 * s, 0.9 * s, 2.6 * s); ctx.fillRect(t.x + 2.5 * s, t.y - 2.6 * s, 0.9 * s, 2.6 * s);   // Verkaufstisch
+    for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#b88a52' : '#caa46e'; ctx.beginPath(); ctx.ellipse(t.x - 2.6 * s + i * 1.8 * s, t.y - 4.6 * s, 1.1 * s, 0.75 * s, 0, 0, 7); ctx.fill(); }   // Brote
+    const w = frontPt(c,'SE',0.3,5); drawWorker(w.x, w.y, s, sd, '#e8e0cc', 'stand');
+    propSack(frontPt(c,'SW',0.2,3).x, frontPt(c,'SW',0.2,3).y, s, '#ece0c8'); propLogs(frontPt(c,'SW',0.45,4).x, frontPt(c,'SW',0.45,4).y, s); }
   return { cx: c.cx, topY };
 }
 
@@ -2373,15 +2466,11 @@ function drawFarm(gx, gy, baseLift) {
   poly([lerp(db, c.S, 0.32), lerp(db, c.E, 0.32), lerp(dt, c.Et, 0.32), lerp(dt, c.St, 0.32)]);
   // Strohdach (warmes Walmdach in Gelbtönen)
   const topY = hipRoof(c, roof, 8, false);
-  // Strohstruktur: feine Halmlinien auf dem Dach
-  ctx.strokeStyle = 'rgba(150,120,40,0.4)'; ctx.lineWidth = Math.max(1, 0.7 * s);
-  for (let i = 0; i < 4; i++) { const yy = topY + (2 + i * 2.4) * s; ctx.beginPath(); ctx.moveTo(c.cx - (10 - i * 2) * s, yy); ctx.lineTo(c.cx + (10 - i * 2) * s, yy); ctx.stroke(); }
-  // Heugarben im Hof davor
-  for (const [hx, hy, r] of [[-7, 9, 2.6], [-2, 11, 2.2]]) {
-    ctx.fillStyle = '#d9bc5e'; ctx.beginPath(); ctx.ellipse(c.cx + hx * s, topY + hy * s, r * s, r * 0.7 * s, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#b3922f'; ctx.lineWidth = Math.max(1, 0.6 * s);
-    ctx.beginPath(); ctx.moveTo(c.cx + (hx - r * 0.7) * s, topY + hy * s); ctx.lineTo(c.cx + (hx + r * 0.7) * s, topY + hy * s); ctx.stroke();
-  }
+  { const sd = gx * 2 + gy * 9; hens(c, s, sd); const w = frontPt(c,'SW',0.3,7); drawWorker(w.x, w.y, s, sd, '#9c8048', 'hoe');
+    const k = frontPt(c,'SE',0.7,6); ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, 0.9 * s);   // Handkarren
+    ctx.fillStyle = '#8a6438'; ctx.beginPath(); ctx.moveTo(k.x - 4 * s, k.y - 4 * s); ctx.lineTo(k.x + 3 * s, k.y - 5.5 * s); ctx.lineTo(k.x + 3 * s, k.y - 2.5 * s); ctx.lineTo(k.x - 4 * s, k.y - 1 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d9bc5e'; ctx.beginPath(); ctx.ellipse(k.x - 0.5 * s, k.y - 5.6 * s, 3.4 * s, 1.6 * s, -0.2, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(k.x - 1 * s, k.y - 0.6 * s, 1.6 * s, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(k.x + 3 * s, k.y - 4 * s); ctx.lineTo(k.x + 6.5 * s, k.y - 5 * s); ctx.stroke(); }
   return { cx: c.cx, topY };
 }
 
@@ -2415,20 +2504,9 @@ function drawWoodcutter(gx, gy, baseLift) {
   wallBrickLines(c.W, c.S, c.Wt, c.St, 3, 'rgba(40,26,12,0.5)', s);   // Blockbohlen
   wallBrickLines(c.S, c.E, c.St, c.Et, 3, 'rgba(30,18,8,0.55)', s);
   const topY = hipRoof(c, roof, 8, false);
-  // Holzstapel im Hof (Stirnseiten der Scheite)
-  const px = c.cx - 7 * s, py = topY + 10 * s;
-  for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) {
-    const x = px + i * 3.0 * s + (r % 2) * 1.5 * s, y = py - r * 2.4 * s;
-    ctx.fillStyle = '#8a5a30'; ctx.beginPath(); ctx.arc(x, y, 1.7 * s, 0, 7); ctx.fill();
-    ctx.fillStyle = '#caa06a'; ctx.beginPath(); ctx.arc(x, y, 0.8 * s, 0, 7); ctx.fill();
-  }
-  // Hackklotz mit Axt
-  const kx = c.cx + 7 * s, ky = topY + 10 * s;
-  ctx.fillStyle = '#6e4a2a'; ctx.beginPath(); ctx.ellipse(kx, ky, 2.4 * s, 1.5 * s, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = Math.max(1.4, 1.7 * s); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(kx, ky - 1 * s); ctx.lineTo(kx + 3 * s, ky - 6 * s); ctx.stroke();
-  ctx.fillStyle = '#c9c4ba'; ctx.beginPath(); ctx.moveTo(kx + 3 * s, ky - 6.5 * s); ctx.lineTo(kx + 5.5 * s, ky - 6 * s); ctx.lineTo(kx + 3.5 * s, ky - 4.2 * s); ctx.closePath(); ctx.fill();
-  ctx.lineCap = 'butt';
+  { const sd = gx * 8 + gy * 3; const l = frontPt(c,'SE',0.4,5); propLogs(l.x, l.y, s); propLogs(l.x + 4 * s, l.y + 2 * s, s);
+    const w = frontPt(c,'SW',0.35,6); drawWorker(w.x, w.y, s, sd, '#7a6a3a', 'hammer');
+    const b = { x: w.x + 4 * s, y: w.y + 1 * s }; ctx.fillStyle = '#8a5a34'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 1.2 * s, 2 * s, 1 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#c8a070'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 1.8 * s, 1.8 * s, 0.7 * s, 0, 0, 7); ctx.fill(); }   // Hackklotz
   return { cx: c.cx, topY };
 }
 
