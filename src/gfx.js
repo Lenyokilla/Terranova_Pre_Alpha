@@ -1,6 +1,7 @@
 /* TERRA · gfx.js */
 // ---- Canvas & isometrische Kamera ----
-const cv=document.getElementById('cv'), ctx=cv.getContext('2d');
+const cv=document.getElementById('cv'); let ctx=cv.getContext('2d');   // ctx ist tauschbar (Licht-Silhouetten zeichnen in eine Maske)
+let SILH=false;                                                       // true = gerade wird eine Licht-Silhouette gezeichnet (ohne Anzeigen-Symbole)
 let cam={x:0,y:0,scale:0.42};
 let DPR=Math.min(window.devicePixelRatio||1,2);
 
@@ -406,4 +407,4 @@ function drawReedClump(px,py,seed){
   }
   ctx.lineCap='butt';
 }
-function dotAt(x,y,col){ctx.beginPath();ctx.arc(x,y,3*cam.scale+1,0,7);ctx.fillStyle=col;ctx.fill();}
+function dotAt(x,y,col){if(SILH)return;ctx.beginPath();ctx.arc(x,y,3*cam.scale+1,0,7);ctx.fillStyle=col;ctx.fill();}

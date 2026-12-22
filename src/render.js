@@ -360,7 +360,7 @@ function drawObjects(x,y){
  }catch(err){ /* ein fehlerhaftes Gebäude darf nie die ganze Karte ausblenden */ }
 }
 // Arbeitskräfte: grün = besetzt/arbeitet, grau mit rotem Strich = keine Arbeiter
-function drawWorkerBadge(cx,cy,ok){const s=cam.scale, col=ok?'#4f9e43':'#9a9a93';
+function drawWorkerBadge(cx,cy,ok){if(SILH)return;const s=cam.scale, col=ok?'#4f9e43':'#9a9a93';
   ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.arc(cx,cy-1*s,6*s,0,7);ctx.fill();   // heller Kreis als Hintergrund
   ctx.fillStyle=col;
   ctx.beginPath();ctx.arc(cx,cy-3*s,1.9*s,0,7);ctx.fill();                                        // Kopf

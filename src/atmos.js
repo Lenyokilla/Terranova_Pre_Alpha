@@ -147,7 +147,7 @@ function collectLights(x,y){
   if(!B) return;
   const f=B.foot||[1,1], e=((TERR[t.terr]||TERR.grass).elev||0)*STEP*s;
   const H=_occH(tp,t);
-  if(H>0) for(const [u0,v0,u1,v1,hh] of _occShape(tp,H)) _lops.push({t:'o',x0:x+u0*f[0],y0:y+v0*f[1],x1:x+u1*f[0],y1:y+v1*f[1],H:hh,e});
+  if(H>0) _lops.push({t:'o',kind:'bld',gx:x,gy:y,e,boxes:_occShape(tp,H).map(([u0,v0,u1,v1,hh])=>({x0:x+u0*f[0],y0:y+v0*f[1],x1:x+u1*f[0],y1:y+v1*f[1],H:hh,e}))});
   if(_NOLAMP.test(tp) || tp.indexOf('temple_')===0) return;
   const hsh=((x*2654435761)^(y*40503))>>>0, late=ENV.day>0.9||ENV.day<0.2;
   // Lampen sitzen in Fenstern der beiden sichtbaren Fronten (SW- und SE-Wand)
@@ -165,7 +165,7 @@ function collectLights(x,y){
 function collectTreeOcc(x,y){
   if(ENV.night<0.08) return;
   const p=project(x+0.5,y+0.5), s=cam.scale;
-  _lops.push({t:'t',x:p.x,y:p.y,s});
+  _lops.push({t:'o',kind:'tree',gx:x,gy:y,x:p.x,y:p.y,s});
 }
 // Feuerschale als echtes Szenenobjekt (tiefensortiert, tagsüber kalt, ab Dämmerung brennend)
 function drawBrazier(b){
@@ -199,13 +199,22 @@ function _occPoly(g,o){
   const W=P(o.x0,o.y1,0), S=P(o.x1,o.y1,0), E=P(o.x1,o.y0,0), Et=P(o.x1,o.y0,h), Nt=P(o.x0,o.y0,h), Wt=P(o.x0,o.y1,h);
   g.moveTo(W[0],W[1]); g.lineTo(S[0],S[1]); g.lineTo(E[0],E[1]); g.lineTo(Et[0],Et[1]); g.lineTo(Nt[0],Nt[1]); g.lineTo(Wt[0],Wt[1]); g.closePath();
 }
-let _LM=null;
+let _LM=null, _SC=null;
+// Bildschirm-Rechteck eines Verdeckers (großzügig, inkl. Dach/Statuen)
+function _opBox(op){
+  const s=cam.scale;
+  if(op.kind==='tree') return {x0:op.x-22*s,y0:op.y-46*s,x1:op.x+22*s,y1:op.y+8*s};
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const b of op.boxes){ for(const [gx,gy] of [[b.x0,b.y1],[b.x1,b.y1],[b.x1,b.y0],[b.x0,b.y0]]){ const p=project(gx,gy);
+      x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); y0=Math.min(y0,p.y-b.e-b.H*s); y1=Math.max(y1,p.y-b.e); } }
+  return {x0:x0-6*s,y0:y0-22*s,x1:x1+6*s,y1:y1+4*s};
+}
 function drawLightMap(w,h,amb){
-  const K=0.75;                                               // Auflösung der Lichtkarte (CSS-Pixel × K)
+  const K=1;                                                  // Auflösung der Lichtkarte (CSS-Pixel × K)
   const W=Math.ceil(w*K), H=Math.ceil(h*K);
-  if(!_LM) _LM=document.createElement('canvas');
-  if(_LM.width!==W||_LM.height!==H){ _LM.width=W; _LM.height=H; }
-  const g=_LM.getContext('2d'), s=cam.scale, spr=_glow(), a=_smooth(0.08,0.6,ENV.night);
+  if(!_LM){ _LM=document.createElement('canvas'); _SC=document.createElement('canvas'); }
+  if(_LM.width!==W||_LM.height!==H){ _LM.width=_SC.width=W; _LM.height=_SC.height=H; }
+  const g=_LM.getContext('2d'), sg=_SC.getContext('2d'), s=cam.scale, spr=_glow(), a=_smooth(0.08,0.6,ENV.night);
   g.setTransform(K,0,0,K,0,0); g.globalCompositeOperation='source-over'; g.globalAlpha=1;
   g.fillStyle=amb; g.fillRect(0,0,w,h);
   const lights=[];
@@ -215,22 +224,39 @@ function drawLightMap(w,h,amb){
     g.globalCompositeOperation='lighter'; g.globalAlpha=a*(L.k==='fire'?1:0.7);
     g.drawImage(spr,L.x-R,L.y-R,R*2,R*2);
     if(L.k==='fire'){ const R2=34*s*fl; g.save(); g.translate(L.x,L.y+8*s); g.scale(1,0.5); g.globalAlpha=a*0.6; g.drawImage(spr,-R2,-R2,R2*2,R2*2); g.restore(); }
+    L.box={x0:L.x-R,y0:L.y-R,x1:L.x+R,y1:L.y+R+12*s};
   };
-  const wash=(o)=>{                                           // Streiflicht auf Wände, die einem (früheren) Feuer zugewandt sind
-    const hh=o.H*0.72*s, P=(gx,gy,up)=>{ const p=project(gx,gy); return {x:p.x, y:p.y-o.e-up}; };
-    for(const L of lights){ if(L.k!=='fire') continue;
-      const faces=[];
-      if(L.gy>=o.y1 && L.gx>o.x0-1.5 && L.gx<o.x1+1.5) faces.push([P(o.x0,o.y1,0),P(o.x1,o.y1,0),P(o.x1,o.y1,hh),P(o.x0,o.y1,hh), (L.gy-o.y1)+Math.max(0,o.x0-L.gx,L.gx-o.x1)]);
-      if(L.gx>=o.x1 && L.gy>o.y0-1.5 && L.gy<o.y1+1.5) faces.push([P(o.x1,o.y1,0),P(o.x1,o.y0,0),P(o.x1,o.y0,hh),P(o.x1,o.y1,hh), (L.gx-o.x1)+Math.max(0,o.y0-L.gy,L.gy-o.y1)]);
-      for(const [A,B,C,D,dist] of faces){ const k=Math.max(0,1-dist/2.4); if(k<=0) continue;
-        g.save(); g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(B.x,B.y); g.lineTo(C.x,C.y); g.lineTo(D.x,D.y); g.closePath(); g.clip();
-        const R=44*s; g.globalCompositeOperation='lighter'; g.globalAlpha=a*k*0.85; g.drawImage(spr,L.x-R,L.y-R,R*2,R*2); g.restore(); } }
-  };
+  const hit=(A,B)=>A.x0<B.x1&&A.x1>B.x0&&A.y0<B.y1&&A.y1>B.y0;
+  // Streiflicht: Wandflächen (Umriss-Quader), die einem Feuer zugewandt sind
+  const washFaces=(op,L)=>{ const out=[]; if(!op.boxes) return out;
+    for(const o of op.boxes){ const hh=o.H*0.8*s, P=(gx,gy,up)=>{ const p=project(gx,gy); return {x:p.x, y:p.y-o.e-up}; };
+      if(L.gy>=o.y1 && L.gx>o.x0-1.5 && L.gx<o.x1+1.5) out.push([P(o.x0,o.y1,0),P(o.x1,o.y1,0),P(o.x1,o.y1,hh),P(o.x0,o.y1,hh), (L.gy-o.y1)+Math.max(0,o.x0-L.gx,L.gx-o.x1)]);
+      if(L.gx>=o.x1 && L.gy>o.y0-1.5 && L.gy<o.y1+1.5) out.push([P(o.x1,o.y1,0),P(o.x1,o.y0,0),P(o.x1,o.y0,hh),P(o.x1,o.y1,hh), (L.gx-o.x1)+Math.max(0,o.y0-L.gy,L.gy-o.y1)]); }
+    return out; };
   for(const op of _lops){
     if(op.t==='L'){ glowAt(op); lights.push(op); continue; }
-    g.globalCompositeOperation='source-over'; g.globalAlpha=1; g.fillStyle=amb; g.beginPath();
-    if(op.t==='o'){ _occPoly(g,op); g.fill(); wash(op); }
-    else { const k=op.s; g.ellipse(op.x,op.y-20*k,12*k,12*k,0,0,7); g.moveTo(op.x+1.5*k,op.y); g.rect(op.x-1.5*k,op.y-10*k,3*k,10*k); g.fill(); }
+    const bb=_opBox(op);
+    const fires=lights.filter(L=>L.k==='fire'&&hit(bb,L.box));
+    if(!fires.length){                                        // kein Feuer in der Nähe: grober Umriss reicht (nur Öllampen-Schein)
+      if(!lights.some(L=>hit(bb,L.box))) continue;
+      g.globalCompositeOperation='source-over'; g.globalAlpha=1; g.fillStyle=amb; g.beginPath();
+      if(op.kind==='tree'){ const k=op.s; g.ellipse(op.x,op.y-20*k,12*k,12*k,0,0,7); } else for(const o of op.boxes) _occPoly(g,o);
+      g.fill(); continue; }
+    // Feuer in der Nähe: echte Silhouette – das Objekt wird noch einmal in eine Maske gezeichnet
+    const px0=Math.max(0,Math.floor(bb.x0*K)), py0=Math.max(0,Math.floor(bb.y0*K)), px1=Math.min(W,Math.ceil(bb.x1*K)), py1=Math.min(H,Math.ceil(bb.y1*K));
+    if(px1<=px0||py1<=py0) continue;
+    sg.setTransform(1,0,0,1,0,0); sg.globalCompositeOperation='source-over'; sg.globalAlpha=1; sg.clearRect(px0,py0,px1-px0,py1-py0);
+    sg.setTransform(K,0,0,K,0,0); sg.save(); sg.beginPath(); sg.rect(bb.x0,bb.y0,bb.x1-bb.x0,bb.y1-bb.y0); sg.clip();
+    const keep=ctx; ctx=sg; SILH=true;
+    try{ if(op.kind==='tree') drawTreesAt(op.gx,op.gy); else drawObjects(op.gx,op.gy); } catch(e){} finally { ctx=keep; SILH=false; }
+    sg.restore();
+    sg.globalCompositeOperation='source-in'; sg.globalAlpha=1; sg.fillStyle=amb; sg.fillRect(bb.x0,bb.y0,bb.x1-bb.x0,bb.y1-bb.y0);
+    // Streiflicht nur innerhalb der Silhouette (source-atop)
+    for(const L of fires) for(const [A,B,C,D,dist] of washFaces(op,L)){ const k=Math.max(0,1-dist/2.4); if(k<=0) continue;
+      sg.save(); sg.beginPath(); sg.moveTo(A.x,A.y); sg.lineTo(B.x,B.y); sg.lineTo(C.x,C.y); sg.lineTo(D.x,D.y); sg.closePath(); sg.clip();
+      const R=46*s; sg.globalCompositeOperation='source-atop'; sg.globalAlpha=Math.min(1,a*k*0.9); sg.drawImage(spr,L.x-R,L.y-R,R*2,R*2); sg.restore(); }
+    g.save(); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.globalAlpha=1;
+    g.drawImage(_SC,px0,py0,px1-px0,py1-py0,px0,py0,px1-px0,py1-py0); g.restore();
   }
   ctx.save(); ctx.globalCompositeOperation='multiply'; ctx.drawImage(_LM,0,0,W,H,0,0,w,h);
   ctx.restore();
