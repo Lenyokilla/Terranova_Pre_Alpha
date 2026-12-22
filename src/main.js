@@ -1,6 +1,7 @@
 /* TERRA · main.js */
 // ---- Start ----
 window.addEventListener('resize',resize);
+{ const sub=document.querySelector('#title span'); if(sub) sub.textContent='Pre-Alpha · v'+GAME_VERSION; }
 let _loaded=false;
 if(hasSave()) _loaded=loadGame(true);
 if(!_loaded) generateTerrain();

@@ -3,6 +3,15 @@
 /* ============================================================
    TERRA — Mobiler City-Builder · isometrisches Grundgerüst
    ============================================================ */
+// ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
+// Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
+// Verlauf:
+//  0.5.2  Versionsnummer im Spiel sichtbar
+//  0.5.1  Fix: verzerrtes Bild / Antippen traf falsches Feld
+//  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
+//  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
+//  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
+const GAME_VERSION='0.5.2';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
