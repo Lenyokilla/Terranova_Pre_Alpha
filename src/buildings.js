@@ -349,7 +349,7 @@ function drawInsula(gx, gy, lvl, baseLift) {
 }
 // Leben am Wohnhaus: Herdrauch aus dem Kamin (morgens/abends und im Winter häufiger), Wäsche zwischen den Fenstern
 function houseLife(gx, gy, lvl, baseLift) {
-  const s = cam.scale, L = Math.max(0, Math.min(4, lvl | 0)), h = [15, 26, 37, 46, 55][L];
+  const s = cam.scale, L = Math.max(0, Math.min(4, lvl | 0)), h = houseHeight(gx, gy, L);
   const c = isoCorners(gx, gy, baseLift, h), R = (i) => rng2(gx * 17 + i * 5, gy * 29 + i * 3);
   const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0, d = ENV.day;
   const cook = (d > 0.22 && d < 0.36) || (d > 0.68 && d < 0.84);
@@ -368,17 +368,17 @@ function houseLife(gx, gy, lvl, baseLift) {
       ctx.beginPath(); ctx.moveTo(p.x - w2, py); ctx.lineTo(p.x + w2, py); ctx.lineTo(p.x + w2 + fl, py + hh); ctx.lineTo(p.x - w2 + fl, py + hh * 0.92); ctx.closePath(); ctx.fill(); } }
   // Herdrauch
   if (R(1) < 0.55 && (win > 0.3 || cook || R(2) < 0.3)) {
-    const p = lerp(c.Nt, c.Et, 0.3 + R(3) * 0.35);
-    chimneySmoke(p.x, p.y - (L >= 3 ? 1 : 4) * s, s * 0.75, gx * 3 + gy, false);
+    const p = houseChimney(gx, gy, baseLift, L, h, 0.25 + R(3) * 0.35);              // sitzt passend auf der jeweiligen Dachform
+    if (p) chimneySmoke(p.x, p.y, s * 0.75, gx * 3 + gy, false);
   }
 }
 function _drawInsulaCore(gx, gy, lvl, baseLift) {
   const s = cam.scale;
   const L = Math.max(0, Math.min(4, lvl | 0));
   const floors  = [1, 2, 3, 4, 5][L];
-  const h       = [15, 26, 37, 46, 55][L];
-  const wallCol = ['#b58a5c', '#cbae84', '#dccaa6', '#e6d8b8', '#f2ecd6'][L];
-  const roofCol = L >= 4 ? '#9c5230' : '#b15f3a';
+  if (L === 0 && houseRoof(gx, gy, 0) === 'round') return drawRoundHut(gx, gy, baseLift);
+  const h       = houseHeight(gx, gy, L);
+  const wallCol = houseWall(gx, gy, L);
   const c = isoCorners(gx, gy, baseLift, h);
   const R = (i) => rng2(gx * 13 + i * 7, gy * 11 + i * 3);           // feste Zufallswerte je Haus
   const SWo = { x: -0.894, y: 0.447 }, SEo = { x: 0.894, y: 0.447 };  // Außen-Normalen der Sichtwände (Bildschirm)
@@ -511,74 +511,8 @@ function _drawInsulaCore(gx, gy, lvl, baseLift) {
   wallPatch(c.W, c.S, c.Wt, c.St, 0, 1, 1 - eav, 1, 'rgba(30,18,8,.22)');
   wallPatch(c.S, c.E, c.St, c.Et, 0, 1, 1 - eav, 1, 'rgba(20,12,6,.26)');
 
-  // ---- Dächer ----
-  if (L === 0) {                                                   // Hütte: Strohdach
-    const apexY = hipRoof({ Nt: c.Nt, Et: c.Et, St: c.St, Wt: c.Wt }, '#b89a5a', 10, false);
-    const apex = { x: c.cx, y: apexY };
-    ctx.strokeStyle = 'rgba(110,84,40,.45)'; ctx.lineWidth = Math.max(1, 0.7 * s);
-    for (const [P0, P1] of [[c.Wt, c.St], [c.St, c.Et]]) for (let i = 1; i < 9; i++) {   // Halmstruktur
-      const p = lerp(P0, P1, i / 9); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(lerp(p, apex, 0.85).x, lerp(p, apex, 0.85).y); ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(90,66,30,.55)'; ctx.lineWidth = Math.max(1, 1.4 * s);           // Traufkante
-    ctx.beginPath(); ctx.moveTo(c.Wt.x, c.Wt.y + 1 * s); ctx.lineTo(c.St.x, c.St.y + 1 * s); ctx.lineTo(c.Et.x, c.Et.y + 1 * s); ctx.stroke();
-    return { cx: c.cx, topY: apexY };
-  }
-  if (L <= 2) {                                                    // Wohnhaus / Mietshaus: Ziegel-Walmdach
-    const ov = 1.08, ctr = { x: c.cx, y: c.cy };                   // leichter Dachüberstand
-    const ex = p => ({ x: ctr.x + (p.x - ctr.x) * ov, y: ctr.y + (p.y - ctr.y) * ov + 1 * s });
-    const rc = { Nt: ex(c.Nt), Et: ex(c.Et), St: ex(c.St), Wt: ex(c.Wt) };
-    const apexY = hipRoof(rc, roofCol, 9 + L * 2, false);
-    const apex = { x: (rc.Nt.x + rc.Et.x + rc.St.x + rc.Wt.x) / 4, y: apexY };
-    for (const [P0, P1, dark] of [[rc.Wt, rc.St, false], [rc.St, rc.Et, true]]) {
-      ctx.strokeStyle = dark ? 'rgba(70,26,12,.38)' : 'rgba(110,40,20,.32)'; ctx.lineWidth = Math.max(1, 0.7 * s);   // Hohlziegel-Reihen (Imbrices)
-      for (let i = 1; i < 11; i++) { const p = lerp(P0, P1, i / 11), q = lerp(p, apex, 0.9); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
-      ctx.strokeStyle = dark ? 'rgba(255,200,170,.10)' : 'rgba(255,225,200,.22)';                                      // Ziegel-Lichtkanten
-      for (let i = 1; i < 11; i++) { const p = lerp(P0, P1, (i - 0.35) / 11), q = lerp(p, apex, 0.9); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(60,20,10,.22)'; ctx.lineWidth = Math.max(1, 0.6 * s);                                        // Ziegelreihen quer
-      for (let j = 1; j < 4; j++) { const a = lerp(P0, apex, j / 4), b = lerp(P1, apex, j / 4); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-      ctx.strokeStyle = 'rgba(40,14,6,.40)'; ctx.lineWidth = Math.max(1, 1.2 * s);                                         // Traufkante
-      ctx.beginPath(); ctx.moveTo(P0.x, P0.y); ctx.lineTo(P1.x, P1.y); ctx.stroke(); }
-    ctx.strokeStyle = shade(roofCol, 0.25); ctx.lineWidth = Math.max(1, 1.5 * s);             // First-/Gratziegel
-    ctx.beginPath(); ctx.moveTo(rc.Wt.x, rc.Wt.y); ctx.lineTo(apex.x, apex.y); ctx.lineTo(rc.Et.x, rc.Et.y); ctx.moveTo(rc.St.x, rc.St.y); ctx.lineTo(apex.x, apex.y); ctx.stroke();
-    return { cx: c.cx, topY: apexY };
-  }
-
-  // Villa / Palast: Atrium-Dach (nach innen geneigt, offener Innenhof)
-  const r = isoCorners(gx, gy, baseLift, h + 4);
-  ctx.fillStyle = shade(roofCol, -0.18); poly([c.Wt, c.St, r.St, r.Wt]);
-  ctx.fillStyle = shade(roofCol, -0.32); poly([c.St, c.Et, r.Et, r.St]);
-  const k = 0.42, ctr = { x: r.cx, y: r.cy };
-  const ins = p => ({ x: p.x + (ctr.x - p.x) * k, y: p.y + (ctr.y - p.y) * k });
-  const iN = ins(r.Nt), iE = ins(r.Et), iS = ins(r.St), iW = ins(r.Wt);
-  ctx.save();
-  ctx.beginPath(); ctx.moveTo(iN.x, iN.y); ctx.lineTo(iE.x, iE.y); ctx.lineTo(iS.x, iS.y); ctx.lineTo(iW.x, iW.y); ctx.closePath();
-  ctx.clip();
-  const drop = 11 * s;
-  const fN = { x: iN.x, y: iN.y + drop }, fE = { x: iE.x, y: iE.y + drop }, fS = { x: iS.x, y: iS.y + drop }, fW = { x: iW.x, y: iW.y + drop };
-  ctx.fillStyle = shade(wallCol, -0.58); poly([iN, iE, iS, iW]);
-  ctx.fillStyle = shade(wallCol, -0.34); poly([iN, iE, fE, fN]);
-  ctx.fillStyle = shade(wallCol, -0.48); poly([iN, iW, fW, fN]);
-  ctx.fillStyle = shade('#cabfa4', -0.06); poly([fN, fE, fS, fW]);
-  const c2 = { x: (fN.x + fS.x) / 2, y: (fN.y + fS.y) / 2 }, bs = 0.5;
-  const bi = p => ({ x: c2.x + (p.x - c2.x) * bs, y: c2.y + (p.y - c2.y) * bs });
-  ctx.fillStyle = '#8f9d86'; poly([bi(fN), bi(fE), bi(fS), bi(fW)]);
-  const bs2 = 0.32, bi2 = p => ({ x: c2.x + (p.x - c2.x) * bs2, y: c2.y + (p.y - c2.y) * bs2 });
-  ctx.fillStyle = '#3a708c'; poly([bi2(fN), bi2(fE), bi2(fS), bi2(fW)]);
-  ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.beginPath(); ctx.ellipse(c2.x, c2.y - 1 * s, 2.4 * s, 1.1 * s, 0, 0, 7); ctx.fill();
-  ctx.restore();
-  // Dachflächen: hintere (zum Betrachter geneigt) heller, vordere dunkler
-  ctx.fillStyle = shade(roofCol, 0.06);  poly([r.Wt, r.Nt, iN, iW]); poly([r.Nt, r.Et, iE, iN]);
-  ctx.fillStyle = shade(roofCol, -0.10); poly([r.Et, r.St, iS, iE]);
-  ctx.fillStyle = shade(roofCol, 0.0);   poly([r.St, r.Wt, iW, iS]);
-  ctx.strokeStyle = 'rgba(60,24,12,.28)'; ctx.lineWidth = Math.max(1, 0.6 * s);               // Hohlziegel-Reihen (zum Hof hin)
-  for (const [A, B] of [[r.Nt, r.Et], [r.Et, r.St], [r.St, r.Wt], [r.Wt, r.Nt]]) for (let i = 1; i < 8; i++) {
-    const p = lerp(A, B, i / 8), q = ins(p); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(lerp(p, q, 0.92).x, lerp(p, q, 0.92).y); ctx.stroke(); }
-  ctx.strokeStyle = 'rgba(15,10,6,.45)'; ctx.lineWidth = Math.max(1, 1.1 * s);
-  ctx.beginPath(); ctx.moveTo(iW.x, iW.y); ctx.lineTo(iN.x, iN.y); ctx.lineTo(iE.x, iE.y); ctx.stroke();
-  ctx.strokeStyle = 'rgba(30,20,12,.25)'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(r.Nt.x, r.Nt.y); ctx.lineTo(r.Et.x, r.Et.y); ctx.lineTo(r.St.x, r.St.y); ctx.lineTo(r.Wt.x, r.Wt.y); ctx.closePath(); ctx.stroke();
-  const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0;                 // Schnee auf dem Dachrahmen
-  if (win > 0) { ctx.fillStyle = 'rgba(240,244,250,' + (0.75 * win).toFixed(2) + ')'; poly([r.Wt, r.Nt, iN, iW]); poly([r.Nt, r.Et, iE, iN]); poly([r.Et, r.St, iS, iE]); poly([r.St, r.Wt, iW, iS]); }
-  return { cx: c.cx, topY: r.Nt.y };
+  // ---- Dach: Form je Haus verschieden (models.js) ----
+  return { cx: c.cx, topY: drawHouseRoof(gx, gy, baseLift, L, h, wallCol) };
 }
 
 
@@ -718,31 +652,6 @@ function drawOlivegrove(gx,gy,baseLift){
     drawOliveTree(p.x,p.y,s,gx*3+gy*2+i); }
   return {cx:c.cx, topY:c.N.y-9*s};
 }
-function drawOilpress(gx,gy,baseLift){
-  const s=cam.scale, wall='#c9b98a', roof='#8a6a3a';
-  const c=isoCorners(gx,gy,baseLift,13);
-  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.22)'; ctx.shadowBlur=8*s; ctx.shadowOffsetX=11*s; ctx.shadowOffsetY=6*s;
-  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([c.W,c.S,c.E,c.N]); ctx.restore();
-  const gSW=ctx.createLinearGradient(c.Wt.x,c.Wt.y,c.S.x,c.S.y); gSW.addColorStop(0,shade(wall,0.06)); gSW.addColorStop(1,shade(wall,-0.12));
-  ctx.fillStyle=gSW; poly([c.W,c.S,c.St,c.Wt]);
-  const gSE=ctx.createLinearGradient(c.St.x,c.St.y,c.E.x,c.E.y); gSE.addColorStop(0,shade(wall,-0.22)); gSE.addColorStop(1,shade(wall,-0.38));
-  ctx.fillStyle=gSE; poly([c.S,c.E,c.Et,c.St]);
-  wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(110,90,50,0.30)',s);
-  wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(85,65,35,0.36)',s);
-  const topY=hipRoof(c,roof,9,true);
-  // Hebelpresse im Hof: schräger Balken mit Gewichtsstein, darunter Auffangschale
-  const pp=frontPt(c,'SE',0.5,9), px=pp.x+2*s, py=pp.y-3*s;   // Hebelpresse vor dem Haus
-  ctx.strokeStyle='#6e4a2a'; ctx.lineWidth=Math.max(1.6,2*s); ctx.lineCap='round';
-  ctx.beginPath(); ctx.moveTo(px-6*s,py-9*s); ctx.lineTo(px-6*s,py+2*s); ctx.stroke();     // Ständer
-  ctx.beginPath(); ctx.moveTo(px-6*s,py-6*s); ctx.lineTo(px+7*s,py-1*s); ctx.stroke();      // Hebelbalken
-  ctx.lineCap='butt';
-  ctx.fillStyle='#7d7166'; ctx.beginPath(); ctx.ellipse(px+7*s,py-0.5*s,2.2*s,1.6*s,0,0,7); ctx.fill();  // Gewichtsstein
-  ctx.fillStyle='#5e7a86'; ctx.beginPath(); ctx.ellipse(px-2*s,py+3*s,3*s,1.7*s,0,0,7); ctx.fill();       // Auffangschale
-  ctx.fillStyle='#a8842a'; ctx.beginPath(); ctx.ellipse(px-2*s,py+2.6*s,2*s,1*s,0,0,7); ctx.fill();       // Öl darin
-  { const sd = gx * 3 + gy * 5; for (let i = 0; i < 3; i++) { const p = frontPt(c,'SE',0.55 + i * 0.12, 3 + (i % 2) * 2); potShape(p.x, p.y, '#a8842a', 'amph', s, 0.75); }
-    const w = frontPt(c,'SW',0.35,6); drawWorker(w.x, w.y, s, sd, '#9a8a5a', 'carry'); propSack(frontPt(c,'SW',0.15,4).x, frontPt(c,'SW',0.15,4).y, s, '#6f8f3f'); }
-  return {cx:c.cx, topY};
-}
 
 // ===== Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof =====
 // Apfelbaum: runde dunkle Krone, Früchte je Jahreszeit (Winter kahl, Herbst voll behangen)
@@ -881,23 +790,6 @@ function drawVineyard(gx,gy,baseLift){
   }
   return {cx:c.cx, topY:c.N.y-8*s};
 }
-function drawWinery(gx,gy,baseLift){
-  const s=cam.scale, wall='#c2a888', roof='#7a2f3a';
-  const c=isoCorners(gx,gy,baseLift,14);
-  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.22)'; ctx.shadowBlur=8*s; ctx.shadowOffsetX=11*s; ctx.shadowOffsetY=6*s;
-  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([c.W,c.S,c.E,c.N]); ctx.restore();
-  const gSW=ctx.createLinearGradient(c.Wt.x,c.Wt.y,c.S.x,c.S.y); gSW.addColorStop(0,shade(wall,0.06)); gSW.addColorStop(1,shade(wall,-0.12));
-  ctx.fillStyle=gSW; poly([c.W,c.S,c.St,c.Wt]);
-  const gSE=ctx.createLinearGradient(c.St.x,c.St.y,c.E.x,c.E.y); gSE.addColorStop(0,shade(wall,-0.22)); gSE.addColorStop(1,shade(wall,-0.38));
-  ctx.fillStyle=gSE; poly([c.S,c.E,c.Et,c.St]);
-  wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(110,60,40,0.30)',s);
-  wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(85,45,30,0.36)',s);
-  const topY=hipRoof(c,roof,9,true);
-  { const sd = gx * 9 + gy; const p = frontPt(c,'SE',0.35,5); propBarrel(p.x, p.y, s); const q = frontPt(c,'SE',0.5,4); propBarrel(q.x, q.y, s);
-    const w = frontPt(c,'SW',0.3,6); drawWorker(w.x, w.y, s, sd, '#8a4a5a', 'carry');
-    const k = frontPt(c,'SW',0.62,4); ctx.fillStyle = '#7a5634'; ctx.beginPath(); ctx.ellipse(k.x, k.y - 1 * s, 3.4 * s, 1.6 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#6a3f6f'; ctx.beginPath(); ctx.ellipse(k.x, k.y - 1.6 * s, 2.6 * s, 1.1 * s, 0, 0, 7); ctx.fill(); }   // Traubenbottich
-  return {cx:c.cx, topY};
-}
 
 // ===== Stoff-Kette: Schafweide & Weberei =====
 function drawGrazingSheep(x,y,s,seed){
@@ -923,23 +815,6 @@ function drawPasture(gx,gy,baseLift){
     drawGrazingSheep(p.x,p.y,s,gx*4+gy*3+i); }
   return {cx:c.cx, topY:c.N.y-6*s};
 }
-function drawWeavery(gx,gy,baseLift){
-  const s=cam.scale, wall='#cabc9a', roof='#5a7a3e';
-  const c=isoCorners(gx,gy,baseLift,13);
-  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.22)'; ctx.shadowBlur=8*s; ctx.shadowOffsetX=11*s; ctx.shadowOffsetY=6*s;
-  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([c.W,c.S,c.E,c.N]); ctx.restore();
-  const gSW=ctx.createLinearGradient(c.Wt.x,c.Wt.y,c.S.x,c.S.y); gSW.addColorStop(0,shade(wall,0.06)); gSW.addColorStop(1,shade(wall,-0.12));
-  ctx.fillStyle=gSW; poly([c.W,c.S,c.St,c.Wt]);
-  const gSE=ctx.createLinearGradient(c.St.x,c.St.y,c.E.x,c.E.y); gSE.addColorStop(0,shade(wall,-0.22)); gSE.addColorStop(1,shade(wall,-0.38));
-  ctx.fillStyle=gSE; poly([c.S,c.E,c.Et,c.St]);
-  wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(90,80,50,0.30)',s);
-  wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(70,60,35,0.36)',s);
-  const topY=hipRoof(c,roof,8,true);
-  { const sd = gx * 4 + gy * 7; clothLine(frontPt(c,'SE',0.15,6), frontPt(c,'SE',0.85,6), s, ['#7a5aa0', '#c8423a', '#e8e2d0', '#4a78b0'], sd);
-    const w = frontPt(c,'SW',0.3,5); drawWorker(w.x, w.y, s, sd, '#7a5aa0', 'stand'); const b = frontPt(c,'SW',0.55,4);
-    ctx.fillStyle = '#d8d0c0'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 1.6 * s, 2.8 * s, 2 * s, 0, 0, 7); ctx.fill(); }   // Wollballen
-  return {cx:c.cx, topY};
-}
 
 // ===== Waffen-Kette: Eisenmine & Schmiede =====
 function drawIronmine(gx,gy,baseLift){
@@ -961,33 +836,6 @@ function drawIronmine(gx,gy,baseLift){
   miniCube(lx,ly+1*s,3.4*s,2.4*s,'#6e5236','#4e3824','#3e2c1c');
   ctx.fillStyle='#7a4a30'; ctx.beginPath(); ctx.ellipse(lx,ly-1.6*s,2.4*s,1*s,0,0,7); ctx.fill();
   return {cx:gr.cx, topY:gr.Nt.y-8*s};
-}
-function drawSmithy(gx,gy,baseLift){
-  const s=cam.scale, wall='#8d8480', roof='#5a4a44';
-  const c=isoCorners(gx,gy,baseLift,13);
-  ctx.save(); ctx.shadowColor='rgba(25,15,5,0.22)'; ctx.shadowBlur=8*s; ctx.shadowOffsetX=11*s; ctx.shadowOffsetY=6*s;
-  ctx.fillStyle='rgba(0,0,0,0.01)'; poly([c.W,c.S,c.E,c.N]); ctx.restore();
-  const gSW=ctx.createLinearGradient(c.Wt.x,c.Wt.y,c.S.x,c.S.y); gSW.addColorStop(0,shade(wall,0.05)); gSW.addColorStop(1,shade(wall,-0.12));
-  ctx.fillStyle=gSW; poly([c.W,c.S,c.St,c.Wt]);
-  const gSE=ctx.createLinearGradient(c.St.x,c.St.y,c.E.x,c.E.y); gSE.addColorStop(0,shade(wall,-0.24)); gSE.addColorStop(1,shade(wall,-0.38));
-  ctx.fillStyle=gSE; poly([c.S,c.E,c.Et,c.St]);
-  wallBrickLines(c.W,c.S,c.Wt,c.St,2,'rgba(40,30,25,0.35)',s);
-  wallBrickLines(c.S,c.E,c.St,c.Et,2,'rgba(30,20,15,0.42)',s);
-  // glühende Esse in der SE-Wand (wie Ofen-Maul)
-  const kb=lerp(c.S,c.E,0.58), kt=lerp(c.St,c.Et,0.58);
-  const kx=(kb.x+kt.x)/2, ky=(kb.y+kt.y)/2+0.5*s;
-  const flick=0.55+0.30*Math.abs(Math.sin(animT*4.3+1.1));
-  ctx.fillStyle='rgba(30,20,15,0.92)'; ctx.beginPath(); ctx.arc(kx,ky,2.4*s,Math.PI,0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle='rgba(250,120,40,'+flick.toFixed(2)+')'; ctx.beginPath(); ctx.arc(kx,ky,1.6*s,Math.PI,0); ctx.closePath(); ctx.fill();
-  const topY=hipRoof(c,roof,8,true);
-  { const sd = gx * 6 + gy * 2; const ch = { x: c.cx + 6 * s, y: topY + 6 * s }; chimneySmoke(ch.x, ch.y, s, sd, true);
-    const a = frontPt(c,'SE',0.35,6); ctx.fillStyle = '#3a3a40'; ctx.fillRect(a.x - 2.2 * s, a.y - 3.4 * s, 4.4 * s, 1.4 * s); ctx.fillStyle = '#4a4a52'; ctx.fillRect(a.x - 1 * s, a.y - 2 * s, 2 * s, 2 * s);   // Amboss
-    const glow = 0.5 + 0.5 * Math.sin(animT * 6 + sd); ctx.fillStyle = 'rgba(255,150,60,' + (0.5 + 0.4 * glow).toFixed(2) + ')'; ctx.fillRect(a.x - 1.4 * s, a.y - 4 * s, 2 * s, 0.7 * s);   // glühendes Eisen
-    drawWorker(a.x - 4 * s, a.y + 1 * s, s, sd, '#5a4a3a', 'hammer');
-    const r = frontPt(c,'SW',0.4,3); ctx.strokeStyle = '#8a8a90'; ctx.lineWidth = Math.max(1, 0.8 * s);
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(r.x - 3 * s + i * 2 * s, r.y); ctx.lineTo(r.x - 3 * s + i * 2 * s + 0.6 * s, r.y - 7 * s); ctx.stroke(); }   // Waffenständer
-    ctx.fillStyle = '#6e4a2a'; ctx.fillRect(r.x - 4 * s, r.y - 4.6 * s, 8 * s, 0.9 * s); }
-  return {cx:c.cx, topY};
 }
 
 function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
@@ -1021,6 +869,7 @@ function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   if (kind === 'marblequarry') return drawQuarry(gx, gy, baseLift, true);
   if (kind === 'warehouse') return drawWarehouse(gx, gy, baseLift);
   if (kind === 'roadblock') return drawRoadblock(gx, gy, baseLift);
+  if (kind === 'temple_venus') return drawTholos(gx, gy, baseLift, kind);
   if (kind && kind.indexOf('temple_') === 0) return drawTemple(gx, gy, baseLift, kind);
   if (kind && typeof HEALTH !== 'undefined' && HEALTH[kind]) return drawHealth(gx, gy, baseLift, kind);
   if (kind && typeof EDUCATION !== 'undefined' && EDUCATION[kind]) return drawEducation(gx, gy, baseLift, kind);
@@ -1160,53 +1009,6 @@ function onScreen(gx, gy) {
 
 // ===== Römische Gebäude im antiken Stil =====
 
-function drawForum(gx, gy, baseLift) {
-  const s = cam.scale, marbleLight = '#efe7d4', stone = '#e7ddc6';
-  const hBase = 6, colH = 20, entH = 5, roofH = 14;
-  const b0 = isoCorners(gx, gy, baseLift, 0), b1 = isoCorners(gx, gy, baseLift, hBase);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.20)'; ctx.shadowBlur = 10 * s; ctx.shadowOffsetX = 14 * s; ctx.shadowOffsetY = 7 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([b0.W, b0.S, b0.E, b0.N]); ctx.restore();
-  const gBaseSW = ctx.createLinearGradient(b0.W.x, b1.Wt.y, b0.S.x, b0.S.y);
-  gBaseSW.addColorStop(0, shade(stone, 0.02)); gBaseSW.addColorStop(1, shade(stone, -0.12));
-  ctx.fillStyle = gBaseSW; poly([b0.W, b0.S, b1.St, b1.Wt]);
-  const gBaseSE = ctx.createLinearGradient(b0.S.x, b1.St.y, b0.E.x, b0.E.y);
-  gBaseSE.addColorStop(0, shade(stone, -0.22)); gBaseSE.addColorStop(1, shade(stone, -0.38));
-  ctx.fillStyle = gBaseSE; poly([b0.S, b0.E, b1.Et, b1.St]);
-  wallBrickLines(b0.W, b0.S, b1.Wt, b1.St, 2, 'rgba(80,60,40,0.25)', s);
-  wallBrickLines(b0.S, b0.E, b1.St, b1.Et, 2, 'rgba(60,40,30,0.30)', s);
-  ctx.fillStyle = shade(marbleLight, -0.05); poly([b1.Nt, b1.Et, b1.St, b1.Wt]);
-  cellaWalls(b1, isoCorners(gx, gy, baseLift, hBase + colH), '#d8ccb0', 0.70);                // Innenbau hinter der Säulenfront
-  const us = [0.15, 0.50, 0.85];
-  for (const u of us) column(lerp(b1.Wt, b1.St, u), colH);
-  for (let i = us.length - 1; i >= 0; i--) column(lerp(b1.St, b1.Et, us[i]), colH);
-  column(b1.St, colH);
-  const e2 = isoCorners(gx, gy, baseLift, hBase + colH), e3 = isoCorners(gx, gy, baseLift, hBase + colH + entH);
-  const gEntSW = ctx.createLinearGradient(e2.Wt.x, e3.Wt.y, e2.St.x, e2.St.y);
-  gEntSW.addColorStop(0, marbleLight); gEntSW.addColorStop(1, shade(marbleLight, -0.10));
-  ctx.fillStyle = gEntSW; poly([e2.Wt, e2.St, e3.St, e3.Wt]);
-  const gEntSE = ctx.createLinearGradient(e2.St.x, e3.St.y, e2.E.x, e2.E.y);
-  gEntSE.addColorStop(0, shade(marbleLight, -0.24)); gEntSE.addColorStop(1, shade(marbleLight, -0.38));
-  ctx.fillStyle = gEntSE; poly([e2.St, e2.Et, e3.Et, e3.St]);
-  wallBrickLines(e2.Wt, e2.St, e3.Wt, e3.St, 1, 'rgba(140,70,50,0.4)', s);
-  wallBrickLines(e2.St, e2.Et, e3.St, e3.Et, 1, 'rgba(100,50,35,0.4)', s);
-  const apex = { x: (e3.Nt.x + e3.Et.x + e3.St.x + e3.Wt.x) / 4, y: (e3.Nt.y + e3.Et.y + e3.St.y + e3.Wt.y) / 4 - roofH * s };
-  const roofCol = '#b15f3a';
-  ctx.fillStyle = shade(roofCol, -0.35); poly([e3.Nt, e3.Wt, apex]); poly([e3.Nt, e3.Et, apex]);
-  ctx.fillStyle = shade(roofCol, 0.05); poly([e3.Wt, e3.St, apex]);
-  ctx.fillStyle = shade(roofCol, -0.18); poly([e3.St, e3.Et, apex]);
-  tileFace(e3.Wt, e3.St, apex, shade(roofCol, 0.05));
-  tileFace(e3.St, e3.Et, apex, shade(roofCol, -0.18));
-  const ctr = { x: (e3.St.x + e3.Et.x + apex.x) / 3, y: (e3.St.y + e3.Et.y + apex.y) / 3 };
-  const I = p => ({ x: ctr.x + (p.x - ctr.x) * 0.68, y: ctr.y + (p.y - ctr.y) * 0.68 });
-  ctx.fillStyle = 'rgba(40, 28, 15, 0.45)'; poly([I(e3.St), I(e3.Et), I(apex)]);
-  ctx.strokeStyle = 'rgba(40,30,16,.35)'; ctx.lineWidth = Math.max(1.5, 1.8 * s);
-  ctx.beginPath(); ctx.moveTo(e3.Wt.x, e3.Wt.y); ctx.lineTo(e3.St.x, e3.St.y); ctx.lineTo(e3.Et.x, e3.Et.y); ctx.stroke();
-  { const sd = gx * 3 + gy * 7;                                                     // Bürger in der Toga vor dem Forum
-    const a = frontPt(b0,'SW',0.35,5), b = frontPt(b0,'SW',0.5,7), c2 = frontPt(b0,'SE',0.3,6);
-    drawWorker(a.x, a.y, s, sd, '#a02a2a', 'stand', true); drawWorker(b.x, b.y, s, sd + 1, '#7a5aa0', 'stand', true); drawWorker(c2.x, c2.y, s, sd + 2, '#a02a2a', 'stand', true); }
-  return { cx: b0.cx, topY: apex.y };
-}
 
 // Tempel eines Hauptgottes — Dachfarbe & Akzent kommen aus GODS[kind]
 function drawTemple(gx, gy, baseLift, kind) {
@@ -1313,144 +1115,11 @@ function drawTemple(gx, gy, baseLift, kind) {
 // Gesundheits-/Hygiene-Einrichtung — Dachfarbe & Akzent kommen aus HEALTH[kind].
 // Gemauerter Sockel, offene Säulenfront und farbiges Walmdach mit Emblem-Scheibe
 // (Therme = türkis, Arzt = rot, Barbier = violett).
-function drawHealth(gx, gy, baseLift, kind) {
-  const g = (typeof HEALTH !== 'undefined' && HEALTH[kind]) ? HEALTH[kind] : { roof: '#7a8aa0', accent: '#e6ecf2' };
-  const s = cam.scale, marble = '#efe7d4', stone = '#e3d8bf', roof = g.roof, accent = g.accent;
-  const hBase = 6, colH = 16, entH = 4, roofH = 11;
-
-  // ---- Sockel-Schatten ----
-  const b0 = isoCorners(gx, gy, baseLift, 0), b1 = isoCorners(gx, gy, baseLift, hBase);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.20)'; ctx.shadowBlur = 10 * s; ctx.shadowOffsetX = 13 * s; ctx.shadowOffsetY = 7 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([b0.W, b0.S, b0.E, b0.N]); ctx.restore();
-
-  // ---- gemauerter Sockel (zwei Frontflächen) ----
-  const gSW = ctx.createLinearGradient(b0.W.x, b1.Wt.y, b0.S.x, b0.S.y);
-  gSW.addColorStop(0, shade(stone, 0.03)); gSW.addColorStop(1, shade(stone, -0.13));
-  ctx.fillStyle = gSW; poly([b0.W, b0.S, b1.St, b1.Wt]);
-  const gSE = ctx.createLinearGradient(b0.S.x, b1.St.y, b0.E.x, b0.E.y);
-  gSE.addColorStop(0, shade(stone, -0.22)); gSE.addColorStop(1, shade(stone, -0.39));
-  ctx.fillStyle = gSE; poly([b0.S, b0.E, b1.Et, b1.St]);
-  wallBrickLines(b0.W, b0.S, b1.Wt, b1.St, 2, 'rgba(80,60,40,0.22)', s);
-  wallBrickLines(b0.S, b0.E, b1.St, b1.Et, 2, 'rgba(60,40,30,0.28)', s);
-
-  // ---- Plattform-Oberseite + kleine Kolonnade an der Front ----
-  ctx.fillStyle = shade(marble, -0.04); poly([b1.Nt, b1.Et, b1.St, b1.Wt]);
-  cellaWalls(b1, isoCorners(gx, gy, baseLift, hBase + colH), '#e2d6bc', 0.70);                // Innenbau hinter der Säulenfront
-  const us = [0.18, 0.5, 0.82];
-  for (const u of us) column(lerp(b1.Wt, b1.St, u), colH);
-  for (let i = us.length - 1; i >= 0; i--) column(lerp(b1.St, b1.Et, us[i]), colH);
-  column(b1.St, colH);
-
-  // ---- Gebälk ----
-  const e2 = isoCorners(gx, gy, baseLift, hBase + colH), e3 = isoCorners(gx, gy, baseLift, hBase + colH + entH);
-  const eSW = ctx.createLinearGradient(e2.Wt.x, e3.Wt.y, e2.St.x, e2.St.y);
-  eSW.addColorStop(0, marble); eSW.addColorStop(1, shade(marble, -0.10));
-  ctx.fillStyle = eSW; poly([e2.Wt, e2.St, e3.St, e3.Wt]);
-  const eSE = ctx.createLinearGradient(e2.St.x, e3.St.y, e2.Et.x, e2.Et.y);
-  eSE.addColorStop(0, shade(marble, -0.22)); eSE.addColorStop(1, shade(marble, -0.36));
-  ctx.fillStyle = eSE; poly([e2.St, e2.Et, e3.Et, e3.St]);
-
-  // ---- farbiges Walmdach (Dachfarbe der Einrichtung) ----
-  const apex = { x: (e3.Nt.x + e3.Et.x + e3.St.x + e3.Wt.x) / 4, y: (e3.Nt.y + e3.Et.y + e3.St.y + e3.Wt.y) / 4 - roofH * s };
-  ctx.fillStyle = shade(roof, -0.34); poly([e3.Nt, e3.Wt, apex]); poly([e3.Nt, e3.Et, apex]);
-  ctx.fillStyle = shade(roof, 0.08);  poly([e3.Wt, e3.St, apex]);
-  ctx.fillStyle = shade(roof, -0.16); poly([e3.St, e3.Et, apex]);
-  tileFace(e3.Wt, e3.St, apex, shade(roof, 0.08));
-  tileFace(e3.St, e3.Et, apex, shade(roof, -0.16));
-  ctx.strokeStyle = 'rgba(30,20,10,0.32)'; ctx.lineWidth = Math.max(1, 1.2 * s);
-  ctx.beginPath(); ctx.moveTo(e3.Wt.x, e3.Wt.y); ctx.lineTo(e3.St.x, e3.St.y); ctx.lineTo(e3.Et.x, e3.Et.y); ctx.stroke();
-
-  // ---- Emblem-Scheibe in Akzentfarbe (mittig auf dem Gebälk) ----
-  const mb = lerp(e2.St, e2.Et, 0.5), mt = lerp(e3.St, e3.Et, 0.5);
-  const mx = (mb.x + mt.x) / 2, my = (mb.y + mt.y) / 2;
-  inscriptionPlaque(e2.St, e2.Et, e3.St, e3.Et, s);
-
-  { const sd = gx * 5 + gy * 3;
-    if (kind === 'bathhouse') { steam(apex.x - 4 * s, apex.y + 4 * s, s, sd); const w = frontPt(b0,'SW',0.4,6); drawWorker(w.x, w.y, s, sd, '#bfe4ef', 'stand', true);
-      const p = frontPt(b0,'SE',0.5,7); ctx.fillStyle = '#9a8a70'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1 * s, 4 * s, 1.8 * s, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = '#4f93b0'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.5 * s, 3.2 * s, 1.3 * s, 0, 0, 7); ctx.fill(); }      // Becken vor der Therme
-    else if (kind === 'doctor') { for (let i = 0; i < 3; i++) { const p = frontPt(b0,'SE',0.25 + i * 0.13, 4); potShape(p.x, p.y, '#a4593d', 'jar', s, 0.6);
-        ctx.fillStyle = '#4f7a34'; ctx.beginPath(); ctx.arc(p.x, p.y - 4 * s, 1.8 * s, 0, 7); ctx.fill(); }                        // Kräutertöpfe
-      const w = frontPt(b0,'SW',0.4,6); drawWorker(w.x, w.y, s, sd, '#b94a4a', 'stand', true); }
-    else { const p = frontPt(b0,'SE',0.4,6); ctx.fillStyle = '#6e4a2a'; ctx.fillRect(p.x - 1.6 * s, p.y - 3 * s, 3.2 * s, 3 * s);   // Barbier: Hocker + Kunde
-      drawWorker(p.x, p.y - 2 * s, s * 0.9, sd, '#c9b591', 'stand'); const b = frontPt(b0,'SE',0.55,6); drawWorker(b.x, b.y, s, sd + 1, '#7d5aa6', 'hammer'); } }
-  return { cx: b0.cx, topY: apex.y };
-}
 
 // Bildungs-Einrichtung — Dachfarbe & Akzent kommen aus EDUCATION[kind].
 // Gleiche zivile Bauform wie die Gesundheitsbauten (Marmorsockel, Säulenfront,
 // farbiges Walmdach), aber statt der runden Emblem-Scheibe trägt das Gebälk ein
 // aufrechtes BUCH-Emblem in Akzentfarbe — so liest es sich als Ort des Wissens.
-function drawEducation(gx, gy, baseLift, kind) {
-  const g = (typeof EDUCATION !== 'undefined' && EDUCATION[kind]) ? EDUCATION[kind] : { roof: '#4a78b0', accent: '#cfe0f4' };
-  const s = cam.scale, marble = '#efe7d4', stone = '#e3d8bf', roof = g.roof, accent = g.accent;
-  const hBase = 6, colH = 16, entH = 4, roofH = 11;
-
-  // ---- Sockel-Schatten ----
-  const b0 = isoCorners(gx, gy, baseLift, 0), b1 = isoCorners(gx, gy, baseLift, hBase);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.20)'; ctx.shadowBlur = 10 * s; ctx.shadowOffsetX = 13 * s; ctx.shadowOffsetY = 7 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([b0.W, b0.S, b0.E, b0.N]); ctx.restore();
-
-  // ---- gemauerter Sockel (zwei Frontflächen) ----
-  const gSW = ctx.createLinearGradient(b0.W.x, b1.Wt.y, b0.S.x, b0.S.y);
-  gSW.addColorStop(0, shade(stone, 0.03)); gSW.addColorStop(1, shade(stone, -0.13));
-  ctx.fillStyle = gSW; poly([b0.W, b0.S, b1.St, b1.Wt]);
-  const gSE = ctx.createLinearGradient(b0.S.x, b1.St.y, b0.E.x, b0.E.y);
-  gSE.addColorStop(0, shade(stone, -0.22)); gSE.addColorStop(1, shade(stone, -0.39));
-  ctx.fillStyle = gSE; poly([b0.S, b0.E, b1.Et, b1.St]);
-  wallBrickLines(b0.W, b0.S, b1.Wt, b1.St, 2, 'rgba(80,60,40,0.22)', s);
-  wallBrickLines(b0.S, b0.E, b1.St, b1.Et, 2, 'rgba(60,40,30,0.28)', s);
-
-  // ---- Plattform-Oberseite + kleine Kolonnade an der Front ----
-  ctx.fillStyle = shade(marble, -0.04); poly([b1.Nt, b1.Et, b1.St, b1.Wt]);
-  cellaWalls(b1, isoCorners(gx, gy, baseLift, hBase + colH), '#e2d6bc', 0.70);                // Innenbau hinter der Säulenfront
-  const us = [0.18, 0.5, 0.82];
-  for (const u of us) column(lerp(b1.Wt, b1.St, u), colH);
-  for (let i = us.length - 1; i >= 0; i--) column(lerp(b1.St, b1.Et, us[i]), colH);
-  column(b1.St, colH);
-
-  // ---- Gebälk ----
-  const e2 = isoCorners(gx, gy, baseLift, hBase + colH), e3 = isoCorners(gx, gy, baseLift, hBase + colH + entH);
-  const eSW = ctx.createLinearGradient(e2.Wt.x, e3.Wt.y, e2.St.x, e2.St.y);
-  eSW.addColorStop(0, marble); eSW.addColorStop(1, shade(marble, -0.10));
-  ctx.fillStyle = eSW; poly([e2.Wt, e2.St, e3.St, e3.Wt]);
-  const eSE = ctx.createLinearGradient(e2.St.x, e3.St.y, e2.Et.x, e2.Et.y);
-  eSE.addColorStop(0, shade(marble, -0.22)); eSE.addColorStop(1, shade(marble, -0.36));
-  ctx.fillStyle = eSE; poly([e2.St, e2.Et, e3.Et, e3.St]);
-
-  // ---- farbiges Walmdach (Dachfarbe der Einrichtung) ----
-  const apex = { x: (e3.Nt.x + e3.Et.x + e3.St.x + e3.Wt.x) / 4, y: (e3.Nt.y + e3.Et.y + e3.St.y + e3.Wt.y) / 4 - roofH * s };
-  ctx.fillStyle = shade(roof, -0.34); poly([e3.Nt, e3.Wt, apex]); poly([e3.Nt, e3.Et, apex]);
-  ctx.fillStyle = shade(roof, 0.08);  poly([e3.Wt, e3.St, apex]);
-  ctx.fillStyle = shade(roof, -0.16); poly([e3.St, e3.Et, apex]);
-  tileFace(e3.Wt, e3.St, apex, shade(roof, 0.08));
-  tileFace(e3.St, e3.Et, apex, shade(roof, -0.16));
-  ctx.strokeStyle = 'rgba(30,20,10,0.32)'; ctx.lineWidth = Math.max(1, 1.2 * s);
-  ctx.beginPath(); ctx.moveTo(e3.Wt.x, e3.Wt.y); ctx.lineTo(e3.St.x, e3.St.y); ctx.lineTo(e3.Et.x, e3.Et.y); ctx.stroke();
-
-  // ---- Buch-Emblem in Akzentfarbe (mittig auf dem Gebälk) ----
-  const mb = lerp(e2.St, e2.Et, 0.5), mt = lerp(e3.St, e3.Et, 0.5);
-  const mx = (mb.x + mt.x) / 2, my = (mb.y + mt.y) / 2;
-  const bw = 4.0 * s, bh = 3.0 * s;
-  ctx.fillStyle = accent; ctx.fillRect(mx - bw, my - bh, bw * 2, bh * 2);
-  ctx.strokeStyle = shade(roof, -0.20); ctx.lineWidth = Math.max(1, 1 * s);
-  ctx.strokeRect(mx - bw, my - bh, bw * 2, bh * 2);
-  ctx.beginPath(); ctx.moveTo(mx, my - bh); ctx.lineTo(mx, my + bh); ctx.stroke();   // Buchrücken
-
-  { const sd = gx * 7 + gy * 5;
-    if (kind === 'school') { const t = frontPt(b0,'SW',0.45,7); drawWorker(t.x, t.y, s, sd, '#4a78b0', 'stand', true);
-      for (let i = 0; i < 3; i++) { const k = frontPt(b0,'SW',0.2 + i * 0.12, 4); drawWorker(k.x, k.y, s * 0.7, sd + i + 1, ['#c8423a', '#e0b23a', '#5a9a3a'][i], 'stand'); } }   // Lehrer + Kinder
-    else if (kind === 'library') { const r = frontPt(b0,'SE',0.3,4); ctx.fillStyle = '#6e4a2a'; ctx.fillRect(r.x - 4 * s, r.y - 8 * s, 8 * s, 8 * s);
-      ctx.fillStyle = '#3a2a1a'; ctx.fillRect(r.x - 3.4 * s, r.y - 7.4 * s, 6.8 * s, 6.8 * s);
-      for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) { ctx.fillStyle = (i + j) % 2 ? '#e8dcc0' : '#d8c8a0'; ctx.beginPath(); ctx.arc(r.x - 2.4 * s + i * 1.6 * s, r.y - 6.2 * s + j * 2.2 * s, 0.7 * s, 0, 7); ctx.fill(); }   // Schriftrollenregal
-      const w = frontPt(b0,'SW',0.4,6); drawWorker(w.x, w.y, s, sd, '#6f9c45', 'stand', true); }
-    else { const p = frontPt(b0,'SE',0.35,6); ctx.fillStyle = '#d8d0c0'; ctx.fillRect(p.x - 1.4 * s, p.y - 6 * s, 2.8 * s, 6 * s);   // Büste auf Sockel
-      ctx.beginPath(); ctx.arc(p.x, p.y - 8 * s, 1.8 * s, 0, 7); ctx.fill(); ctx.fillStyle = '#bdb5a5'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 6.3 * s, 2.4 * s, 1 * s, 0, 0, 7); ctx.fill();
-      const a = frontPt(b0,'SW',0.35,6), b = frontPt(b0,'SW',0.55,7); drawWorker(a.x, a.y, s, sd, '#9c6f3f', 'stand', true); drawWorker(b.x, b.y, s, sd + 3, '#4a78b0', 'stand', true); } }
-  return { cx: b0.cx, topY: apex.y };
-}
 
 // ===== Mehrfeldrige Spielstätte (Theater / Amphitheater / Kolosseum) =====
 // Wird EINMAL auf der Anker-Kachel gezeichnet und überspannt den ganzen Footprint.
@@ -2214,29 +1883,16 @@ function drawPottery(gx, gy, baseLift) {
   ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 7 * s; ctx.shadowOffsetX = 8 * s; ctx.shadowOffsetY = 5 * s;
   ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  // Wände (Backstein-Brennhaus)
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.05)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.22)); gSE.addColorStop(1, shade(wall, -0.38));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 2, 'rgba(130, 65, 45, 0.38)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, 2, 'rgba(95, 45, 30, 0.44)', s);
-
-  // --- glühendes Brennofen-Maul in der SE-Wand (flackernd) ---
-  const kb = lerp(c.S, c.E, 0.58), kt = lerp(c.St, c.Et, 0.58);
-  const kx = (kb.x + kt.x) / 2, ky = (kb.y + kt.y) / 2 + 0.5 * s;
-  const flick = 0.55 + 0.30 * Math.abs(Math.sin(animT * 4.3 + 1.1));
-  ctx.fillStyle = 'rgba(35,20,12,0.92)'; ctx.beginPath(); ctx.arc(kx, ky, 2.4 * s, Math.PI, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(245,150,55,' + flick.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(kx, ky, 1.6 * s, Math.PI, 0); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = 'rgba(255,228,150,' + (flick * 0.9).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(kx, ky - 0.2 * s, 0.8 * s, Math.PI, 0); ctx.closePath(); ctx.fill();
-
-  // Dach
-  const topY = hipRoof(c, roof, 6, true);
+  // runder Kuppel-Brennofen aus Ziegeln mit glühendem Schürloch
+  const A = _arch(gx, gy, baseLift);
+  A.drum(0.42, 0.3, 0.27, 0, 7, '#b0785a'); A.drumRows(0.42, 0.3, 0.27, 0, 7, 2, 'rgba(80,36,20,.35)');
+  const topY = A.dome(0.42, 0.3, 0.26, 7, 17, '#b8704a', { rings: true }).y;
+  const km = A.ringPt(0.42, 0.3, 0.27, 0.35, 1), flick = 0.6 + 0.3 * Math.abs(Math.sin(animT * 4.3 + 1.1));
+  ctx.fillStyle = '#2a1810'; ctx.beginPath(); ctx.arc(km.x, km.y - 1 * s, 3.6 * s, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = 'rgba(245,150,55,' + flick.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(km.x, km.y - 1 * s, 2.5 * s, Math.PI, 0); ctx.fill();
 
   // --- Schornstein + driftender, aufsteigender Rauch ---
-  const ch = lerp(c.N, c.E, 0.42);
+  const ch = { x: A.P(0.42, 0.3, 0).x };
   ctx.fillStyle = shade(roof, -0.35); ctx.fillRect(ch.x - 1.4 * s, topY - 5 * s, 2.8 * s, 5 * s);
   ctx.fillStyle = shade(roof, -0.55); ctx.fillRect(ch.x - 1.4 * s, topY - 5 * s, 2.8 * s, 1.1 * s);
   for (let i = 0; i < 4; i++) {
@@ -2354,28 +2010,15 @@ function drawWorkshop(gx, gy, baseLift) {
   ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 7 * s; ctx.shadowOffsetX = 8 * s; ctx.shadowOffsetY = 5 * s;
   ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  // Waende (Holzfachwerk)
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.05)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.22)); gSE.addColorStop(1, shade(wall, -0.38));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  // Plankenfugen + Fachwerk
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 2, 'rgba(90, 60, 35, 0.40)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, 2, 'rgba(70, 45, 26, 0.46)', s);
-  ctx.strokeStyle = 'rgba(80,52,30,0.42)'; ctx.lineWidth = Math.max(1, 0.8 * s);
-  for (const f of [0.32, 0.66]) { const a = lerp(c.W, c.S, f), b = lerp(c.Wt, c.St, f);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-  // kleines Werkstattfenster in der SE-Wand
-  const wb = lerp(c.S, c.E, 0.56), wt = lerp(c.St, c.Et, 0.56);
-  const wx0 = (wb.x + wt.x) / 2, wy0 = (wb.y + wt.y) / 2 - 3.2 * s;
-  ctx.fillStyle = 'rgba(40,28,16,0.85)'; ctx.fillRect(wx0 - 1.7 * s, wy0 - 1.7 * s, 3.4 * s, 3.4 * s);
-  ctx.strokeStyle = shade(woodc, -0.3); ctx.lineWidth = Math.max(1, 0.7 * s);
-  ctx.strokeRect(wx0 - 1.7 * s, wy0 - 1.7 * s, 3.4 * s, 3.4 * s);
-  ctx.beginPath(); ctx.moveTo(wx0, wy0 - 1.7 * s); ctx.lineTo(wx0, wy0 + 1.7 * s); ctx.moveTo(wx0 - 1.7 * s, wy0); ctx.lineTo(wx0 + 1.7 * s, wy0); ctx.stroke();
-  // Dach
-  const topY = hipRoof(c, roof, 6, true);
+  // offener Bretterschuppen mit Pultdach, darunter Bohlenlager und Regal
+  const A = _arch(gx, gy, baseLift), Q = A.P;
+  A.floor(0.03, 0.03, 0.97, 0.97, '#b99c6a');
+  ctx.fillStyle = shade(wall, -0.22); poly([Q(0.06, 0.06, 0), Q(0.94, 0.06, 0), Q(0.94, 0.06, 20), Q(0.06, 0.06, 20)]);
+  for (let i = 1; i < 12; i++) A.line(Q(0.06 + i * 0.073, 0.06, 0), Q(0.06 + i * 0.073, 0.06, 20), 'rgba(60,38,18,.35)', 0.6);
+  for (let i = 0; i < 6; i++) A.line(Q(0.14 + i * 0.05, 0.2, 0), Q(0.12 + i * 0.05, 0.08, 15 - (i % 3)), i % 2 ? '#d2ac76' : '#b98e58', 1.8);
+  for (const z of [4, 8]) A.box(0.56, 0.1, 0.88, 0.2, z, z + 1, '#8a6238');
+  for (const u of [0.07, 0.36, 0.65, 0.94]) A.post(u, 0.44, 0, 13, 1.8);
+  const topY = A.shed(0.05, 0.05, 0.95, 0.42, 13, 21, 'sw', roof, { kind: 'plank' });
 
   // ====== offener Werkhof in der freien Kachel-Vorderhaelfte ======
   const F = isoCorners(gx, gy, baseLift, 0);
@@ -2535,210 +2178,13 @@ function drawMarket(gx, gy, baseLift) {
   return { cx: c.cx, topY: c.Nt.y - 12 * s };
 }
 
-function drawFirehouse(gx, gy, baseLift) {
-  const s = cam.scale, wall = '#c2bbab', roof = '#b15f3a';
-  const h = 22;
-  const c = isoCorners(gx, gy, baseLift, h);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.05)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.22)); gSE.addColorStop(1, shade(wall, -0.38));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 3, 'rgba(130, 65, 45, 0.4)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, 3, 'rgba(95, 45, 30, 0.45)', s);
-  wallArch(c.W, c.S, c.Wt, c.St, 0.28, 0.72, 0.0, 0.65, '#2b2018', '#a44e32', s);
-  wallPatch(c.S, c.E, c.St, c.Et, 0.35, 0.65, 0.45, 0.75, '#18130f');
-  // lederne Löscheimer an einem Wandbrett (SE-Wand)
-  for (let i = 0; i < 4; i++) { const p = lerp(lerp(c.S, c.E, 0.12 + i * 0.07), lerp(c.St, c.Et, 0.12 + i * 0.07), 0.55);
-    ctx.fillStyle = '#6a3a20'; ctx.beginPath(); ctx.moveTo(p.x - 1.2 * s, p.y - 1 * s); ctx.lineTo(p.x + 1.2 * s, p.y - 1 * s); ctx.lineTo(p.x + 0.9 * s, p.y + 1.8 * s); ctx.lineTo(p.x - 0.9 * s, p.y + 1.8 * s); ctx.closePath(); ctx.fill(); }
-  const topY = hipRoof(c, roof, 10, true);
-  // Wachturm-Laterne auf dem First mit rotem Vigiles-Wimpel
-  const lx = c.cx, ly = topY + 2 * s;
-  ctx.fillStyle = '#8a8070'; ctx.fillRect(lx - 2 * s, ly - 6 * s, 4 * s, 6 * s);
-  ctx.fillStyle = '#2b2018'; ctx.fillRect(lx - 1 * s, ly - 5 * s, 2 * s, 3 * s);
-  ctx.fillStyle = shade(roof, -0.1); ctx.beginPath(); ctx.moveTo(lx - 3 * s, ly - 6 * s); ctx.lineTo(lx + 3 * s, ly - 6 * s); ctx.lineTo(lx, ly - 9.5 * s); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#4a3020'; ctx.lineWidth = Math.max(1, 0.7 * s); ctx.beginPath(); ctx.moveTo(lx, ly - 9.5 * s); ctx.lineTo(lx, ly - 15 * s); ctx.stroke();
-  const fl = Math.sin(animT * 3 + gx) * 1 * s; ctx.fillStyle = '#c0533a';
-  ctx.beginPath(); ctx.moveTo(lx, ly - 15 * s); ctx.lineTo(lx + 5 * s, ly - 13.5 * s + fl); ctx.lineTo(lx, ly - 12 * s); ctx.closePath(); ctx.fill();
-  // Wasserfass vor dem Tor
-  const fb = lerp(c.W, c.S, 0.15); ctx.fillStyle = '#6e4a2a'; ctx.beginPath(); ctx.ellipse(fb.x + 2 * s, fb.y - 2 * s, 2.4 * s, 3 * s, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#3a7da1'; ctx.beginPath(); ctx.ellipse(fb.x + 2 * s, fb.y - 4.6 * s, 2.1 * s, 0.9 * s, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = Math.max(1, 0.6 * s); ctx.beginPath(); ctx.ellipse(fb.x + 2 * s, fb.y - 2 * s, 2.4 * s, 3 * s, 0, 0, 7); ctx.stroke();
-  return { cx: c.cx, topY: ly - 15 * s };
-}
 
-function drawEngineer(gx, gy, baseLift) {
-  const s = cam.scale, wall = '#cabd9b', roof = '#b15f3a';
-  const h = 18;
-  const c = isoCorners(gx, gy, baseLift, h);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.06)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.20)); gSE.addColorStop(1, shade(wall, -0.36));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 2, 'rgba(120,60,40,0.38)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, 2, 'rgba(90,45,30,0.44)', s);
-  wallArch(c.W, c.S, c.Wt, c.St, 0.35, 0.65, 0.0, 0.68, '#261e16', '#9c4e35', s);
-  const r = isoCorners(gx, gy, baseLift, h + 4);
-  ctx.fillStyle = shade(roof, -0.18); poly([c.Wt, c.St, r.St, r.Wt]);
-  ctx.fillStyle = shade(roof, -0.32); poly([c.St, c.Et, r.Et, r.St]);
-  const topY = hipRoof(r, roof, 6, true);
-  ctx.strokeStyle = '#8a5a36'; ctx.lineWidth = Math.max(1.5, 1.8 * s); ctx.lineCap = 'round';
-  const p0 = lerp(c.S, c.E, 0.3), p1 = lerp(c.S, c.E, 0.8);
-  const u0 = lerp(c.St, c.Et, 0.3), u1 = lerp(c.St, c.Et, 0.8);
-  ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(u0.x, u0.y - 3 * s); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(u1.x, u1.y - 3 * s); ctx.stroke();
-  ctx.lineCap = 'butt';
-  { const sd = gx * 3 + gy * 3; propCrate(frontPt(c,'SE',0.6,4).x, frontPt(c,'SE',0.6,4).y, s); propCrate(frontPt(c,'SE',0.72,6).x, frontPt(c,'SE',0.72,6).y, s);
-    const w = frontPt(c,'SW',0.35,6); drawWorker(w.x, w.y, s, sd, '#5b7da8', 'hammer');
-    const p = frontPt(c,'SE',0.25,5); ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = Math.max(1, 0.8 * s);    // Gerüststangen / Messlatte (Groma)
-    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 10 * s); ctx.moveTo(p.x - 3 * s, p.y - 9 * s); ctx.lineTo(p.x + 3 * s, p.y - 9 * s); ctx.stroke();
-    ctx.fillStyle = '#3a2a1a'; for (const dx of [-3, 3]) { ctx.beginPath(); ctx.moveTo(p.x + dx * s, p.y - 9 * s); ctx.lineTo(p.x + dx * s, p.y - 6 * s); ctx.stroke(); } }
-  return { cx: c.cx, topY };
-}
 
-function drawMill(gx, gy, baseLift) {
-  const s = cam.scale, wall = '#cfc4ad', roof = '#b15f3a';
-  const h = 18;
-  const c = isoCorners(gx, gy, baseLift, h);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.05)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.24)); gSE.addColorStop(1, shade(wall, -0.38));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 3, 'rgba(110,60,40,0.35)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, 3, 'rgba(85,45,30,0.40)', s);
-  wallPatch(c.W, c.S, c.Wt, c.St, 0.4, 0.6, 0.45, 0.68, '#201610');
-  const topY = hipRoof(c, roof, 10, true);
-  const hub = lerp(lerp(c.S, c.E, 0.5), lerp(c.St, c.Et, 0.5), 0.48);
-  const rot = animT * 0.5, R = 12 * s;
-  for (let k = 0; k < 4; k++) {
-    const a = rot + k * Math.PI / 2;
-    const ex = hub.x + Math.cos(a) * R, ey = hub.y + Math.sin(a) * R * 0.7;
-    const px = hub.x + Math.cos(a + 0.32) * R * 0.5, py = hub.y + Math.sin(a + 0.32) * R * 0.5 * 0.7;
-    ctx.fillStyle = 'rgba(235,225,200,0.85)'; ctx.beginPath(); ctx.moveTo(hub.x, hub.y); ctx.lineTo(ex, ey); ctx.lineTo(px, py); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = Math.max(1.5, 1.8 * s); ctx.beginPath(); ctx.moveTo(hub.x, hub.y); ctx.lineTo(ex, ey); ctx.stroke();
-  }
-  ctx.fillStyle = '#3a2412'; ctx.beginPath(); ctx.arc(hub.x, hub.y, 2.2 * s, 0, 7); ctx.fill();
-  { const sd = gx * 7 + gy; propSack(frontPt(c,'SW',0.15,3).x, frontPt(c,'SW',0.15,3).y, s, '#ece0c8'); propSack(frontPt(c,'SW',0.27,4).x, frontPt(c,'SW',0.27,4).y, s, '#e2d4b4');
-    propSack(frontPt(c,'SW',0.2,7).x, frontPt(c,'SW',0.2,7).y, s, '#ece0c8'); const w = frontPt(c,'SE',0.3,6); drawWorker(w.x, w.y, s, sd, '#b8a27a', 'carry');
-    ctx.fillStyle = 'rgba(240,236,226,.35)'; for (let i = 0; i < 4; i++) { const t = ((animT * 0.4 + i / 4) % 1), p = frontPt(c,'SW',0.5,2); ctx.beginPath(); ctx.arc(p.x + t * 4 * s, p.y - 6 * s - t * 8 * s, (1 + t * 2) * s, 0, 7); ctx.fill(); } }   // Mehlstaub
-  return { cx: c.cx, topY };
-}
 
 // Bauernhof / Gehöft: gedrungene Scheune mit Strohdach + Heugarben im Hof
-function drawBakery(gx, gy, baseLift) {
-  const s = cam.scale, wall = '#d8c39a', roof = '#a85a36';
-  const h = 16;
-  const c = isoCorners(gx, gy, baseLift, h);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.05)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.22)); gSE.addColorStop(1, shade(wall, -0.38));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 2, 'rgba(130, 65, 45, 0.34)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, 2, 'rgba(95, 45, 30, 0.42)', s);
-  // glühender Backofen in der SE-Wand
-  const ob = lerp(c.S, c.E, 0.62), ot = lerp(c.St, c.Et, 0.62);
-  const ox = (ob.x + ot.x) / 2, oy = (ob.y + ot.y) / 2 + 1.5 * s;
-  const glow = 0.55 + 0.25 * Math.abs(Math.sin(animT * 3));
-  ctx.fillStyle = 'rgba(40,24,16,0.9)'; ctx.beginPath(); ctx.arc(ox, oy, 3.2 * s, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = 'rgba(240,140,50,' + glow.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(ox, oy, 2.1 * s, Math.PI, 0); ctx.fill();
-  const topY = hipRoof(c, roof, 9, true);
-  // Schornstein mit aufsteigendem Rauch
-  const ch = lerp(c.N, c.E, 0.42);
-  ctx.fillStyle = shade(wall, -0.3); ctx.fillRect(ch.x - 1.6 * s, topY - 6 * s, 3.2 * s, 6 * s);
-  ctx.fillStyle = 'rgba(120,112,104,0.3)';
-  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(ch.x + Math.sin(animT * 1.4 + i) * 2 * s, topY - (7 + i * 4) * s, (1.6 + i * 1.1) * s, 0, 7); ctx.fill(); }
-  // Brotlaib auf der Fensterbank
-  ctx.fillStyle = '#caa46e'; ctx.beginPath(); ctx.ellipse(c.cx + 2 * s, topY + 6 * s, 2.2 * s, 1.3 * s, 0, 0, 7); ctx.fill();
-  { const sd = gx * 5 + gy * 3; const t = frontPt(c,'SE',0.62,4);
-    ctx.fillStyle = '#7a5634'; ctx.fillRect(t.x - 4 * s, t.y - 4 * s, 8 * s, 1.4 * s); ctx.fillStyle = '#5e4128'; ctx.fillRect(t.x - 3.4 * s, t.y - 2.6 * s, 0.9 * s, 2.6 * s); ctx.fillRect(t.x + 2.5 * s, t.y - 2.6 * s, 0.9 * s, 2.6 * s);   // Verkaufstisch
-    for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#b88a52' : '#caa46e'; ctx.beginPath(); ctx.ellipse(t.x - 2.6 * s + i * 1.8 * s, t.y - 4.6 * s, 1.1 * s, 0.75 * s, 0, 0, 7); ctx.fill(); }   // Brote
-    const w = frontPt(c,'SE',0.3,5); drawWorker(w.x, w.y, s, sd, '#e8e0cc', 'stand');
-    propSack(frontPt(c,'SW',0.2,3).x, frontPt(c,'SW',0.2,3).y, s, '#ece0c8'); propLogs(frontPt(c,'SW',0.45,4).x, frontPt(c,'SW',0.45,4).y, s); }
-  return { cx: c.cx, topY };
-}
 
 // Fischerhütte: niedrige Holzhütte mit Reet-Pultdach, Steg und trocknendem Netz
-function drawFisher(gx, gy, baseLift) {
-  const s = cam.scale, wall = '#b89a6a', roof = '#7d6a44';   // verwittertes Holz + Reet
-  const h = 12;
-  const c = isoCorners(gx, gy, baseLift, h);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.06)); gSW.addColorStop(1, shade(wall, -0.14));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.22)); gSE.addColorStop(1, shade(wall, -0.40));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  // senkrechte Bohlen-Struktur
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 2, 'rgba(60,42,24,0.30)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, 2, 'rgba(45,30,18,0.36)', s);
-  // dunkle Tür zur Wasserseite
-  const db = lerp(c.W, c.S, 0.5), dt = lerp(c.Wt, c.St, 0.5);
-  ctx.fillStyle = '#34281a';
-  poly([lerp(db, c.W, 0.30), lerp(db, c.S, 0.30), lerp(dt, c.St, 0.30), lerp(dt, c.Wt, 0.30)]);
-  // Reet-Pultdach (flach, warmes Grau-Braun)
-  const topY = hipRoof(c, roof, 7, false);
-  // trocknendes Fischernetz an einem Pfahl
-  const px = c.cx + 11 * s, py = topY + 2 * s;
-  ctx.strokeStyle = '#6a4f30'; ctx.lineWidth = Math.max(1.4, 1.7 * s); ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(px, py + 10 * s); ctx.lineTo(px, py - 8 * s); ctx.stroke();
-  ctx.strokeStyle = 'rgba(225,225,210,0.55)'; ctx.lineWidth = Math.max(1, 0.7 * s);
-  for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(px, py - 6 * s + i * 3 * s); ctx.quadraticCurveTo(px - 5 * s, py - 4 * s + i * 3 * s, px - 8 * s, py + 1 * s + i * 2.4 * s); ctx.stroke(); }
-  for (let i = 0; i < 3; i++) { const lx = px - 2 * s - i * 2.4 * s; ctx.beginPath(); ctx.moveTo(lx, py - 5 * s + i * 1 * s); ctx.lineTo(lx, py + 7 * s); ctx.stroke(); }
-  ctx.lineCap = 'butt';
-  // kleine Fischtonne vor der Hütte
-  ctx.fillStyle = '#5e7a86'; ctx.beginPath(); ctx.ellipse(c.cx - 7 * s, topY + 9 * s, 3 * s, 2 * s, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#9ec6d8'; ctx.beginPath(); ctx.ellipse(c.cx - 7 * s, topY + 8.4 * s, 2 * s, 1.2 * s, 0, 0, 7); ctx.fill();
-  return { cx: c.cx, topY };
-}
 
-function drawFarm(gx, gy, baseLift) {
-  const s = cam.scale, wall = '#c9a96f', roof = '#c2a24a';   // Lehmwand + Strohdach
-  const h = 13;
-  const c = isoCorners(gx, gy, baseLift, h);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.06)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.22)); gSE.addColorStop(1, shade(wall, -0.38));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  // dunkles Scheunentor
-  const db = lerp(c.S, c.E, 0.5), dt = lerp(c.St, c.Et, 0.5);
-  ctx.fillStyle = '#3a2a18';
-  poly([lerp(db, c.S, 0.32), lerp(db, c.E, 0.32), lerp(dt, c.Et, 0.32), lerp(dt, c.St, 0.32)]);
-  // Strohdach (warmes Walmdach in Gelbtönen)
-  const topY = hipRoof(c, roof, 8, false);
-  { const sd = gx * 2 + gy * 9; hens(c, s, sd); const w = frontPt(c,'SW',0.3,7); drawWorker(w.x, w.y, s, sd, '#9c8048', 'hoe');
-    const k = frontPt(c,'SE',0.7,6); ctx.strokeStyle = '#6e4a2a'; ctx.lineWidth = Math.max(1, 0.9 * s);   // Handkarren
-    ctx.fillStyle = '#8a6438'; ctx.beginPath(); ctx.moveTo(k.x - 4 * s, k.y - 4 * s); ctx.lineTo(k.x + 3 * s, k.y - 5.5 * s); ctx.lineTo(k.x + 3 * s, k.y - 2.5 * s); ctx.lineTo(k.x - 4 * s, k.y - 1 * s); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#d9bc5e'; ctx.beginPath(); ctx.ellipse(k.x - 0.5 * s, k.y - 5.6 * s, 3.4 * s, 1.6 * s, -0.2, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(k.x - 1 * s, k.y - 0.6 * s, 1.6 * s, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(k.x + 3 * s, k.y - 4 * s); ctx.lineTo(k.x + 6.5 * s, k.y - 5 * s); ctx.stroke(); }
-  return { cx: c.cx, topY };
-}
 
 // ===== Rohstoff-Abbau & Lager =====
 
@@ -2755,26 +2201,6 @@ function miniCube(cx, by, w, hgt, top, left, right) {
 }
 
 // Holzfäller: niedrige Blockhütte mit Holzstapel & Hackklotz
-function drawWoodcutter(gx, gy, baseLift) {
-  const s = cam.scale, wall = '#7a5733', roof = '#5e7c3e';
-  const c = isoCorners(gx, gy, baseLift, 12);
-  ctx.save();
-  ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
-  const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.08)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.St.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.20)); gSE.addColorStop(1, shade(wall, -0.36));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 3, 'rgba(40,26,12,0.5)', s);   // Blockbohlen
-  wallBrickLines(c.S, c.E, c.St, c.Et, 3, 'rgba(30,18,8,0.55)', s);
-  const topY = hipRoof(c, roof, 8, false);
-  { const sd = gx * 8 + gy * 3; const l = frontPt(c,'SE',0.4,5); propLogs(l.x, l.y, s); propLogs(l.x + 4 * s, l.y + 2 * s, s);
-    const w = frontPt(c,'SW',0.35,6); drawWorker(w.x, w.y, s, sd, '#7a6a3a', 'hammer');
-    const b = { x: w.x + 4 * s, y: w.y + 1 * s }; ctx.fillStyle = '#8a5a34'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 1.2 * s, 2 * s, 1 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#c8a070'; ctx.beginPath(); ctx.ellipse(b.x, b.y - 1.8 * s, 1.8 * s, 0.7 * s, 0, 0, 7); ctx.fill(); }   // Hackklotz
-  return { cx: c.cx, topY };
-}
 
 // Steinbruch / Marmorbruch: ausgehobene Grube mit Abraumrand, zugeschnittenen Blöcken & Holzderrick
 function drawQuarry(gx, gy, baseLift, marble) {
@@ -3266,7 +2692,7 @@ function drawHorreum(gx, gy, baseLift) {
   const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0;
   if (win > 0) { ctx.fillStyle = 'rgba(240,244,250,' + (0.75 * win).toFixed(2) + ')'; poly([eSW0, eSW1, ridgeB, ridgeA]); poly([eNE0, eNE1, ridgeB, ridgeA]); }
   // Säcke + Arbeiter am Tor
-  if (typeof propSack === 'function') { const f = P(0.5, v1 + 0.16, 0); propSack(f.x - 5 * s, f.y, s); propSack(f.x - 2.5 * s, f.y + 1.2 * s, s); }
+  if (typeof propSack === 'function') { const f = P(0.5, v1 + 0.16, 0); propSack(f.x - 5 * s, f.y, s, '#d8c08a'); propSack(f.x - 2.5 * s, f.y + 1.2 * s, s, '#cdb27a'); }
   if (typeof drawWorker === 'function' && grid[gy][gx].staffed !== false) { const f = P(0.62, v1 + 0.2, 0); drawWorker(f.x, f.y, s, gx + gy, '#c9b591', 'carry'); }
   return { cx: P(0.5, 0.5, 0).x, topY: ridgeA.y };
 }
