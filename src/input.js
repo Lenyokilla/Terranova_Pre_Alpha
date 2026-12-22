@@ -116,13 +116,14 @@ document.getElementById('cheat').onclick=()=>{money+=500;updateHUD();flash('+500
 const CATS=[
   {key:'prod',  label:'Produktion', glyph:'🏺',  items:['claypit','pottery','workshop']},
   {key:'mat',   label:'Baustoffe',  glyph:'🪵',  items:['woodcutter','quarry','marblequarry','warehouse']},
-  {key:'food',  label:'Nahrung',    glyph:'🌾',  items:['grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','market']},
+  {key:'food',  label:'Nahrung',    glyph:'🌾',  items:['grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','horreum','market']},
   {key:'goods', label:'Güter',      glyph:'🫒',  items:['olivegrove','oilpress','vineyard','winery','pasture','weavery']},
   {key:'faith', label:'Religion',   glyph:'🏛️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='religion')},
   {key:'health',label:'Gesundheit', glyph:'⚕️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='health')},
   {key:'edu',   label:'Bildung',    glyph:'🎓', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='education')},
   {key:'fun',   label:'Kultur',     glyph:'🎭', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='entertain')},
-  {key:'deco',  label:'Schmuck',    glyph:'🌳', items:Object.keys(BUILD).filter(k=>BUILD[k].deco)},
+  {key:'deco',  label:'Schmuck',    glyph:'🌳', items:Object.keys(BUILD).filter(k=>BUILD[k].deco&&!BUILD[k].monument)},
+  {key:'mon',   label:'Monumente',  glyph:'🏛', items:Object.keys(BUILD).filter(k=>BUILD[k].monument)},
   {key:'mil',   label:'Militär',    glyph:'⚔️', items:['ironmine','smithy','wall','tower','gate','barracks']},
   {key:'civic', label:'Sicherheit', glyph:'🛡',  items:['well','forum','firehouse','engineer']},
 ];

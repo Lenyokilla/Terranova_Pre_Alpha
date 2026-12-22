@@ -1024,6 +1024,9 @@ function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   if (kind && typeof EDUCATION !== 'undefined' && EDUCATION[kind]) return drawEducation(gx, gy, baseLift, kind);
   if (kind === 'garden') return drawGarden(gx, gy, baseLift);
   if (kind === 'statue') return drawStatue(gx, gy, baseLift);
+  if (kind === 'horreum') return drawHorreum(gx, gy, baseLift);
+  if (kind === 'arch') return drawTriumphArch(gx, gy, baseLift);
+  if (kind === 'column') return drawHonorColumn(gx, gy, baseLift);
   
   statusEffects = statusEffects || { fireRisk: false, plagueRisk: false, waterShortage: false, unemployed: false };
   const s = cam.scale;
@@ -3122,4 +3125,135 @@ function drawRoadblock(gx, gy, baseLift) {
   for (let i = 0; i < seg; i += 2) { const p0 = lerp(Lt, Rt, i / seg), p1 = lerp(Lt, Rt, (i + 1) / seg);
     ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); }
   return { cx: c.cx, topY: Math.min(Lt.y, Rt.y) };
+}
+
+
+// ============================================================
+//  MONUMENTE & KORNSPEICHER
+// ============================================================
+// Quader in Kachel-Koordinaten (u,v 0..1, Höhe h0..h1 in px bei Zoom 1); zeichnet die zwei Sichtwände + Deckel
+function _mk(gx, gy, baseLift) {
+  const s = cam.scale, bl = (baseLift || 0) * s;
+  const P = (u, v, h) => { const p = project(gx + u, gy + v); return { x: p.x, y: p.y - bl - h * s }; };
+  const box = (u0, v0, u1, v1, h0, h1, col, opt) => {
+    const sw = [P(u0, v1, h0), P(u1, v1, h0), P(u1, v1, h1), P(u0, v1, h1)];
+    const se = [P(u1, v1, h0), P(u1, v0, h0), P(u1, v0, h1), P(u1, v1, h1)];
+    const top = [P(u0, v0, h1), P(u1, v0, h1), P(u1, v1, h1), P(u0, v1, h1)];
+    ctx.fillStyle = shade(col, -0.10); poly(sw);
+    ctx.fillStyle = shade(col, -0.28); poly(se);
+    if (!(opt && opt.noTop)) { ctx.fillStyle = shade(col, 0.06); poly(top); }
+    return { sw, se, top };
+  };
+  return { s, P, box };
+}
+function _groundShadow(gx, gy, baseLift, k) {
+  const s = cam.scale, p = project(gx + 0.5, gy + 0.5);
+  ctx.save(); ctx.translate(p.x + 6 * s, p.y + 3 * s - (baseLift || 0) * s); ctx.scale(1, TH / TW);
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(0, 0, TW * k * s, 0, 7); ctx.fill(); ctx.restore();
+}
+// Triumphbogen: Marmorbau mit großem Mitteldurchgang, Säulen, Attika mit Inschrift und bronzener Quadriga
+function drawTriumphArch(gx, gy, baseLift) {
+  const { s, P, box } = _mk(gx, gy, baseLift), M = '#ece4d0';
+  _groundShadow(gx, gy, baseLift, 0.42);
+  const c = isoCorners(gx, gy, baseLift, 0), ctr = { x: c.bx, y: c.by }; statuePlaza(c, ctr, s);
+  const u0 = 0.12, u1 = 0.88, v0 = 0.36, v1 = 0.64, H = 34;
+  // Durchgang quer (v-Richtung): dunkle Öffnung erst, dann Pfeiler
+  const b = box(u0, v0, u1, v1, 0, H, M);
+  const arch = (A, B, h, w, u, along) => {                                  // Bogenöffnung auf einer Wand
+    const L = lerp(A[0], A[1], u - w / 2), R = lerp(A[0], A[1], u + w / 2);
+    const top = h * s, rr = Math.hypot(R.x - L.x, R.y - L.y) / 2, mx = (L.x + R.x) / 2, my = (L.y + R.y) / 2;
+    ctx.fillStyle = '#2a2219'; ctx.beginPath(); ctx.moveTo(L.x, L.y); ctx.lineTo(L.x, L.y - top);
+    ctx.ellipse(mx, my - top, rr, rr * 0.9, 0, Math.PI, 0); ctx.lineTo(R.x, R.y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(120,150,90,.35)'; ctx.beginPath(); ctx.moveTo(L.x + (R.x - L.x) * 0.3, L.y + (R.y - L.y) * 0.3);      // Durchblick
+    ctx.lineTo(L.x + (R.x - L.x) * 0.85, L.y + (R.y - L.y) * 0.85); ctx.lineTo(L.x + (R.x - L.x) * 0.85, L.y + (R.y - L.y) * 0.85 - top * 0.35); ctx.lineTo(L.x + (R.x - L.x) * 0.3, L.y + (R.y - L.y) * 0.3 - top * 0.35); ctx.fill();
+    ctx.strokeStyle = 'rgba(80,66,44,.55)'; ctx.lineWidth = Math.max(1, 0.9 * s); ctx.beginPath(); ctx.ellipse(mx, my - top, rr + 1.2 * s, rr * 0.9 + 1.2 * s, 0, Math.PI, 0); ctx.stroke();
+  };
+  arch([b.sw[0], b.sw[1]], [], 15, 0.3, 0.5);                               // großer Mittelbogen
+  arch([b.sw[0], b.sw[1]], [], 8, 0.11, 0.17); arch([b.sw[0], b.sw[1]], [], 8, 0.11, 0.83);
+  arch([b.se[0], b.se[1]], [], 13, 0.4, 0.5);                               // Seitendurchgang
+  // vorgesetzte Säulen auf der Schauseite
+  for (const u of [0.04, 0.3, 0.7, 0.96]) { const p0 = lerp(b.sw[0], b.sw[1], u);
+    ctx.fillStyle = '#f6f0e2'; ctx.fillRect(p0.x - 1.1 * s, p0.y - 30 * s, 2.2 * s, 30 * s);
+    ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(p0.x + 0.3 * s, p0.y - 30 * s, 0.8 * s, 30 * s);
+    ctx.fillStyle = '#d8cdb2'; ctx.fillRect(p0.x - 1.7 * s, p0.y - 31.5 * s, 3.4 * s, 1.6 * s); }
+  // Gesims + Attika mit Inschrift
+  box(u0 - 0.02, v0 - 0.02, u1 + 0.02, v1 + 0.02, H, H + 2.5, '#f4eddb');
+  const at = box(u0 + 0.02, v0 + 0.02, u1 - 0.02, v1 - 0.02, H + 2.5, H + 12, M);
+  ctx.fillStyle = 'rgba(70,54,30,.55)';
+  for (let i = 0; i < 2; i++) { const a = lerp(at.sw[3], at.sw[2], 0.15), bb = lerp(at.sw[3], at.sw[2], 0.85), y = (i + 1) * 3 * s;
+    for (let k = 0; k < 9; k++) { const p = lerp(a, bb, (k + 0.5) / 9); ctx.fillRect(p.x - 0.8 * s, p.y + y, 1.5 * s, 1.2 * s); } }
+  // Quadriga (Bronze, Patina)
+  const q = P(0.5, 0.5, H + 12), br = '#5f9a80', brD = '#3f6f5b';
+  for (let i = 0; i < 4; i++) { const x = q.x - 6 * s + i * 3.2 * s, y = q.y - 1 * s;
+    ctx.fillStyle = i % 2 ? brD : br; ctx.beginPath(); ctx.ellipse(x, y - 3.4 * s, 2.2 * s, 1.4 * s, -0.3, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x - 2 * s, y - 5.2 * s, 0.9 * s, 1.3 * s, 0.5, 0, 7); ctx.fill();
+    ctx.strokeStyle = brD; ctx.lineWidth = Math.max(0.8, 0.6 * s); ctx.beginPath(); ctx.moveTo(x - 1 * s, y - 2.4 * s); ctx.lineTo(x - 1.5 * s, y); ctx.moveTo(x + 1.2 * s, y - 2.4 * s); ctx.lineTo(x + 1.6 * s, y); ctx.stroke(); }
+  ctx.fillStyle = br; ctx.fillRect(q.x + 5 * s, q.y - 5 * s, 4 * s, 4 * s);                // Wagen
+  ctx.beginPath(); ctx.arc(q.x + 7 * s, q.y - 8 * s, 1.3 * s, 0, 7); ctx.fill(); ctx.fillRect(q.x + 6.2 * s, q.y - 7 * s, 1.6 * s, 3 * s);   // Lenker
+  const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0;
+  if (win > 0) { ctx.fillStyle = 'rgba(244,247,252,' + (0.7 * win).toFixed(2) + ')'; poly(at.top); }
+  return { cx: c.cx, topY: q.y - 10 * s };
+}
+// Ehrensäule (wie die Trajanssäule): Sockel mit Reliefs, Schaft mit Spiralfries, Kapitell und Kaiserstatue
+function drawHonorColumn(gx, gy, baseLift) {
+  const { s, P, box } = _mk(gx, gy, baseLift), M = '#ece4d0';
+  _groundShadow(gx, gy, baseLift, 0.3);
+  const c = isoCorners(gx, gy, baseLift, 0), ctr = { x: c.bx, y: c.by }; statuePlaza(c, ctr, s);
+  // langer Schatten der Säule
+  ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,.16)'; ctx.lineWidth = 6 * s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(ctr.x, ctr.y); ctx.lineTo(ctr.x + 26 * s, ctr.y + 12 * s); ctx.stroke(); ctx.restore();
+  const pl = box(0.3, 0.3, 0.7, 0.7, 0, 13, M);
+  box(0.27, 0.27, 0.73, 0.73, 13, 15, '#f4eddb');
+  for (const face of [pl.sw, pl.se]) { const a = lerp(face[0], face[1], 0.2), b = lerp(face[0], face[1], 0.8);    // Relief-Feld
+    ctx.strokeStyle = 'rgba(90,72,44,.4)'; ctx.lineWidth = 1; ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y) - 10 * s, Math.abs(b.x - a.x), 7 * s + Math.abs(b.y - a.y)); }
+  const base = P(0.5, 0.5, 15), H = 62 * s, r = 4.6 * s;
+  // Schaft (Zylinder mit Licht links)
+  const g = ctx.createLinearGradient(base.x - r, 0, base.x + r, 0);
+  g.addColorStop(0, '#f6f0e2'); g.addColorStop(0.45, '#e6dcc4'); g.addColorStop(1, '#b8ab8c');
+  ctx.fillStyle = g; ctx.fillRect(base.x - r, base.y - H, 2 * r, H);
+  ctx.beginPath(); ctx.ellipse(base.x, base.y, r, r * 0.45, 0, 0, Math.PI); ctx.fill();
+  // Spiralfries (vordere Bänder)
+  ctx.strokeStyle = 'rgba(110,90,58,.55)'; ctx.lineWidth = Math.max(0.8, 0.7 * s);
+  const turns = 9, step = H / turns;
+  for (let i = 0; i < turns; i++) { const y0 = base.y - i * step;
+    ctx.beginPath(); ctx.moveTo(base.x - r, y0 - step * 0.1); ctx.quadraticCurveTo(base.x, y0 - step * 0.2 + r * 0.45, base.x + r, y0 - step * 0.6); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,96,60,.25)';                                                       // Figürchen im Fries
+    for (let k = 0; k < 3; k++) { const t = (k + 0.5) / 3, x = base.x - r + t * 2 * r, y = y0 - step * (0.12 + t * 0.48) + Math.sin(t * Math.PI) * r * 0.3;
+      ctx.fillRect(x - 0.4 * s, y - 2.6 * s, 0.8 * s, 2.2 * s); } }
+  // Kapitell + Statue
+  ctx.fillStyle = '#f4eddb'; ctx.fillRect(base.x - r - 1.6 * s, base.y - H - 2.4 * s, 2 * r + 3.2 * s, 2.6 * s);
+  ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(base.x + r * 0.4, base.y - H - 2.4 * s, r * 0.6 + 1.6 * s, 2.6 * s);
+  const topY = statueStanding({ x: base.x, y: base.y - H - 2.4 * s }, s * 0.75, '#6fae93', '#4f8a72');
+  return { cx: c.cx, topY };
+}
+// Kornspeicher (Horreum): langer, wuchtiger Speicherbau mit Strebepfeilern, Lüftungsschlitzen, Ziegeldach
+function drawHorreum(gx, gy, baseLift) {
+  const { s, P, box } = _mk(gx, gy, baseLift), W = '#c7a77a';
+  _groundShadow(gx, gy, baseLift, 0.46);
+  const u0 = 0.1, u1 = 0.9, v0 = 0.2, v1 = 0.8, H = 22;
+  box(u0 - 0.03, v0 - 0.03, u1 + 0.03, v1 + 0.03, 0, 3, '#a89a80');                  // Sockel gegen Feuchtigkeit
+  const b = box(u0, v0, u1, v1, 3, H, W, { noTop: true });
+  // Strebepfeiler + Lüftungsschlitze
+  for (const [A, B, n] of [[b.sw[0], b.sw[1], 5], [b.se[0], b.se[1], 4]]) {
+    for (let i = 0; i <= n; i++) { const p = lerp(A, B, i / n); ctx.fillStyle = shade(W, -0.2); ctx.fillRect(p.x - 1 * s, p.y - 19 * s, 2 * s, 19 * s); }
+    for (let i = 0; i < n; i++) { const p = lerp(A, B, (i + 0.5) / n); ctx.fillStyle = '#2e2418'; ctx.fillRect(p.x - 0.5 * s, p.y - 15 * s, 1 * s, 5 * s); } }
+  // Tor auf der Schauseite
+  const d = lerp(b.sw[0], b.sw[1], 0.5); ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.moveTo(d.x - 3 * s, d.y); ctx.lineTo(d.x - 3 * s, d.y - 8 * s);
+  ctx.arc(d.x, d.y - 8 * s, 3 * s, Math.PI, 0); ctx.lineTo(d.x + 3 * s, d.y); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#6b4a2a'; ctx.lineWidth = Math.max(0.8, 0.6 * s); ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x, d.y - 10 * s); ctx.stroke();
+  // Satteldach (First entlang u)
+  const ridgeA = P(u0 - 0.04, 0.5, H + 9), ridgeB = P(u1 + 0.04, 0.5, H + 9);
+  const eSW0 = P(u0 - 0.04, v1 + 0.05, H - 1), eSW1 = P(u1 + 0.04, v1 + 0.05, H - 1), eNE0 = P(u0 - 0.04, v0 - 0.05, H - 1), eNE1 = P(u1 + 0.04, v0 - 0.05, H - 1);
+  ctx.fillStyle = shade(W, -0.32); poly([P(u1, v1, H), P(u1, v0, H), ridgeB]);                           // Giebeldreieck SE
+  ctx.fillStyle = '#b8643c'; poly([eNE0, eNE1, ridgeB, ridgeA]);
+  ctx.fillStyle = '#a3542f'; poly([eSW0, eSW1, ridgeB, ridgeA]);
+  ctx.strokeStyle = 'rgba(70,28,12,.35)'; ctx.lineWidth = Math.max(0.8, 0.6 * s);
+  for (let i = 1; i < 12; i++) { const a = lerp(eSW0, eSW1, i / 12), r = lerp(ridgeA, ridgeB, i / 12); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(r.x, r.y); ctx.stroke(); }
+  ctx.strokeStyle = '#7d3c20'; ctx.lineWidth = Math.max(1, 1.2 * s); ctx.beginPath(); ctx.moveTo(ridgeA.x, ridgeA.y); ctx.lineTo(ridgeB.x, ridgeB.y); ctx.stroke();
+  const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0;
+  if (win > 0) { ctx.fillStyle = 'rgba(240,244,250,' + (0.75 * win).toFixed(2) + ')'; poly([eSW0, eSW1, ridgeB, ridgeA]); poly([eNE0, eNE1, ridgeB, ridgeA]); }
+  // Säcke + Arbeiter am Tor
+  if (typeof propSack === 'function') { const f = P(0.5, v1 + 0.16, 0); propSack(f.x - 5 * s, f.y, s); propSack(f.x - 2.5 * s, f.y + 1.2 * s, s); }
+  if (typeof drawWorker === 'function' && grid[gy][gx].staffed !== false) { const f = P(0.62, v1 + 0.2, 0); drawWorker(f.x, f.y, s, gx + gy, '#c9b591', 'carry'); }
+  return { cx: P(0.5, 0.5, 0).x, topY: ridgeA.y };
 }

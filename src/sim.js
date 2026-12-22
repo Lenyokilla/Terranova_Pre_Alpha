@@ -156,8 +156,27 @@ function computeDesire(){
   }
 }
 
+let anyHorreum=false;
+// Kornspeicher markieren die Häuser in Reichweite (h.granary) – dort hält die Nahrung doppelt so lange
+function markGranaries(){
+  anyHorreum=false;
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++) grid[y][x].granary=false;
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ if(grid[y][x].type!=='horreum')continue; anyHorreum=true;
+    for(let yy=Math.max(0,y-HORREUM_RANGE);yy<=Math.min(GRID-1,y+HORREUM_RANGE);yy++)for(let xx=Math.max(0,x-HORREUM_RANGE);xx<=Math.min(GRID-1,x+HORREUM_RANGE);xx++)
+      if(grid[yy][xx].type==='house') grid[yy][xx].granary=true; }
+}
+// Wetterlage je Jahreszeit würfeln: Sommer kann Dürre bringen, Frühling/Herbst eine Regenzeit
+function rollWeatherRegime(){
+  const si=seasonIndex(tickCount), r=Math.random(); const old=ENV.regime;
+  ENV.regime = si===1 ? (r<0.25?'drought':null) : (si===0||si===2) ? (r<0.22?'wet':null) : null;
+  if(ENV.regime==='drought') flash('☀️ Dürre! Kaum Regen – die Ernten fallen kleiner aus'+(anyHorreum?' (Kornspeicher mildern)':''));
+  else if(ENV.regime==='wet') flash('🌧 Regenzeit: viel Regen – reiche Ernte!');
+  else if(old==='drought') flash('🌦 Die Dürre ist vorbei');
+}
 function tick(){
   tickCount++;
+  if(tickCount%SEASON_TICKS===0) rollWeatherRegime();
+  if(tickCount%8===0||tickCount<3) markGranaries();
   computeDesire();                          // Attraktivitätsfeld für diesen Tick aufbauen (vor Steuer & Aufstieg)
   // ---- Globale Arbeitskräfte (Einwohner = Arbeiter), ohne Straßenbindung ----
   let labor=pop;
@@ -204,12 +223,12 @@ function tick(){
       if(c.spawn>=BUILD.workshop.every&&(c.furn||0)>0){ const fp=findPath(x,y,'market');
         if(fp){c.spawn=0;c.furn--;spawnCarrier(fp,'furn','#a06a3a');} else {c.spawn=BUILD.workshop.every;} } }
     if(c.type==='grainfield'&&c.staffed){
-      if((tickCount%SEASON_LEN)===HARVEST_TICK) c.grain=Math.max(1,Math.round(8*SEASON_HARVEST[seasonIndex(tickCount)]));  // Ernte saisonal skaliert (Winter halbiert)
+      if((tickCount%SEASON_LEN)===HARVEST_TICK) c.grain=Math.max(1,Math.round(8*SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest()));  // Ernte saisonal skaliert (Winter halbiert)
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.grainfield.every&&(c.grain||0)>0){ const fp=findPath(x,y,'mill');
         if(fp){c.spawn=0;c.grain--;spawnCarrier(fp,'grain','#d9b44a');} else {c.spawn=BUILD.grainfield.every;} } }
     if(c.type==='farm'&&c.staffed){
-      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];    // Hof erntet ganzjährig, aber saisonal skaliert
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest();    // Hof erntet ganzjährig, aber saisonal skaliert
       if(c.conv>=10&&(c.grain||0)<8){c.conv=0;c.grain=(c.grain||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.farm.every&&(c.grain||0)>0){ const fp=findPath(x,y,'mill');
@@ -245,14 +264,14 @@ function tick(){
     // ---- Vielfalt Stufe 2: Obsthain / Gemüsegarten / Viehhof liefern direkt zum Markt ----
     if((c.type==='orchard'||c.type==='vegfarm'||c.type==='livestock')&&c.staffed){
       const P=FOOD_FARM[c.type], si=seasonIndex(tickCount);
-      c.conv=(c.conv||0)+(c.type==='orchard'?SEASON_FRUIT[si]:c.type==='vegfarm'?SEASON_HARVEST[si]:1);   // Vieh liefert ganzjährig gleichmäßig
+      c.conv=(c.conv||0)+(c.type==='orchard'?SEASON_FRUIT[si]*weatherHarvest():c.type==='vegfarm'?SEASON_HARVEST[si]*weatherHarvest():1);   // Vieh liefert ganzjährig gleichmäßig
       if(c.conv>=P.every&&(c[P.kind]||0)<8){c.conv=0;c[P.kind]=(c[P.kind]||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD[c.type].every&&(c[P.kind]||0)>0){ const fp=findPath(x,y,'market');
         if(fp){c.spawn=0;c[P.kind]--;spawnCarrier(fp,P.kind,B3D[c.type].wcol);} else {c.spawn=BUILD[c.type].every;} } }
     // ---- Öl-Kette: Olivenhain erntet kontinuierlich -> Ölpresse -> Markt ----
     if(c.type==='olivegrove'&&c.staffed){
-      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest();
       if(c.conv>=11&&(c.olive||0)<8){c.conv=0;c.olive=(c.olive||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.olivegrove.every&&(c.olive||0)>0){ const fp=findPath(x,y,'oilpress');
@@ -265,7 +284,7 @@ function tick(){
         if(fp){c.spawn=0;c.oil--;spawnCarrier(fp,'oil','#a8842a');} else {c.spawn=BUILD.oilpress.every;} } }
     // ---- Wein-Kette: Weinberg erntet kontinuierlich -> Kelterei -> Markt ----
     if(c.type==='vineyard'&&c.staffed){
-      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest();
       if(c.conv>=11&&(c.grape||0)<8){c.conv=0;c.grape=(c.grape||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.vineyard.every&&(c.grape||0)>0){ const fp=findPath(x,y,'winery');
@@ -278,7 +297,7 @@ function tick(){
         if(fp){c.spawn=0;c.wine--;spawnCarrier(fp,'wine','#7a2f3a');} else {c.spawn=BUILD.winery.every;} } }
     // ---- Stoff-Kette: Schafweide liefert kontinuierlich Wolle -> Weberei -> Markt ----
     if(c.type==='pasture'&&c.staffed){
-      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest();
       if(c.conv>=11&&(c.wool||0)<8){c.conv=0;c.wool=(c.wool||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.pasture.every&&(c.wool||0)>0){ const fp=findPath(x,y,'weavery');
@@ -385,7 +404,7 @@ function tick(){
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const h=grid[y][x]; if(h.type!=='house')continue;
     if(h.water>0)h.water--; if(h.taxed>0)h.taxed--;
     // Sorten-Inventare verbrauchen sich einzeln; leere Sorten fallen aus der Vielfalt
-    if(h.fq){ for(const k in h.fq){ if(h.fq[k]>0)h.fq[k]--; if(h.fq[k]<=0)delete h.fq[k]; } }
+    if(h.fq && !(h.granary && (tickCount&1))){ for(const k in h.fq){ if(h.fq[k]>0)h.fq[k]--; if(h.fq[k]<=0)delete h.fq[k]; } }   // Kornspeicher: halber Verbrauch
     if(h.gq){ for(const k in h.gq){ if(h.gq[k]>0)h.gq[k]--; if(h.gq[k]<=0)delete h.gq[k]; } }
     if(h.bath>0)h.bath--; if(h.doctor>0)h.doctor--; if(h.barber>0)h.barber--;   // Hygiene-Abdeckung klingt ab (wie Wasser/Nahrung)
     if(h.entertain>0)h.entertain--;                                              // Unterhaltung klingt ab

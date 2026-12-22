@@ -103,7 +103,7 @@ function updateClouds(dt){
   for(const c of clouds){
     const wk=0.45+ENV.wind*0.75;
     c.gx+=c.speed*dt*wk; c.gy+=c.drift*dt*wk;
-    c.toggle-=dt; if(c.toggle<=0){c.raining=Math.random()<0.4; c.storm=Math.random()<0.35; c.toggle=5+Math.random()*9;}
+    c.toggle-=dt; if(c.toggle<=0){ const pr=ENV.regime==='drought'?0.04:ENV.regime==='wet'?0.7:0.4; c.raining=Math.random()<pr; c.storm=Math.random()<0.35; c.toggle=5+Math.random()*9;}
     if(c.gx>-2&&c.gx<GRID+2&&c.gy>-2&&c.gy<GRID+2) rs+=c.rain;
     const tgt=c.raining?1:0; c.rain+=(tgt-c.rain)*Math.min(1,dt*0.6);   // weich zu/von Regenwolke überblenden
     if(c.gx>GRID+6 || c.gy>GRID+6){const n=makeCloud(false); Object.assign(c,n);}  // recyceln (neue Form)

@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.15.0 Spielinhalt: Spielstand-Export/-Import als Datei (📤/📥), Kornspeicher (halber Nahrungsverbrauch, mildert Dürre), Monumente (Triumphbogen, Ehrensäule), Wetterlagen Dürre/Regenzeit mit Ernte-Folgen, Blitzeinschläge
 //  0.14.0 Stadtleben: Vogelschwärme in V-Formation mit Schatten, Möwen am Wasser, Lastkähne mit Segel, Ochsenkarren für schwere Lasten, Wäsche + Herdrauch an Wohnhäusern
 //  0.13.0 Wasser: wandernde Wellenkämme (windabhängig), Sonnen-/Mondglitzern, pulsierender Uferschaum
 //  0.12.0 Tageszeit (Morgenrot, Abendrot, Nacht mit Fenstern/Fackeln/Laternen, Uhrzeit, 🌗-Schalter), Jahreszeiten-Licht, Morgennebel
@@ -33,7 +34,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.14.0';
+const GAME_VERSION='0.15.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -77,10 +78,11 @@ const BUILD={
   quarry:      {label:'Steinbruch',  glyph:'⛏️', cost:50, every:13, up:2, jobs:2},   // bricht Stein am Fels
   marblequarry:{label:'Marmorbruch', glyph:'🪨', cost:70, every:14, up:2, jobs:2},   // bricht Marmor
   warehouse:   {label:'Lagerhaus',   glyph:'📦', cost:90, up:2, size:2},             // 2×2 Lager (Holz/Stein/Marmor)
+  horreum:     {label:'Kornspeicher', glyph:'🛖', cost:140, up:2},                    // Vorrat: Häuser im Umkreis verbrauchen Nahrung halb so schnell, mildert Dürre
   roadblock:{label:'Sperre',  glyph:'🚧', cost:0,  util:true},   // Straßensperre: Läufer meiden diese Kachel (Steuerung)
   raze:    {label:'Abriss',   glyph:'⛏', cost:0,  util:true},
 };
-const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','raze'];
+const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','horreum','raze'];
 
 const HOUSE=[{pop:1,tax:0},{pop:4,tax:2},{pop:9,tax:5},{pop:16,tax:9},{pop:25,tax:14}];  // lvl3 = Villa (verlangt Keramik) · lvl4 = Palast (verlangt zusätzlich hohe Attraktivität)
 const SERVICE_LIFE=55;
@@ -111,6 +113,9 @@ const YEAR_TICKS=SEASON_TICKS*4;   // 360 Ticks = 1 Jahr (Frühling→Sommer→H
 const SEASON_LEN=SEASON_TICKS;     // Wachstums-/Erntezyklus = Jahreszeit (synchron zum Kalender)
 const HARVEST_TICK=70;      // Zeitpunkt im Zyklus, an dem geerntet wird (Speicher füllt sich)
 const SEASONS=['Frühling','Sommer','Herbst','Winter'];
+const HORREUM_RANGE=6;          // Reichweite des Kornspeichers (Felder)
+// Wetterlage einer Jahreszeit: Dürre (kaum Regen, magere Ernte) oder Regenzeit (reiche Ernte)
+function weatherHarvest(){ const r=(typeof ENV!=='undefined')?ENV.regime:null; return r==='drought'?((typeof anyHorreum!=='undefined'&&anyHorreum)?0.8:0.6):r==='wet'?1.2:1; }
 const SEASON_GLYPH=['🌱','☀️','🍂','❄️'];
 // Effekt-Multiplikatoren je Jahreszeit-Index (0=Frühling … 3=Winter)
 const SEASON_HARVEST=[1.0, 1.3, 1.0, 0.5];   // Ernte-Ertrag (Winter halbiert, Sommer üppig)
@@ -326,11 +331,13 @@ ORDER.splice(ORDER.indexOf('raze'), 0, ...Object.keys(EDUCATION));
 const DECO = {
   garden: { label:'Garten',   glyph:'🌳', desire:3, range:2, cost:18, up:0 }, // kleiner Schönheitsspender, günstig
   statue: { label:'Skulpturen', glyph:'🗿', desire:7, range:3, cost:45, up:1 }, // starker Schönheitsspender; beim Bau zufällige Variante (Statue/Reiter/Säule/Obelisk/Büste)
+  arch:   { label:'Triumphbogen', glyph:'🏛', desire:12, range:5, cost:320, up:3, monument:true }, // Monument: großer Prestigebau
+  column: { label:'Ehrensäule',   glyph:'🗼', desire:15, range:6, cost:480, up:3, monument:true }, // Monument: Säule mit Spiralfries
 };
 Object.keys(DECO).forEach(k=>{
   const g=DECO[k];
   // KEIN service/jobs/wcol -> reines Schmuckfeld (kein Spawner, kein Personal)
-  BUILD[k] = { label:g.label, glyph:g.glyph, cost:g.cost, up:g.up, deco:true, desire:g.desire, range:g.range };
+  BUILD[k] = { label:g.label, glyph:g.glyph, cost:g.cost, up:g.up, deco:true, desire:g.desire, range:g.range, monument:!!g.monument };
 });
 // Schmuckbauten im Baumenü vor 'Abriss' einsortieren
 ORDER.splice(ORDER.indexOf('raze'), 0, ...Object.keys(DECO));

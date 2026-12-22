@@ -8,7 +8,7 @@ let workersFree=0, workersTotal=0;   // globale Arbeitskräfte
 let selectedTile=null;       // {x,y} des im Info-Panel angezeigten Gebäudes
 let animT=0; const clouds=[];   // Wetter-Animation
 // Umwelt: Wind (0..1.4), Nässe, Regen-/Schneemenge, Blitz, Tageszeit, Nebel, Licht – wird je Frame in weather.js/atmos.js gepflegt
-const ENV={wind:0.6, wet:0, rainAmt:0, snow:0, flash:0, bolt:null, nextBolt:6, day:0.32, dayOn:true, night:0, daylight:1, golden:0, fog:0, rainLog:0, rainLogN:0, drought:0};
+const ENV={wind:0.6, wet:0, rainAmt:0, snow:0, flash:0, bolt:null, nextBolt:6, day:0.32, dayOn:true, night:0, daylight:1, golden:0, fog:0, rainLog:0, rainLogN:0, drought:0, regime:null};
 const floaters=[];              // schwebende Feedback-Texte (+Denar)
 const sheep=[]; const birds=[]; let herdAnchor=null;   // Tierwelt
 function blankTile(){return {type:'empty',terr:'grass',lvl:0,water:0,food:0,taxed:0,goods:0,res:0,decay:0,spawn:0,wood:0,stone:0,marble:0,iron:0};}

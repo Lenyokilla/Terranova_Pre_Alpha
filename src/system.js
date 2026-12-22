@@ -10,7 +10,7 @@ function hasSave(){ try{return !!localStorage.getItem(SAVE_KEY);}catch(e){return
 function saveGame(silent){
   try{
     const data={ v:1, grid:GRID, money, pop, tickCount, won, lost,
-      cam:{x:cam.x,y:cam.y,scale:cam.scale}, tiles:grid };
+      cam:{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day}, tiles:grid };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     if(!silent)flash('Spiel gespeichert ✓');
     return true;
@@ -30,6 +30,8 @@ function loadGame(silent){
     walkers=[];                                   // Läufer entstehen neu
     if(typeof units!=='undefined')units=[]; if(typeof selectedUnit!=='undefined')selectedUnit=null;   // Kohorten neu aufstellen
     if(d.cam){ cam.x=d.cam.x; cam.y=d.cam.y; cam.scale=d.cam.scale; }
+    if(d.env){ ENV.regime=d.env.regime||null; if(typeof d.env.day==='number') ENV.day=d.env.day; }
+    if(typeof initAllWildlife==='function') try{ initAllWildlife(); }catch(e){}
     closePanel();
     updateHUD();
     if(!silent)flash('Spiel geladen ✓');
@@ -37,6 +39,37 @@ function loadGame(silent){
   }catch(e){ if(!silent)flash('Laden fehlgeschlagen'); return false; }
 }
 
+// ---- Spielstand exportieren / importieren (Datei) – z.B. um ihn in eine andere App/ein anderes Gerät zu übertragen ----
+function exportGame(){
+  saveGame(true);
+  let raw; try{ raw=localStorage.getItem(SAVE_KEY); }catch(e){}
+  if(!raw){ flash('Kein Spielstand zum Exportieren'); return; }
+  const yr=Math.floor(tickCount/YEAR_TICKS)+1, name='terranova-jahr'+yr+'-'+new Date().toISOString().slice(0,10)+'.json';
+  const blob=new Blob([raw],{type:'application/json'});
+  try{
+    const file=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:'TERRANOVA Spielstand'}).then(()=>flash('Spielstand exportiert ✓')).catch(()=>{});
+      return; }
+  }catch(e){}
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+  flash('Spielstand als Datei gespeichert ✓');
+}
+function importGame(){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,.txt,application/json,text/plain';
+  inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(!f) return;
+    const rd=new FileReader();
+    rd.onload=()=>{ try{
+        const d=JSON.parse(rd.result);
+        if(!d||!d.tiles||d.grid!==GRID){ flash('Diese Datei ist kein passender Spielstand'); return; }
+        if(!confirm('Spielstand aus der Datei laden? Der aktuelle Stand wird ersetzt.')) return;
+        localStorage.setItem(SAVE_KEY, JSON.stringify(d));
+        loadGame(false); if(typeof centerCam==='function'&&!d.cam) centerCam();
+      }catch(e){ flash('Datei konnte nicht gelesen werden'); } };
+    rd.readAsText(f); };
+  inp.click();
+}
 function newGame(){
   if(!confirm('Neue Karte starten? Der aktuelle Aufbau geht verloren.'))return;
   money=START_MONEY; pop=0; won=false; lost=false; tickCount=0; walkers=[]; tool='hand';
@@ -148,6 +181,18 @@ function describeTile(x,y){
       {k:'Reichweite', v:g.range+' Felder (nach außen abnehmend)'},
       {k:'Personal', v:'keines — wirkt sofort, auch ohne Straße'},
     ], warns:['Industrie & Lager in der Nähe mindern die Wirkung — Wohngegend und Produktion trennen.']};
+  }
+  if(t.type==='horreum'){
+    let n=0; for(let yy=Math.max(0,y-HORREUM_RANGE);yy<=Math.min(GRID-1,y+HORREUM_RANGE);yy++)for(let xx=Math.max(0,x-HORREUM_RANGE);xx<=Math.min(GRID-1,x+HORREUM_RANGE);xx++) if(grid[yy][xx].type==='house') n++;
+    const rg=ENV.regime==='drought'?'Dürre (Ernte 80 % statt 60 %)':ENV.regime==='wet'?'Regenzeit (reiche Ernte)':'normal';
+    return {glyph:'🛖', title:'Kornspeicher (Horreum)', rows:[
+      {k:'Funktion', v:'Vorratslager für die Nachbarschaft'},
+      {k:'Wirkung', v:'Häuser im Umkreis verbrauchen Nahrung nur halb so schnell'},
+      {k:'Reichweite', v:HORREUM_RANGE+' Felder'},
+      {k:'Versorgte Häuser', v:String(n), cls:n?'ok':''},
+      {k:'Bei Dürre', v:'mildert Ernteausfälle in der ganzen Stadt'},
+      {k:'Wetterlage', v:rg},
+    ], warns:n?[]:['Noch keine Wohnhäuser im Umkreis.']};
   }
   if(t.type==='well'){
     return {glyph:'💧', title:'Brunnen', rows:[
@@ -505,6 +550,11 @@ function initSystemUI(){
   if(sv)sv.onclick=()=>saveGame(false);
   if(ld)ld.onclick=()=>loadGame(false);
   if(nw)nw.onclick=()=>newGame();
+  const sys=document.getElementById('sys');
+  if(sys&&!document.getElementById('bExport')){
+    const ex=document.createElement('button'); ex.id='bExport'; ex.title='Spielstand exportieren (Datei)'; ex.textContent='📤'; ex.onclick=()=>exportGame();
+    const im=document.createElement('button'); im.id='bImport'; im.title='Spielstand importieren (Datei)'; im.textContent='📥'; im.onclick=()=>importGame();
+    nw&&nw.nextSibling ? (sys.insertBefore(im,nw.nextSibling), sys.insertBefore(ex,im)) : (sys.appendChild(ex), sys.appendChild(im)); }
 
   document.querySelectorAll('#speed button').forEach(b=>{
     b.onclick=()=>setSpeed(+b.dataset.sp);
