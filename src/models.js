@@ -242,6 +242,126 @@ function drawTholos(gx, gy, baseLift, kind) {
   return A.done(t.y - 6 * s);
 }
 
+// ===== Tempel: jede Gottheit mit eigener Bauform (Dachfarbe/Akzent weiter aus GODS) =====
+function drawTemple(gx, gy, baseLift, kind) {
+  const f = { temple_venus: drawTholos, temple_jupiter: drawTempleJupiter, temple_juno: drawTempleJuno, temple_minerva: drawTempleMinerva, temple_mars: drawTempleMars, temple_neptune: drawTempleNeptune }[kind] || drawTempleJupiter;
+  return f(gx, gy, baseLift, kind);
+}
+// Opferaltar mit Flamme
+function templeAltar(A, u, v, seed) { const { s, P } = A; A.box(u - 0.045, v - 0.045, u + 0.045, v + 0.045, 0, 5, '#e0d4b8'); const p = P(u, v, 5);
+  ctx.fillStyle = 'rgba(255,170,60,' + (0.65 + 0.3 * Math.sin(animT * 7 + seed)).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.6 * s, 1.5 * s, 2.3 * s, 0, 0, 7); ctx.fill(); if (!SILH) steam(p.x, p.y - 3 * s, s * 0.5, seed); }
+// Giebelfeld (Tympanon) mit Relieffiguren auf der SE-Front
+function tympanon(A, u, v0, v1, h, rise, back) { const { s, P } = A, m = (v0 + v1) / 2, w = (v1 - v0) * 0.36;
+  ctx.fillStyle = back; poly([P(u, m + w, h + rise * 0.12), P(u, m - w, h + rise * 0.12), P(u, m, h + rise * 0.82)]);
+  ctx.fillStyle = '#f6f0e2'; for (const [d, k] of [[-0.6, 0.22], [-0.3, 0.38], [0, 0.6], [0.3, 0.38], [0.6, 0.22]]) { const p = P(u, m + w * d, h + rise * 0.13); ctx.fillRect(p.x - 0.8 * s, p.y - rise * k * s, 1.6 * s, rise * k * s); } }
+
+// Jupiter: Kapitolstempel – sehr hohes Podium, breite Freitreppe, drei Portale, goldenes Dach mit Quadriga
+function drawTempleJupiter(gx, gy, baseLift, kind) {
+  const A = _arch(gx, gy, baseLift), { s, P } = A, g = GODS[kind] || GODS.temple_jupiter, M = MARBLE; _groundShadow(gx, gy, baseLift, 0.49);
+  A.hall(0.03, 0.03, 0.72, 0.97, 0, 15, '#dccfae', { rows: 3 });
+  for (let i = 0; i < 8; i++) A.box(0.72, 0.16, 1.0 - i * 0.035, 0.84, i * 1.875, (i + 1) * 1.875, '#ebe1c8');
+  A.box(0.72, 0.03, 0.96, 0.15, 0, 15, '#dccfae');
+  const c = A.hall(0.08, 0.1, 0.5, 0.9, 15, 40, '#e8dcc0', { rows: 5, noTop: true });
+  for (const v of [0.08, 0.4, 0.72]) A.patch(c.se, v, v + 0.2, 0, v === 0.4 ? 0.74 : 0.6, '#3a2618');
+  for (const u of [0.1, 0.26, 0.42]) A.col(u, 0.95, 15, 40, '#f6f0e2', 2.8);
+  for (const v of [0.06, 0.24, 0.41, 0.59, 0.76, 0.95]) A.col(0.67, v, 15, 40, '#f6f0e2', 3);
+  A.box(0.04, 0.03, 0.72, 0.98, 40, 44, M); A.gable(0.04, 0.03, 0.72, 0.98, 44, 15, 'u', g.roof, { wall: M, vent: false, over: 0.02, end: 0.02 }); tympanon(A, 0.745, 0.03, 0.98, 44, 15, '#7a4a2a');
+  A.box(0.72, 0.85, 0.96, 0.97, 0, 15, '#dccfae');
+  for (const v of [0.09, 0.91]) { const p = P(0.86, v, 15); marbleFigure(p.x, p.y, s * 0.9, 'god', gx); }
+  // goldene Quadriga auf dem First
+  A.box(0.52, 0.41, 0.73, 0.6, 56, 60.5, '#e8dcc0'); const q = P(0.62, 0.505, 60.5); for (let i = 0; i < 4; i++) { const x = q.x + (i * 1.5 - 0.6) * s, y = q.y + (2.6 - i * 0.8) * s; ctx.strokeStyle = '#8a6418'; ctx.lineWidth = Math.max(0.7, 0.7 * s);
+    ctx.beginPath(); ctx.moveTo(x - 1 * s, y - 2.5 * s); ctx.lineTo(x - 1.4 * s, y); ctx.moveTo(x + 1.2 * s, y - 2.5 * s); ctx.lineTo(x + 2.4 * s, y - 0.6 * s); ctx.stroke();
+    ctx.fillStyle = i % 2 ? '#c8962c' : '#edc65a'; ctx.beginPath(); ctx.ellipse(x, y - 3.4 * s, 2.3 * s, 1.3 * s, 0.2, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(x + 2.2 * s, y - 5.2 * s, 0.9 * s, 1.7 * s, 0.5, 0, 7); ctx.fill(); }
+  ctx.fillStyle = '#d8a83a'; ctx.fillRect(q.x - 6.5 * s, q.y - 4 * s, 4 * s, 4 * s); ctx.fillStyle = '#f2d27a'; ctx.fillRect(q.x - 5.4 * s, q.y - 9 * s, 1.9 * s, 5 * s); ctx.beginPath(); ctx.arc(q.x - 4.5 * s, q.y - 10.2 * s, 1.3 * s, 0, 7); ctx.fill();
+  templeAltar(A, 1.05, 0.5, gx + gy); A.man(1.04, 0.7, 1, g.accent, 'stand', true);
+  return A.done(q.y - 11 * s);
+}
+// Juno: gewölbtes Heiligtum mit runder Apsis und Bogenvorhalle in einem Pfauengarten
+function drawTempleJuno(gx, gy, baseLift, kind) {
+  const A = _arch(gx, gy, baseLift), { s, P } = A, g = GODS[kind], W = '#efe3cc'; _groundShadow(gx, gy, baseLift, 0.47);
+  A.floor(0.02, 0.02, 0.98, 0.98, '#8fa65a'); A.floor(0.6, 0.38, 0.98, 0.56, '#dccfae');
+  A.box(0.08, 0.1, 0.76, 0.8, 0, 3, '#e3d8bf');
+  A.drum(0.2, 0.45, 0.24, 3, 21, W); A.dome(0.2, 0.45, 0.24, 21, 13, g.roof, { ribs: true });
+  const b = A.hall(0.24, 0.16, 0.62, 0.74, 3, 23, W, { rows: 0 }); for (const u of [0.12, 0.42, 0.72]) A.patch(b.sw, u, u + 0.16, 0.3, 0.75, '#3b5a5c');
+  for (const f of [b.sw, b.se]) A.patch(f, 0, 1, 0.88, 1, shade(g.roof, f === b.sw ? 0.1 : -0.2)); A.patch(b.se, 0.34, 0.66, 0, 0.7, '#33261c');
+  const top = A.vault(0.24, 0.16, 0.62, 0.74, 23, 17, 'u', g.roof, W);
+  for (const v of [0.18, 0.36, 0.54, 0.72]) A.col(0.74, v, 3, 18, '#f8f3e8', 2.6);
+  A.box(0.6, 0.14, 0.77, 0.76, 18, 21, '#f6efe0');
+  { const p = P(0.69, 0.45, 21); marbleFigure(p.x, p.y, s * 1.05, 'god', gx); }
+  // Granatapfelbüsche und Pfauen (der vordere schlägt ab und zu ein Rad)
+  for (const [u, v] of [[0.12, 0.9], [0.32, 0.92], [0.9, 0.14], [0.9, 0.3]]) { const p = P(u, v, 0); ctx.fillStyle = '#47732f'; ctx.beginPath(); ctx.arc(p.x, p.y - 3 * s, 3.4 * s, 0, 7); ctx.fill(); ctx.fillStyle = '#6a9a42'; ctx.beginPath(); ctx.arc(p.x - 1 * s, p.y - 4 * s, 2.1 * s, 0, 7); ctx.fill(); ctx.fillStyle = '#c23a34'; for (const [x, y] of [[-1.5, 2], [1.3, 3.4], [0.2, 5]]) { ctx.beginPath(); ctx.arc(p.x + x * s, p.y - y * s, 0.7 * s, 0, 7); ctx.fill(); } }
+  for (const [u, v, k] of [[0.88, 0.76, 1], [0.56, 0.93, 0]]) { const p = P(u, v, 0), open = k ? Math.max(0, Math.min(1, Math.sin(animT * 0.35 + gx) * 2 + 0.6)) : 0;
+    if (open > 0.05) { for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.5 + (i / 10 - 0.5) * open), x = p.x + Math.cos(a) * 7.5 * s, y = p.y - 2.5 * s - Math.sin(a) * 7.5 * s; A.line({ x: p.x, y: p.y - 2.5 * s }, { x, y }, i % 2 ? '#2f8f6e' : '#3fa67c', 1.7); ctx.fillStyle = '#2a55a0'; ctx.beginPath(); ctx.arc(x, y, 0.9 * s, 0, 7); ctx.fill(); } }
+    else A.line({ x: p.x, y: p.y - 2.5 * s }, { x: p.x - 7 * s, y: p.y - 0.5 * s }, '#2f8f6e', 1.8);
+    ctx.fillStyle = '#2456a8'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 2.4 * s, 1.9 * s, 1.4 * s, -0.3, 0, 7); ctx.fill(); A.line({ x: p.x + 1 * s, y: p.y - 3 * s }, { x: p.x + 1.7 * s, y: p.y - 6 * s }, '#2456a8', 1.1); ctx.beginPath(); ctx.arc(p.x + 1.8 * s, p.y - 6.2 * s, 0.9 * s, 0, 7); ctx.fill(); }
+  A.man(0.9, 0.56, 1, g.accent, 'stand', true); templeAltar(A, 0.95, 0.44, gx);
+  return A.done(Math.min(top, P(0.69, 0.45, 32).y));
+}
+// Minerva: breit gelagerter dorischer Ringhallentempel, davor Kolossalstatue mit Speer und Ölbäume
+function drawTempleMinerva(gx, gy, baseLift, kind) {
+  const A = _arch(gx, gy, baseLift), { s, P } = A, g = GODS[kind], M = '#ece0c4'; _groundShadow(gx, gy, baseLift, 0.48);
+  A.floor(0.02, 0.02, 0.98, 0.98, '#b7ac74');
+  for (let i = 0; i < 3; i++) A.box(0.02 + i * 0.02, 0.03 + i * 0.02, 0.98 - i * 0.02, 0.64 - i * 0.02, i * 1.8, (i + 1) * 1.8, '#ddd0b0');
+  const c = A.hall(0.2, 0.18, 0.8, 0.5, 5.4, 21, '#d9c9a4', { rows: 3, noTop: true }); A.patch(c.se, 0.28, 0.72, 0, 0.8, '#33281c');
+  for (let i = 0; i < 9; i++) A.col(0.1 + i * 0.1, 0.57, 5.4, 21, M, 2.9);
+  for (const v of [0.57, 0.44, 0.31, 0.18, 0.1]) A.col(0.9, v, 5.4, 21, M, 2.9);
+  const e = A.box(0.06, 0.06, 0.94, 0.61, 21, 25.5, M);
+  for (let i = 0; i < 12; i++) A.patch(e.sw, 0.02 + i / 12, 0.055 + i / 12, 0.25, 0.9, i % 2 ? '#5c6a8c' : '#a5533c'); for (let i = 0; i < 7; i++) A.patch(e.se, 0.03 + i / 7, 0.09 + i / 7, 0.25, 0.9, i % 2 ? '#4a5674' : '#84402e');
+  const top = A.gable(0.06, 0.06, 0.94, 0.61, 25.5, 9, 'u', g.roof, { wall: M, vent: false, over: 0.02, end: 0.02 }); tympanon(A, 0.965, 0.06, 0.61, 25.5, 9, '#4f5e84');
+  for (const [u, v, k] of [[0.14, 0.82, 0.95], [0.86, 0.86, 0.85]]) { const p = P(u, v, 0); drawOliveTree(p.x, p.y, s * k, gx + u * 9); }
+  // Minerva: Bronze auf Marmorsockel, Helm mit Busch, Speer und Schild
+  A.box(0.44, 0.76, 0.6, 0.92, 0, 7, '#e6dcc4'); { const p = P(0.52, 0.84, 7), B = '#c59a48', D = '#8a672a'; ctx.fillStyle = B; poly([{ x: p.x - 3 * s, y: p.y }, { x: p.x + 3 * s, y: p.y }, { x: p.x + 1.9 * s, y: p.y - 13 * s }, { x: p.x - 1.9 * s, y: p.y - 13 * s }]);
+    ctx.fillStyle = D; poly([{ x: p.x + 0.6 * s, y: p.y }, { x: p.x + 3 * s, y: p.y }, { x: p.x + 1.9 * s, y: p.y - 13 * s }, { x: p.x + 0.4 * s, y: p.y - 13 * s }]); A.line({ x: p.x - 1 * s, y: p.y - 1 * s }, { x: p.x - 0.6 * s, y: p.y - 9 * s }, D, 0.6);
+    ctx.fillStyle = '#e0b866'; ctx.beginPath(); ctx.arc(p.x, p.y - 15 * s, 1.8 * s, 0, 7); ctx.fill(); ctx.fillStyle = D; ctx.beginPath(); ctx.arc(p.x, p.y - 15.6 * s, 2 * s, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#a23a2c'; ctx.lineWidth = Math.max(1, 1.3 * s); ctx.beginPath(); ctx.arc(p.x + 0.4 * s, p.y - 15.4 * s, 3 * s, Math.PI * 1.1, Math.PI * 1.95); ctx.stroke();
+    A.line({ x: p.x - 1.6 * s, y: p.y - 12 * s }, { x: p.x - 4.6 * s, y: p.y - 13.5 * s }, B, 1.3); A.line({ x: p.x - 4.8 * s, y: p.y }, { x: p.x - 4.8 * s, y: p.y - 23 * s }, '#6a4828', 0.9); ctx.fillStyle = '#e8e4d4'; poly([{ x: p.x - 5.8 * s, y: p.y - 22.5 * s }, { x: p.x - 3.8 * s, y: p.y - 22.5 * s }, { x: p.x - 4.8 * s, y: p.y - 26.5 * s }]);
+    ctx.fillStyle = g.roof; ctx.beginPath(); ctx.ellipse(p.x + 3.6 * s, p.y - 4.6 * s, 2.7 * s, 3.9 * s, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#e0b866'; ctx.lineWidth = Math.max(0.8, 0.8 * s); ctx.stroke(); ctx.fillStyle = '#e0b866'; ctx.beginPath(); ctx.arc(p.x + 3.6 * s, p.y - 4.6 * s, 1.1 * s, 0, 7); ctx.fill(); }
+  A.man(0.34, 0.94, 1, g.accent, 'stand', true); templeAltar(A, 0.7, 0.84, gx);
+  return A.done(top);
+}
+// Mars: wehrhaftes Heiligtum – hohe Brandmauer mit Zinnen, zwei Türme mit Feldzeichen, Waffentrophäe
+function drawTempleMars(gx, gy, baseLift, kind) {
+  const A = _arch(gx, gy, baseLift), { s, P } = A, g = GODS[kind], W = '#b58a70', T = '#a87860'; _groundShadow(gx, gy, baseLift, 0.48);
+  A.floor(0.02, 0.02, 0.98, 0.98, '#b79f7c');
+  const merl = (u0, v0, u1, v1, h) => { const n = 3; for (let i = 0; i < n; i++) A.box(u0 + (u1 - u0) * i / n, v0, u0 + (u1 - u0) * (i + 0.55) / n, v0 + 0.05, h, h + 4, T); for (let i = 0; i < n; i++) { A.box(u0, v0 + (v1 - v0) * i / n, u0 + 0.05, v0 + (v1 - v0) * (i + 0.55) / n, h, h + 4, T); A.box(u1 - 0.05, v0 + (v1 - v0) * i / n, u1, v0 + (v1 - v0) * (i + 0.55) / n, h, h + 4, T); } for (let i = 0; i < n; i++) A.box(u0 + (u1 - u0) * i / n, v1 - 0.05, u0 + (u1 - u0) * (i + 0.55) / n, v1, h, h + 4, T); };
+  const banner = (f) => { A.patch(f, 0.3, 0.7, 0.34, 0.8, shade('#a02a22', f.k)); A.patch(f, 0.42, 0.58, 0.5, 0.66, shade('#e0b04a', f.k)); };
+  const tower = (v0, v1) => { const b = A.hall(0.5, v0, 0.8, v1, 0, 38, T, { rows: 8 }); b.sw.k = 0; b.se.k = -0.18; banner(b.sw); banner(b.se); merl(0.5, v0, 0.8, v1, 38);
+    const p = P(0.65, (v0 + v1) / 2, 38); A.line(p, { x: p.x, y: p.y - 15 * s }, '#6a4828', 1); ctx.fillStyle = '#e0b04a'; ctx.beginPath(); ctx.arc(p.x, p.y - 16 * s, 1.5 * s, 0, 7); ctx.fill(); const w = Math.sin(animT * 2.6 + v0 * 9 + gx) * s; ctx.fillStyle = '#b0302a'; poly([{ x: p.x, y: p.y - 14.5 * s }, { x: p.x + 7 * s, y: p.y - 13.5 * s + w }, { x: p.x + 7 * s, y: p.y - 8 * s + w }, { x: p.x, y: p.y - 9 * s }]); };
+  const back = A.hall(0.03, 0.04, 0.12, 0.96, 0, 37, T, { rows: 7 }); for (let i = 0; i < 6; i++) A.box(0.03, 0.04 + i * 0.16, 0.12, 0.13 + i * 0.16, 37, 41, T);
+  tower(0.04, 0.32);
+  const c = A.hall(0.12, 0.2, 0.62, 0.8, 0, 26, W, { rows: 5 }); const top = A.gable(0.12, 0.2, 0.62, 0.8, 26, 11, 'u', g.roof, { wall: W, vent: false, over: 0.02 }); tympanon(A, 0.655, 0.2, 0.8, 26, 11, '#5a1f18');
+  A.patch(c.sw, 0.2, 0.3, 0.45, 0.8, '#2a1a14');
+  // Vorhof zwischen den Türmen: Treppe, Bronzeportal, ewiges Feuer
+  for (let i = 0; i < 3; i++) A.box(0.62, 0.32, 0.84 - i * 0.06, 0.7, i * 1.5, i * 1.5 + 1.5, '#cdb79a');
+  { const q = (v, z) => P(0.62, v, z); ctx.fillStyle = '#4a2a1c'; poly([q(0.6, 4.5), q(0.4, 4.5), q(0.4, 20), q(0.6, 20)]); ctx.fillStyle = '#b8863a'; for (const v of [0.45, 0.55]) for (const z of [8, 12, 16]) { const p = q(v, z); ctx.beginPath(); ctx.arc(p.x, p.y, 0.9 * s, 0, 7); ctx.fill(); } }
+  for (const v of [0.36, 0.66]) A.col(0.71, v, 4.5, 22, '#e2d2b8', 2.8); A.box(0.62, 0.32, 0.75, 0.7, 22, 25, '#e2d2b8');
+  tower(0.68, 0.96);
+  // Tropaion: Rüstung, Helm und Schilde auf einem Pfahl
+  { const p = P(0.94, 0.78, 0); A.line(p, { x: p.x, y: p.y - 17 * s }, '#6a4828', 1.4); A.line({ x: p.x - 5 * s, y: p.y - 12 * s }, { x: p.x + 5 * s, y: p.y - 12 * s }, '#6a4828', 1.2); ctx.fillStyle = '#c99a44'; ctx.fillRect(p.x - 2.4 * s, p.y - 13 * s, 4.8 * s, 6 * s); ctx.fillStyle = '#d8b05a'; ctx.beginPath(); ctx.arc(p.x, p.y - 16 * s, 2 * s, 0, 7); ctx.fill(); A.line({ x: p.x - 2 * s, y: p.y - 18.6 * s }, { x: p.x + 2 * s, y: p.y - 18.6 * s }, '#b0302a', 1.5); for (const d of [-5, 5]) { ctx.fillStyle = '#a02a22'; ctx.beginPath(); ctx.ellipse(p.x + d * s, p.y - 9.6 * s, 2 * s, 3 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#e0b04a'; ctx.beginPath(); ctx.arc(p.x + d * s, p.y - 9.6 * s, 0.8 * s, 0, 7); ctx.fill(); } }
+  templeAltar(A, 0.93, 0.5, gx); A.man(0.94, 0.3, 1, g.accent, 'stand', true);
+  return A.done(P(0.65, 0.18, 54).y);
+}
+// Neptun: dachloses Wasserheiligtum – Säulenkranz um ein Becken, darin der Gott mit Dreizack und Fontänen
+function drawTempleNeptune(gx, gy, baseLift, kind) {
+  const A = _arch(gx, gy, baseLift), { s, P } = A, g = GODS[kind], M = '#eee8da'; _groundShadow(gx, gy, baseLift, 0.48);
+  for (let i = 0; i < 3; i++) A.box(0.02 + i * 0.025, 0.02 + i * 0.025, 0.98 - i * 0.025, 0.98 - i * 0.025, i * 2, i * 2 + 2, '#ddd6c4');
+  const beam = (u0, v0, u1, v1) => { A.box(u0, v0, u1, v1, 27, 31, M); A.box(u0 - 0.01, v0 - 0.01, u1 + 0.01, v1 + 0.01, 31, 33, g.roof); }, pos = [0.12, 0.31, 0.5, 0.69, 0.88];
+  for (const u of pos) A.col(u, 0.12, 6, 27, M, 2.8); for (const v of pos.slice(1)) A.col(0.12, v, 6, 27, M, 2.8);
+  beam(0.08, 0.08, 0.92, 0.16); beam(0.08, 0.16, 0.16, 0.92);
+  // Becken
+  A.box(0.22, 0.22, 0.8, 0.8, 6, 8.5, '#e6e0d0'); const w = [P(0.26, 0.26, 7.6), P(0.76, 0.26, 7.6), P(0.76, 0.76, 7.6), P(0.26, 0.76, 7.6)]; ctx.fillStyle = A.win > 0.6 ? '#a9cfe0' : '#3f8db4'; poly(w);
+  ctx.save(); ctx.beginPath(); w.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.clip(); const m = P(0.51, 0.51, 7.6); ctx.lineWidth = Math.max(0.6, 0.6 * s);
+  for (let i = 0; i < 3; i++) { const t = (animT * 0.28 + i / 3) % 1; ctx.strokeStyle = 'rgba(225,245,255,' + (0.6 * (1 - t)).toFixed(2) + ')'; ctx.beginPath(); ctx.ellipse(m.x, m.y, (4 + t * 14) * s, (2 + t * 7) * s, 0, 0, 7); ctx.stroke(); } ctx.restore();
+  A.box(0.44, 0.44, 0.58, 0.58, 7.6, 13, '#8f9a94');
+  { const p = P(0.51, 0.51, 13), B = '#5fa090', D = '#3a7064'; ctx.fillStyle = B; poly([{ x: p.x - 2.8 * s, y: p.y }, { x: p.x + 2.8 * s, y: p.y }, { x: p.x + 2.4 * s, y: p.y - 14 * s }, { x: p.x - 2.4 * s, y: p.y - 14 * s }]); ctx.fillStyle = D; poly([{ x: p.x + 0.7 * s, y: p.y }, { x: p.x + 2.8 * s, y: p.y }, { x: p.x + 2.4 * s, y: p.y - 14 * s }, { x: p.x + 0.7 * s, y: p.y - 14 * s }]);
+    ctx.fillStyle = B; ctx.beginPath(); ctx.arc(p.x, p.y - 16.4 * s, 2.1 * s, 0, 7); ctx.fill(); ctx.fillStyle = D; ctx.beginPath(); ctx.arc(p.x, p.y - 15.4 * s, 1.7 * s, 0, Math.PI); ctx.fill(); A.line({ x: p.x + 2 * s, y: p.y - 13 * s }, { x: p.x + 6 * s, y: p.y - 15 * s }, B, 1.5);
+    const x = p.x + 6 * s, y = p.y - 27 * s, G = '#d8b45a'; A.line({ x, y: p.y - 1 * s }, { x, y }, G, 1.1); A.line({ x: x - 2.4 * s, y: y + 3 * s }, { x: x + 2.4 * s, y: y + 3 * s }, G, 1); for (const d of [-2.4, 0, 2.4]) A.line({ x: x + d * s, y: y + 3 * s }, { x: x + d * s, y: y - 1.6 * s }, G, 1); }
+  if (A.win < 0.6) { ctx.lineCap = 'round'; for (const [u, v] of [[0.32, 0.51], [0.51, 0.32], [0.7, 0.51], [0.51, 0.7]]) { const a = P(u, v, 7.6), b = lerp(a, m, 0.6), k = 9 + Math.sin(animT * 2.4 + u * 8); ctx.strokeStyle = 'rgba(222,242,252,.85)'; ctx.lineWidth = Math.max(0.8, 0.9 * s); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - k * s, b.x, b.y); ctx.stroke(); } ctx.lineCap = 'butt'; }
+  // vordere Säulen: frei stehend, damit das Becken sichtbar bleibt
+  for (const [u, v] of [[0.88, 0.31], [0.31, 0.88]]) { A.col(u, v, 6, 27, M, 2.8); const p = P(u, v, 27); ctx.fillStyle = g.roof; ctx.beginPath(); ctx.ellipse(p.x, p.y - 1.6 * s, 2.6 * s, 1.7 * s, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#d8b45a'; ctx.beginPath(); ctx.arc(p.x, p.y - 4 * s, 1.3 * s, 0, 7); ctx.fill(); }
+  templeAltar(A, 1.04, 0.62, gx); A.man(1.03, 0.42, 1, g.accent, 'stand', true);
+  return A.done(P(0.51, 0.51, 42).y);
+}
+
 // Feuerwache: hoher Wachturm neben niedriger Gerätehalle mit zwei Toren
 function drawFirehouse(gx, gy, baseLift) {
   const A = _arch(gx, gy, baseLift), { s, P } = A, W = '#c3a88a'; _groundShadow(gx, gy, baseLift, 0.45);
