@@ -6,6 +6,12 @@ if(hasSave()) _loaded=loadGame(true);
 if(!_loaded) generateTerrain();
 resize();
 if(!_loaded) centerCam();
+// Zeichenfläche immer an die echte Größe des Spielfelds anpassen: ändert sich die Höhe von
+// Kopfzeile/Bauleiste (Webfont lädt nach, Jahresanzeige bricht um, Drehen), wäre das Bild
+// sonst verzerrt und Antippen träfe das falsche Feld.
+if('ResizeObserver' in window){ new ResizeObserver(()=>resize()).observe(cv.parentElement); }
+if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(()=>resize()).catch(()=>{}); }
+window.addEventListener('orientationchange',()=>setTimeout(resize,250));
 updateHUD(); initClouds(); initAllWildlife();
 initSystemUI(); startTicks(); requestAnimationFrame(loop);
 setTimeout(()=>flash(_loaded
