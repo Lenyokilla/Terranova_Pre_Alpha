@@ -1704,24 +1704,6 @@ function drawVenue(gx, gy, baseLift, kind) {
     { const tile = grid[gy] && grid[gy][gx], ph = animT * 3 + gx;                                   // Schauspieler mit Masken
       if (tile && tile.staffed) { const o = raise(P(0.5, 0.40), 1.5);
         actor(o.x - 6 * s, o.y, s, '#7a5aa0', ph); actor(o.x + 1 * s, o.y - 1.5 * s, s, '#c8423a', ph + 2); actor(o.x + 7 * s, o.y + 0.5 * s, s, '#e0b23a', ph + 4); } }
-    { // Velarium des Theaters: Segelbahnen zwischen Mastkranz (Außenbogen) und Innensaum, Orchestra bleibt frei
-      const clock = animT, off = ((gx * 7 + gy * 13) % 19), T = 24, ph = ((((clock + off) % T) + T) % T) / T;
-      const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
-      const vel = ph < 0.40 ? 0 : ph < 0.50 ? sm((ph - 0.40) / 0.10) : ph < 0.80 ? 1 : ph < 0.90 ? 1 - sm((ph - 0.80) / 0.10) : 0;
-      const nM = 12, mastAt = t => arc(rOut, t, seatTop);
-      const rInV = rOut - (rOut - 0.24) * vel, inner = t => arc(rInV, t, seatTop - 3 * vel);
-      if (vel > 0.001) for (let k = 0; k < nM; k++) { const t0 = k / nM, t1 = (k + 1) / nM;
-        ctx.fillStyle = (k % 2) ? 'rgba(178,58,44,0.60)' : 'rgba(150,42,34,0.60)'; poly([mastAt(t0), mastAt(t1), inner(t1), inner(t0)]); }
-      const rRing = vel > 0.001 ? rInV : 0.21, ringP = t => arc(rRing, t, seatTop - 2 - 3 * vel);
-      ctx.strokeStyle = 'rgba(70,48,28,.55)'; ctx.lineWidth = Math.max(0.6, 0.5 * s);
-      for (let k = 0; k <= nM; k++) { const t = k / nM, b = mastAt(t), tip = { x: b.x, y: b.y - 6 * s }, e = ringP(t);
-        ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.quadraticCurveTo((tip.x + e.x) / 2, (tip.y + e.y) / 2 + (2.5 + 2 * (1 - vel)) * s, e.x, e.y); ctx.stroke(); }
-      if (vel <= 0.001) { ctx.strokeStyle = 'rgba(70,48,28,.7)'; ctx.lineWidth = Math.max(0.8, 0.8 * s); ctx.beginPath();
-        for (let k = 0; k <= 24; k++) { const p = ringP(k / 24); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke(); }
-      ctx.lineWidth = Math.max(1.2, 1.3 * s);
-      for (let k = 0; k <= nM; k++) { const b = mastAt(k / nM); ctx.strokeStyle = shade(stone, -0.34);
-        ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x, b.y - 6 * s); ctx.stroke();
-        ctx.fillStyle = accent; ctx.beginPath(); ctx.arc(b.x, b.y - 6 * s, 1.1 * s, 0, 7); ctx.fill(); } }
     // 5) Bühne (pulpitum) + niedrige scaenae frons, vorne (S) mittig vor der Orchestra
     const stageH = 4, scH = wallH * 0.52;            // Podesthöhe / Höhe der Bühnenwand
     const gpt = (r, t) => { const a = aSc + (aEc - aSc) * t;
