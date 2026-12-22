@@ -95,18 +95,28 @@ function drawLighting(w,h){
 }
 
 // ---- Nachtbeleuchtung: kleine Öllampen in/an Gebäuden, Feuerschalen vor Tempeln ----
-const _lights=[];
-function resetLights(){ _lights.length=0; }
+const _lights=[], _occ=[];
+function resetLights(){ _lights.length=0; _occ.length=0; }
+// grobe Höhe eines Gebäudes (px bei Zoom 1) für die Licht-Verdeckung
+function _occH(tp,t){
+  if(tp==='house') return [24,34,46,56,64][Math.max(0,Math.min(4,t.lvl|0))];
+  if(tp.indexOf('temple_')===0) return 48;
+  if(tp==='column') return 95; if(tp==='tower') return 52; if(tp==='arch') return 52;
+  if(/theater|amphitheater|colosseum/.test(tp)) return 44;
+  if(/road|roadblock|bridge|garden|field|grove|vineyard|pasture|quarry|mine|claypit/.test(tp)) return 0;
+  return 32;
+}
 const _NOLAMP=/^(road|roadblock|bridge|garden|statue|arch|column|wall|well)$|field|grove|vineyard|pasture|orchard|vegfarm|livestock|quarry|mine|claypit/;
 function collectLights(x,y){
   if(ENV.night<0.08) return;
   const t=grid[y][x], tp=t.type, B=BUILD[tp], s=cam.scale;
-  if(!B||_NOLAMP.test(tp)) return;
   const f=(B&&B.foot)||[1,1], e=((TERR[t.terr]||TERR.grass).elev||0)*STEP*s;
+  if(B){ const H=_occH(tp,t); if(H>0) _occ.push({x0:x,y0:y,x1:x+f[0],y1:y+f[1],H,e,id:x+','+y}); }
+  if(!B||_NOLAMP.test(tp)) return;
   const hsh=((x*2654435761)^(y*40503))>>>0, late=ENV.day>0.9||ENV.day<0.2;
   // Tempel: zwei Feuerschalen vorn an den Stufen
   if(tp.indexOf('temple_')===0){
-    for(const u of [0.22,0.78]){ const p=project(x+f[0]*u, y+f[1]+0.12); _lights.push({x:p.x, y:p.y-e, k:'brazier', ph:(hsh>>(u*10|0))%17}); }
+    for(const u of [0.22,0.78]){ const p=project(x+f[0]*u, y+f[1]+0.12); _lights.push({x:p.x, y:p.y-e, k:'brazier', ph:(hsh>>(u*10|0))%17, gx:x+f[0]*u, gy:y+f[1]+0.12, own:x+','+y}); }
     return; }
   // sonst: kleine Öllampen hinter einzelnen Fenstern (Wohnhäuser je nach Stufe 1–3)
   const p=project(x+f[0]/2,y+f[1]/2), cy=p.y-e;
@@ -123,33 +133,79 @@ function _glow(){ if(_glowSpr) return _glowSpr;
   const gr=g.createRadialGradient(32,32,0,32,32,32);
   gr.addColorStop(0,'rgba(255,200,120,1)'); gr.addColorStop(0.3,'rgba(255,160,70,0.45)'); gr.addColorStop(1,'rgba(255,130,40,0)');
   g.fillStyle=gr; g.fillRect(0,0,64,64); return _glowSpr=c; }
+// Silhouette (Bildschirm-Umriss) eines Gebäudequaders
+function _occPath(g,o){
+  const s=cam.scale, h=o.H*s, P=(gx,gy,up)=>{ const p=project(gx,gy); return [p.x, p.y-o.e-up]; };
+  const W=P(o.x0,o.y1,0), S=P(o.x1,o.y1,0), E=P(o.x1,o.y0,0), Et=P(o.x1,o.y0,h), Nt=P(o.x0,o.y0,h), Wt=P(o.x0,o.y1,h);
+  g.moveTo(W[0],W[1]); g.lineTo(S[0],S[1]); g.lineTo(E[0],E[1]); g.lineTo(Et[0],Et[1]); g.lineTo(Nt[0],Nt[1]); g.lineTo(Wt[0],Wt[1]); g.closePath();
+}
+// Verdeckung: der Schein (ein flacher Lichthof) darf nur auf Boden und Bauten HINTER dem Licht fallen.
+// glow = alle Bauten, die später (weiter vorn) gezeichnet werden als das Licht, inkl. eigenem Tempel
+// body = nur Bauten, die die Schale selbst verdecken (Licht steht hinter ihnen)
+function _occludersOf(L,bx0,by0,bx1,by1){
+  const glow=[], body=[], d=L.gx+L.gy;
+  for(const o of _occ){
+    const a=project(o.x0,o.y1), b=project(o.x1,o.y0), top=project(o.x0,o.y0).y-o.e-o.H*cam.scale, bot=project(o.x1,o.y1).y-o.e;
+    if(b.x<bx0||a.x>bx1||bot<by0||top>by1) continue;
+    if(o.x1+o.y1>d) glow.push(o);
+    if(L.gx<o.x1 && L.gy<o.y1 && o.id!==L.own) body.push(o); }
+  return {glow,body};
+}
+// Lichtschein auf der zum Licht gewandten Wand eines davorstehenden Baus (Streiflicht)
+function _faceWash(L,o,a,fl){
+  const s=cam.scale, h=o.H*0.72*s, P=(gx,gy,up)=>{ const p=project(gx,gy); return {x:p.x, y:p.y-o.e-up}; };
+  const faces=[];
+  if(L.gy>=o.y1 && L.gx>o.x0-1.5 && L.gx<o.x1+1.5) faces.push([P(o.x0,o.y1,0),P(o.x1,o.y1,0),P(o.x1,o.y1,h),P(o.x0,o.y1,h), Math.max(0,L.gy-o.y1)+Math.max(0,o.x0-L.gx,L.gx-o.x1)]);
+  if(L.gx>=o.x1 && L.gy>o.y0-1.5 && L.gy<o.y1+1.5) faces.push([P(o.x1,o.y1,0),P(o.x1,o.y0,0),P(o.x1,o.y0,h),P(o.x1,o.y1,h), Math.max(0,L.gx-o.x1)+Math.max(0,o.y0-L.gy,L.gy-o.y1)]);
+  for(const [A,B,C,D,dist] of faces){
+    const k=Math.max(0,1-dist/2.4); if(k<=0) continue;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(A.x,A.y); ctx.lineTo(B.x,B.y); ctx.lineTo(C.x,C.y); ctx.lineTo(D.x,D.y); ctx.closePath(); ctx.clip();
+    const R=40*s*fl, gr=ctx.createRadialGradient(L.x,L.y-6*s,0,L.x,L.y-6*s,R);
+    gr.addColorStop(0,'rgba(255,170,80,'+(0.55*a*k).toFixed(3)+')'); gr.addColorStop(1,'rgba(255,130,40,0)');
+    ctx.globalCompositeOperation='lighter'; ctx.fillStyle=gr; ctx.fillRect(L.x-R,L.y-6*s-R,2*R,2*R); ctx.restore(); }
+}
+const _lc=[null,null];
+function _layer(i,w,h){ let c=_lc[i]; if(!c){ c=_lc[i]=document.createElement('canvas'); }
+  if(c.width<w||c.height<h){ c.width=Math.max(c.width,w); c.height=Math.max(c.height,h); }
+  const g=c.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.globalAlpha=1; g.clearRect(0,0,c.width,c.height); return [c,g]; }
+function _brazierBody(g,L,a,s){
+  const x=L.x, y=L.y;
+  g.strokeStyle='#3a2a1c'; g.lineWidth=Math.max(1,0.8*s);
+  g.beginPath(); g.moveTo(x-2.6*s,y); g.lineTo(x-1.2*s,y-6*s); g.moveTo(x+2.6*s,y); g.lineTo(x+1.2*s,y-6*s); g.moveTo(x,y+0.8*s); g.lineTo(x,y-6*s); g.stroke();
+  g.fillStyle='#5a4428'; g.beginPath(); g.ellipse(x,y-6.5*s,3.4*s,1.3*s,0,0,Math.PI); g.fill();
+  g.globalAlpha=a;
+  for(let k=0;k<4;k++){ const ph=animT*(7+k)+L.ph+k*1.7, hgt=(5+2.5*Math.sin(ph)+k%2)*s, ox=(k-1.5)*1.1*s+Math.sin(ph*1.3)*0.5*s+ENV.wind*0.8*s;
+    g.fillStyle=k<2?'rgba(255,140,40,0.9)':'rgba(255,214,120,0.95)';
+    g.beginPath(); g.moveTo(x+ox-1.3*s,y-7*s); g.quadraticCurveTo(x+ox-0.8*s,y-7*s-hgt*0.6,x+ox+ENV.wind*1.2*s,y-7*s-hgt); g.quadraticCurveTo(x+ox+0.9*s,y-7*s-hgt*0.5,x+ox+1.3*s,y-7*s); g.fill(); }
+  g.fillStyle='rgba(255,246,200,0.95)'; g.beginPath(); g.ellipse(x,y-7.4*s,1.6*s,0.9*s,0,0,7); g.fill();
+  g.globalAlpha=1;
+}
 function drawNightLights(){
   if(ENV.night<0.08||!_lights.length) return;
-  const a=_smooth(0.08,0.6,ENV.night), spr=_glow(), s=cam.scale;
+  const a=_smooth(0.08,0.6,ENV.night), spr=_glow(), s=cam.scale, dpr=(ctx.getTransform?ctx.getTransform().a:1)||1;
   ctx.save();
-  // Leuchtschein (additiv)
+  // 1) Öllampen: kleiner, sanfter Schein + Lichtpunkt
   ctx.globalCompositeOperation='lighter';
-  for(const L of _lights){
-    if(L.k==='lamp'){ const fl=0.93+0.07*Math.sin(animT*3+L.ph);           // ruhige Öllampe: kleiner, sanfter Schein
-      const R=5.5*s*fl; ctx.globalAlpha=a*0.45; ctx.drawImage(spr,L.x-R,L.y-R,R*2,R*2); }
-    else { const fl=0.85+0.15*Math.sin(animT*9+L.ph)*Math.sin(animT*5.7+L.ph*2);   // Feuerschale: großer, heller Schein + Lichtfleck am Boden
-      let R=30*s*fl; ctx.globalAlpha=a*0.8; ctx.drawImage(spr,L.x-R,L.y-8*s-R,R*2,R*2);
-      R=22*s*fl; ctx.globalAlpha=a*0.35; ctx.save(); ctx.translate(L.x,L.y); ctx.scale(1,0.5); ctx.drawImage(spr,-R,-R,R*2,R*2); ctx.restore(); }
-  }
-  ctx.globalCompositeOperation='source-over';
-  for(const L of _lights){
-    ctx.globalAlpha=a;
-    if(L.k==='lamp'){ ctx.fillStyle='rgba(255,206,130,0.9)'; ctx.beginPath(); ctx.arc(L.x,L.y,0.75*s,0,7); ctx.fill(); continue; }
-    // Feuerschale: Dreibein, Bronzeschale, lodernde Flammen
-    const x=L.x, y=L.y; ctx.globalAlpha=1;
-    ctx.strokeStyle='#3a2a1c'; ctx.lineWidth=Math.max(1,0.8*s);
-    ctx.beginPath(); ctx.moveTo(x-2.6*s,y); ctx.lineTo(x-1.2*s,y-6*s); ctx.moveTo(x+2.6*s,y); ctx.lineTo(x+1.2*s,y-6*s); ctx.moveTo(x,y+0.8*s); ctx.lineTo(x,y-6*s); ctx.stroke();
-    ctx.fillStyle='#5a4428'; ctx.beginPath(); ctx.ellipse(x,y-6.5*s,3.4*s,1.3*s,0,0,Math.PI); ctx.fill();
-    ctx.globalAlpha=a;
-    for(let k=0;k<4;k++){ const ph=animT*(7+k)+L.ph+k*1.7, hgt=(5+2.5*Math.sin(ph)+k%2)*s, ox=(k-1.5)*1.1*s+Math.sin(ph*1.3)*0.5*s+ENV.wind*0.8*s;
-      ctx.fillStyle=k<2?'rgba(255,140,40,0.9)':'rgba(255,214,120,0.95)';
-      ctx.beginPath(); ctx.moveTo(x+ox-1.3*s,y-7*s); ctx.quadraticCurveTo(x+ox-0.8*s,y-7*s-hgt*0.6,x+ox+ENV.wind*1.2*s,y-7*s-hgt); ctx.quadraticCurveTo(x+ox+0.9*s,y-7*s-hgt*0.5,x+ox+1.3*s,y-7*s); ctx.fill(); }
-    ctx.fillStyle='rgba(255,246,200,0.95)'; ctx.beginPath(); ctx.ellipse(x,y-7.4*s,1.6*s,0.9*s,0,0,7); ctx.fill();
+  for(const L of _lights){ if(L.k!=='lamp') continue;
+    const fl=0.93+0.07*Math.sin(animT*3+L.ph), R=5.5*s*fl; ctx.globalAlpha=a*0.45; ctx.drawImage(spr,L.x-R,L.y-R,R*2,R*2); }
+  ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=a; ctx.fillStyle='rgba(255,206,130,0.9)';
+  for(const L of _lights){ if(L.k!=='lamp') continue; ctx.beginPath(); ctx.arc(L.x,L.y,0.75*s,0,7); ctx.fill(); }
+  // 2) Feuerschalen: Schein + Körper in eigener Ebene; Gebäude davor werden ausgestanzt (Verdeckung)
+  for(const L of _lights){ if(L.k!=='brazier') continue;
+    const fl=0.85+0.15*Math.sin(animT*9+L.ph)*Math.sin(animT*5.7+L.ph*2), R=30*s*fl;
+    const bx0=L.x-R, by0=L.y-8*s-R, bx1=L.x+R, by1=L.y+R*0.6;
+    const W=Math.ceil((bx1-bx0)*dpr)+2, H=Math.ceil((by1-by0)*dpr)+2;
+    const occ=_occludersOf(L,bx0,by0,bx1,by1);
+    const [c1,g1]=_layer(0,W,H), [c2,g2]=_layer(1,W,H);
+    for(const g of [g1,g2]){ g.setTransform(dpr,0,0,dpr,-bx0*dpr,-by0*dpr); }
+    g1.globalAlpha=a*0.8; g1.drawImage(spr,L.x-R,L.y-8*s-R,R*2,R*2);
+    const R2=22*s*fl; g1.globalAlpha=a*0.35; g1.save(); g1.translate(L.x,L.y); g1.scale(1,0.5); g1.drawImage(spr,-R2,-R2,R2*2,R2*2); g1.restore();
+    _brazierBody(g2,L,a,s);
+    for(const [g,list] of [[g1,occ.glow],[g2,occ.body]]) if(list.length){ g.globalAlpha=1; g.globalCompositeOperation='destination-out'; g.fillStyle='#000'; g.beginPath(); for(const o of list) _occPath(g,o); g.fill(); g.globalCompositeOperation='source-over'; }
+    ctx.globalAlpha=1;
+    ctx.globalCompositeOperation='lighter'; ctx.drawImage(c1,0,0,W,H,bx0,by0,W/dpr,H/dpr);
+    for(const o of occ.glow) _faceWash(L,o,a,fl);
+    ctx.globalCompositeOperation='source-over'; ctx.drawImage(c2,0,0,W,H,bx0,by0,W/dpr,H/dpr);
   }
   ctx.restore(); ctx.globalAlpha=1;
 }
