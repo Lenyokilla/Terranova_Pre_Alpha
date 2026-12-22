@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.28.0 Geröll (Steinfelder) ist bebaubar: Gebäude, Straßen, Mauern & Aquädukte räumen es weg; Marmor/Eisenerz bleiben Rohstoff-Vorkommen
 //  0.27.1 Fix: Olivenhaine, Weinberge, Weiden, Obsthaine, Gemüsegärten und Lehmgruben können nicht mehr brennen oder einstürzen (alte Warnungen werden gelöscht)
 //  0.27.0 Wasserleitung: Reservoir (am Wasser), Aquäduktbögen (per Ziehen, mit fließendem Kanal), Brunnenhaus versorgt Häuser in 5 Feldern dauerhaft mit Wasser
 //  0.26.0 Atmosphäre: Klangkulisse (Hämmern aus Werkstätten, Marktgewirr, Arena-Jubel, Vogelgezwitscher, Grillen nachts, Knistern bei Bränden – je nach Nähe und Tageszeit), Sternenhimmel und Mond mit Phasen (Vollmond hellt die Nacht auf)
@@ -53,7 +54,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.27.1';
+const GAME_VERSION='0.28.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -238,10 +239,12 @@ const TERR={
   hill:    {top:['#94ad58','#8ba751'], side:['#7c5d38','#8c6c43'], elev:0, hill:true, build:true},   // Relief kommt schattiert aus der Boden-Textur
   mountain:{top:['#9b9387','#928a7e'], side:['#5f594f','#6f685c'], elev:2, build:false, peak:true},
   // Felsige Rohstoff-Aufschlüsse: flacher Boden, Brocken kommen tiefensortiert im Objekt-Pass (rocks-Flag)
-  rock:    {top:['#9a948a','#918b81'], elev:0, build:false, rocks:'stone'},   // Stein
+  rock:    {top:['#9a948a','#918b81'], elev:0, build:true, clear:true, rocks:'stone'},   // Stein/Geröll: bebaubar – beim Bauen wird das Geröll weggeräumt
   marble:  {top:['#d8d3c8','#cfcabf'], elev:0, build:false, rocks:'marble'},  // Marmor
   ironrock:{top:['#8a6a52','#82624b'], elev:0, build:false, rocks:'iron'},    // Eisenerz (rostig-braun)
 };
+// Bebautes Geröll wird zu Wiese (Brocken weg, Bodentextur passt sich an)
+function clearRubble(){ for(const r of grid) for(const t of r) if(t.type!=='empty' && TERR[t.terr] && TERR[t.terr].clear) t.terr='grass'; }
 function buildableTerr(t){const d=TERR[t.terr]; return d?d.build:true;}
 
 // ============================================================

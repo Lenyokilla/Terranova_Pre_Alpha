@@ -714,7 +714,7 @@ function render(){
   const r=cv.parentElement.getBoundingClientRect();
   setViewRect(r);                         // ein Rect/Frame -> onScreen liest den Cache
   ctx.clearRect(0,0,r.width,r.height);
-  resetLights(); updateDay(0);
+  resetLights(); updateDay(0); clearRubble();
   if(typeof drawSky==='function') drawSky(r.width,r.height);
   groundTexOn=GroundTex.draw();             // durchgehende Boden-Textur (ersetzt die Einzelkachel-Füllung)
   // Pass 1 — nur FLACHES Terrain (Gras, Feld, Wald-Boden, Straße, Wasser) in einem tiefen-sortierten Durchgang.

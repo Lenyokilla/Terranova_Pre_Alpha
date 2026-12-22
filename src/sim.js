@@ -177,6 +177,7 @@ function rollWeatherRegime(){
 function tick(){
   tickCount++;
   if(tickCount%SEASON_TICKS===0) rollWeatherRegime();
+  clearRubble();
   if(tickCount%4===0 && typeof checkGoals==='function') checkGoals();
   if(typeof tickGods==='function') tickGods();
   if(typeof tickTrade==='function') tickTrade();
