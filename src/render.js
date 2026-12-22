@@ -519,9 +519,66 @@ function drawFishSchool(cx,cy){const s=cam.scale;
 // + Kopftuch), Gürtel/Umhang in Dienstfarbe, Armen mit Händen, Gesicht mit Haar. Träger halten die Last mit einer Hand.
 const WALK_SKIN=['#e0b994','#caa07a','#b98a63','#9c7050'], WALK_HAIR=['#2e2016','#4a3220','#6e4a2a','#8a8278','#1e1610'];
 const WALK_TUNIC=['#dccfb4','#c9b591','#b8a27a','#a8b0a0','#c4a888','#d8c8a8'];
+// Schwere Lasten (Holz, Stein, Marmor, Getreide, Lehm, Eisen) fahren auf dem Ochsenkarren, der Treiber geht nebenher
+const OX_CARGO={wood:1,stone:1,marble:1,grain:1,clay:1,iron:1};
+function drawOxCart(w,gx,gy,s){
+  if(w.dx||w.dy){ w._lx=w.dx||0; w._ly=w.dy||0; }
+  const dx=w._lx||1, dy=w._ly||0;
+  const td=TERR[grid[Math.floor(gy)]?.[Math.floor(gx)]?.terr]||TERR.grass, e=td.elev*STEP*s;
+  const P=(fx,fy)=>{ const q=project(gx+0.5+fx,gy+0.5+fy); q.y-=e; return q; };
+  const fwd=(k)=>P(dx*k,dy*k), side=(q,k)=>{ const a=P(-dy*k,dx*k), o=P(0,0); return {x:q.x+(a.x-o.x), y:q.y+(a.y-o.y)}; };
+  const toward = (dx+dy)>0 || (dx-dy)>0 && (dx+dy)===0 && false;   // bewegt sich zum Betrachter (nach unten)?
+  const moving=(w.dx||w.dy)?1:0, ph=animT*6+(w.ph||0);
+  const cart=()=>{ const C=fwd(-0.16), bed=3.6*s;
+    // Schatten
+    ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(C.x+1*s,C.y+0.5*s,8*s,3.2*s,0,0,7); ctx.fill();
+    const c1=side(fwd(-0.34),0.13), c2=side(fwd(-0.34),-0.13), c3=side(fwd(0.02),-0.13), c4=side(fwd(0.02),0.13);
+    const up=(q,k)=>({x:q.x,y:q.y-k});
+    // Räder (hinteres zuerst)
+    const wheel=(q)=>{ ctx.fillStyle='#5a3c22'; ctx.beginPath(); ctx.ellipse(q.x,q.y-2.4*s,1.3*s,2.6*s,0,0,7); ctx.fill();
+      ctx.strokeStyle='#2e1f12'; ctx.lineWidth=Math.max(0.8,0.6*s); ctx.stroke();
+      const a=ph*moving; ctx.beginPath(); ctx.moveTo(q.x,q.y-2.4*s-2.2*s*Math.cos(a)); ctx.lineTo(q.x,q.y-2.4*s+2.2*s*Math.cos(a)); ctx.stroke(); };
+    const wA=side(fwd(-0.16),0.17), wB=side(fwd(-0.16),-0.17);
+    const back = wA.y<wB.y? [wA,wB]:[wB,wA];
+    wheel(back[0]);
+    // Ladefläche + Bordwände
+    ctx.fillStyle='#7b5432'; ctx.beginPath(); for(const q of [c1,c2,c3,c4].map(q=>up(q,bed))) ctx.lineTo(q.x,q.y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#5f3f24'; for(const [A,B] of [[c1,c2],[c2,c3],[c3,c4],[c4,c1]]){ if((A.y+B.y)/2 < C.y) continue;
+      ctx.beginPath(); ctx.moveTo(up(A,bed).x,up(A,bed).y); ctx.lineTo(up(B,bed).x,up(B,bed).y); ctx.lineTo(up(B,bed-1.8*s).x,up(B,bed-1.8*s).y); ctx.lineTo(up(A,bed-1.8*s).x,up(A,bed-1.8*s).y); ctx.closePath(); ctx.fill(); }
+    // Ladung
+    const L=up(C,bed+1.2*s), cg=w.cargo;
+    if(cg==='wood'){ for(let i=0;i<3;i++){ const q={x:L.x+(i-1)*1.6*s,y:L.y-(i%2)*1.4*s}; ctx.fillStyle='#8a5a34'; ctx.beginPath(); ctx.ellipse(q.x,q.y,4.4*s,1.2*s,Math.atan2(c3.y-c1.y,c3.x-c1.x),0,7); ctx.fill(); ctx.fillStyle='#c8a070'; const t=side(fwd(0.04),0); ctx.beginPath(); ctx.arc(q.x+(t.x-C.x)*0.5,q.y+(t.y-C.y)*0.5,0.9*s,0,7); ctx.fill(); } }
+    else if(cg==='stone'||cg==='marble'||cg==='iron'){ const col=cg==='marble'?'#ece8df':cg==='iron'?'#5e5a58':'#a8a294';
+      for(const [ox,oy] of [[-1.8,0],[1.6,0.4],[0,-1.8]]){ ctx.fillStyle=col; ctx.fillRect(L.x+ox*s-1.8*s,L.y+oy*s-1.6*s,3.6*s,2.8*s); ctx.fillStyle='rgba(0,0,0,.18)'; ctx.fillRect(L.x+ox*s+0.6*s,L.y+oy*s-1.6*s,1.2*s,2.8*s); } }
+    else if(cg==='grain'){ for(const [ox,oy] of [[-1.8,0],[1.8,0.3],[0,-1.6]]){ ctx.fillStyle='#d8b453'; ctx.beginPath(); ctx.ellipse(L.x+ox*s,L.y+oy*s,2*s,2.2*s,0,0,7); ctx.fill(); ctx.strokeStyle='rgba(120,90,30,.5)'; ctx.lineWidth=Math.max(0.6,0.4*s); ctx.stroke(); } }
+    else { for(const [ox,oy] of [[-1.6,0],[1.6,0.2],[0,-1.4]]){ ctx.fillStyle='#9c5a36'; ctx.beginPath(); ctx.ellipse(L.x+ox*s,L.y+oy*s,1.9*s,1.6*s,0,0,7); ctx.fill(); } }
+    // Deichsel
+    const d0=fwd(0.02), d1=fwd(0.22); ctx.strokeStyle='#5a3c22'; ctx.lineWidth=Math.max(1,0.9*s); ctx.beginPath(); ctx.moveTo(d0.x,d0.y-3*s); ctx.lineTo(d1.x,d1.y-4*s); ctx.stroke();
+    wheel(back[1]); };
+  const ox=()=>{ const O=fwd(0.3), H=fwd(0.5), step=Math.sin(ph)*moving;
+    ctx.fillStyle='rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(O.x+1*s,O.y+0.4*s,5*s,2*s,0,0,7); ctx.fill();
+    const ang=Math.atan2(H.y-O.y,H.x-O.x);
+    ctx.strokeStyle='#4a3424'; ctx.lineWidth=Math.max(1,1*s);                          // Beine
+    for(const [k,l] of [[-0.06,1],[0.07,-1]]) for(const sd of [0.06,-0.06]){ const q=side(fwd(0.3+k),sd); ctx.beginPath(); ctx.moveTo(q.x,q.y-4.4*s); ctx.lineTo(q.x+step*l*0.9*s,q.y); ctx.stroke(); }
+    const T=fwd(0.12); ctx.strokeStyle='#5a4028'; ctx.lineWidth=Math.max(0.8,0.6*s); ctx.beginPath(); ctx.moveTo(T.x,T.y-6*s); ctx.quadraticCurveTo(T.x+Math.sin(animT*2)*1.2*s,T.y-4*s,T.x,T.y-2.6*s); ctx.stroke();   // Schwanz
+    ctx.fillStyle='#8a6a4a'; ctx.beginPath(); ctx.ellipse(O.x,O.y-6*s,6*s,3.1*s,ang*0.35,0,7); ctx.fill();   // Rumpf
+    ctx.fillStyle='rgba(255,240,220,.2)'; ctx.beginPath(); ctx.ellipse(O.x-0.8*s,O.y-7.6*s,3.8*s,1.2*s,ang*0.35,0,7); ctx.fill();
+    ctx.fillStyle='#7a5a3c'; ctx.beginPath(); ctx.ellipse(H.x,H.y-6.2*s+step*0.3*s,2.1*s,1.7*s,0,0,7); ctx.fill();  // Kopf
+    ctx.fillStyle='#d9c6a6'; ctx.beginPath(); ctx.ellipse(H.x,H.y-5.4*s+step*0.3*s,1.2*s,0.8*s,0,0,7); ctx.fill();   // Maul
+    ctx.strokeStyle='#e8dcc0'; ctx.lineWidth=Math.max(0.8,0.6*s);                     // Hörner
+    ctx.beginPath(); ctx.moveTo(H.x-1.4*s,H.y-7.4*s); ctx.quadraticCurveTo(H.x-3*s,H.y-8.2*s,H.x-2.6*s,H.y-9.4*s);
+    ctx.moveTo(H.x+1.4*s,H.y-7.4*s); ctx.quadraticCurveTo(H.x+3*s,H.y-8.2*s,H.x+2.6*s,H.y-9.4*s); ctx.stroke();
+    ctx.fillStyle='#6b4a2a'; const Y=fwd(0.42); ctx.fillRect(Y.x-2.6*s,Y.y-8.8*s,5.2*s,1*s); };                  // Joch
+  const forwardDown = project(dx,dy).y > project(0,0).y;                               // Ochse vorn (zum Betrachter)?
+  if(forwardDown){ cart(); ox(); } else { ox(); cart(); }
+  // Treiber neben dem Ochsen
+  w._driver=true; const cg=w.cargo; w.cargo=null;
+  try{ drawWalker(w, gx+dx*0.32-dy*0.24, gy+dy*0.32+dx*0.24); } finally { w.cargo=cg; w._driver=false; }
+}
 function drawWalker(w,gx,gy){
   const s=cam.scale*1.2;
   if(w.kind==='boat'){ drawBoat(w,gx,gy,s); return; }
+  if(w.cargo && OX_CARGO[w.cargo] && !w._driver){ drawOxCart(w,gx,gy,s); return; }
   const td=TERR[grid[Math.floor(gy)]?.[Math.floor(gx)]?.terr]||TERR.grass, e=td.elev;
   const p=project(gx+0.5,gy+0.5), g0=p.y-e*STEP*s;
   if(w.ph===undefined){ const R=Math.random;
@@ -704,6 +761,9 @@ function render(){
   if(typeof getCritters==='function'){                 // Schafe tiefensortiert -> werden von Gebäuden verdeckt
     for(const s of getCritters()) items.push({d:s.gx+s.gy+0.04,k:'sheep',s});
   }
+  if(typeof getBarges==='function'){                   // Lastkähne tiefensortiert (fahren hinter Uferbauten vorbei)
+    for(const b of getBarges()) if(onScreen(Math.floor(b.gx),Math.floor(b.gy))) items.push({d:b.gx+b.gy+0.03,k:'barge',b});
+  }
   // Mehrfeld-Bauwerke (Spielstätten, Kaserne) liegen in der Sortierung auf ihrer vorderen Ecke.
   // Alles, was VOR ihrer SW- oder SE-Front steht (Bäume, Häuser, Läufer, Tiere), muss trotzdem
   // danach gezeichnet werden – sonst malt z.B. der Kolosseums-Vorplatz Bäume links vorne zu.
@@ -715,6 +775,7 @@ function render(){
       if(o.k==='walk'){ tx=Math.round(o.gx); ty=Math.round(o.gy); }
       else if(o.k==='unit'){ tx=Math.round(o.u.x); ty=Math.round(o.u.y); }
       else if(o.k==='sheep'){ tx=Math.floor(o.s.gx); ty=Math.floor(o.s.gy); }
+      else if(o.k==='barge'){ tx=Math.floor(o.b.gx); ty=Math.floor(o.b.gy); }
       else { tx=o.x; ty=o.y; }
       for(const b of bigs){
         if(o.k==='bld'&&o.x===b.x0&&o.y===b.y0) continue;                       // das Bauwerk selbst
@@ -731,6 +792,7 @@ function render(){
     else if(o.k==='rock') drawRocksAt(o.x,o.y);
     else if(o.k==='bld'){ drawObjects(o.x,o.y); collectLights(o.x,o.y); }
     else if(o.k==='sheep')drawSheepOne(o.s);
+    else if(o.k==='barge')drawBargeOne(o.b);
     else if(o.k==='unit') drawUnit(o.u);
     else                { drawWalker(o.w,o.gx,o.gy); collectWalkerLight(o.w,o.gx,o.gy); }
   }

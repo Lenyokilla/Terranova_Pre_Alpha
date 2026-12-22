@@ -118,28 +118,120 @@
     ctx.fillStyle='#3c3228'; ctx.beginPath(); ctx.arc(p.x+3.4*sc,p.y-lift-4.2*sc+bob,1.7*sc,0,7); ctx.fill();
   }
 
-  function initBirds() {
-    birds.length = 0;
-    const n = 3 + (Math.random()*3|0);
-    const bx = -3 - Math.random()*3, by = Math.random()*GRID;
-    for (let i = 0; i < n; i++)
-      birds.push({ gx: bx-i*0.5, gy: by+(Math.random()-0.5)*1.5, sp: 0.7+Math.random()*0.4,
-        drift: (Math.random()-0.5)*0.1, h: 90+Math.random()*40, ph: Math.random()*6 });
+  // ---- Vogelschwärme in V-Formation (mit Bodenschatten), nachts in der Ruhe ----
+  function newFlock(spread) {
+    const n = 5 + (Math.random() * 7 | 0), sp = 0.8 + Math.random() * 0.5;
+    const ang = -0.35 + Math.random() * 0.7;                               // grob mit dem Wind (nach +gx)
+    const f = { gx: spread ? Math.random() * GRID : -6 - Math.random() * 8, gy: Math.random() * GRID,
+      vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, h: 95 + Math.random() * 60, m: [] };
+    for (let i = 0; i < n; i++) { const k = (i + 1) >> 1, side = i % 2 ? 1 : -1;
+      f.m.push({ b: -k * 0.55, l: side * k * 0.42, ph: Math.random() * 6.3, dh: (Math.random() - 0.5) * 8 }); }
+    return f;
   }
+  function initBirds() { birds.length = 0; for (let i = 0; i < 3; i++) birds.push(newFlock(true)); initGulls(); }
   function updateBirds(dt) {
-    for (const b of birds) {
-      b.gx += b.sp*dt; b.gy += b.drift*dt;
-      if (b.gx > GRID+5) { b.gx = -4-Math.random()*3; b.gy = Math.random()*GRID; }
-    }
+    for (let i = 0; i < birds.length; i++) { const f = birds[i];
+      f.gx += f.vx * dt * (0.8 + ENV.wind * 0.3); f.gy += f.vy * dt;
+      if (f.gx > GRID + 8 || f.gy > GRID + 8 || f.gy < -8) birds[i] = newFlock(false); }
+    updateGulls(dt);
+  }
+  function birdShape(x, y, sc, flap, col) {
+    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 1.2 * sc); ctx.lineCap = 'round';
+    const w = 4.6 * sc, f = flap * 2.8 * sc;
+    ctx.beginPath(); ctx.moveTo(x - w, y + f); ctx.quadraticCurveTo(x - w * 0.45, y - 1.6 * sc - f * 0.3, x, y);
+    ctx.quadraticCurveTo(x + w * 0.45, y - 1.6 * sc - f * 0.3, x + w, y + f); ctx.stroke();
   }
   function drawBirds() {
-    const sc = cam.scale;
-    ctx.strokeStyle='rgba(35,30,26,.7)'; ctx.lineWidth=Math.max(1,1.4*sc);
-    for (const b of birds) {
-      const p = project(b.gx+0.5, b.gy+0.5); const y = p.y-(b.h)*sc;
-      const flap = Math.sin(animT*9+b.ph)*3.2*sc, wing = 6*sc;
-      ctx.beginPath(); ctx.moveTo(p.x-wing,y+flap); ctx.lineTo(p.x,y); ctx.lineTo(p.x+wing,y+flap); ctx.stroke();
+    const sc = cam.scale, vis = 1 - Math.min(1, ENV.night * 1.6);
+    if (vis > 0.05) for (const f of birds) {
+      const nx = f.vx / Math.hypot(f.vx, f.vy), ny = f.vy / Math.hypot(f.vx, f.vy);
+      for (const m of f.m) {
+        const gx = f.gx + nx * m.b - ny * m.l, gy = f.gy + ny * m.b + nx * m.l;
+        const p = project(gx + 0.5, gy + 0.5), y = p.y - (f.h + m.dh) * sc;
+        if (ENV.daylight > 0.3) { ctx.fillStyle = 'rgba(20,24,30,' + (0.12 * ENV.daylight * vis).toFixed(3) + ')';   // Schatten am Boden
+          ctx.beginPath(); ctx.ellipse(p.x + 14 * sc, p.y + 9 * sc, 2.6 * sc, 0.9 * sc, 0, 0, 7); ctx.fill(); }
+        ctx.globalAlpha = vis; birdShape(p.x, y, sc * 0.9, Math.sin(animT * 8 + m.ph), 'rgba(34,30,28,.8)'); ctx.globalAlpha = 1;
+      }
     }
+    drawGulls();
+  }
+  // ---- Möwen: kreisen über dem Wasser, bevorzugt bei Fischern ----
+  let gulls = [];
+  function initGulls() {
+    gulls = []; const spots = [];
+    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (grid[y][x].type === 'fisher') spots.push({ x, y });
+    for (let i = 0; i < 2 && spots.length < 3; i++) { const w = randWater(); if (w) spots.push(w); }
+    for (const sp of spots.slice(0, 4)) for (let k = 0; k < 2 + (Math.random() * 2 | 0); k++)
+      gulls.push({ cx: sp.x + 0.5, cy: sp.y + 0.5, r: 0.8 + Math.random() * 1.2, a: Math.random() * 6.3, w: (Math.random() < 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.4), h: 35 + Math.random() * 30, ph: Math.random() * 6 });
+  }
+  function updateGulls(dt) { for (const g of gulls) g.a += g.w * dt; if (Math.random() < 0.0005) initGulls(); }
+  function drawGulls() {
+    const sc = cam.scale, vis = 1 - Math.min(1, ENV.night * 1.6); if (vis < 0.05) return;
+    for (const g of gulls) {
+      const gx = g.cx + Math.cos(g.a) * g.r, gy = g.cy + Math.sin(g.a) * g.r * 0.8, p = project(gx, gy);
+      const glide = Math.sin(animT * 0.7 + g.ph) > 0.2, flap = glide ? 0.15 : Math.sin(animT * 7 + g.ph);
+      const y = p.y - (g.h + Math.sin(animT * 0.9 + g.ph) * 6) * sc;
+      ctx.globalAlpha = vis;
+      birdShape(p.x, y, sc * 1.05, flap, 'rgba(110,116,124,.9)');
+      ctx.strokeStyle = 'rgba(250,250,248,.95)'; ctx.lineWidth = Math.max(1, 1.4 * sc);
+      ctx.beginPath(); ctx.moveTo(p.x - 2.4 * sc, y + flap * 1.2 * sc); ctx.lineTo(p.x, y); ctx.lineTo(p.x + 2.4 * sc, y + flap * 1.2 * sc); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  // ---- Lastkähne mit Segel: fahren Flüsse und Seen entlang (nicht unter Brücken hindurch) ----
+  let barges = [];
+  const bargeOk = (x, y) => inBounds(x, y) && grid[y][x].terr === 'water' && grid[y][x].type === 'empty';
+  function initBarges() {
+    barges = []; let n = 0;
+    for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (grid[y][x].terr === 'water') n++;
+    const want = n > 160 ? 3 : n > 50 ? 2 : n > 20 ? 1 : 0;
+    for (let i = 0; i < want; i++) { const w = randWater(); if (!w || !bargeOk(w.x, w.y)) continue;
+      barges.push({ gx: w.x, gy: w.y, tx: w.x, ty: w.y, dx: 1, dy: 0, sp: 0.35 + Math.random() * 0.2, ph: Math.random() * 6, sail: Math.random() < 0.5 ? '#b8442e' : '#e9e1cf', wait: 0 }); }
+  }
+  function updateBarges(dt) {
+    for (const b of barges) {
+      if (!bargeOk(b.tx, b.ty)) { const w = randWater(); if (w && bargeOk(w.x, w.y)) { b.gx = b.tx = w.x; b.gy = b.ty = w.y; } continue; }
+      if (b.wait > 0) { b.wait -= dt; continue; }
+      const ex = b.tx - b.gx, ey = b.ty - b.gy, d = Math.hypot(ex, ey), st = b.sp * dt * (0.7 + ENV.wind * 0.5);
+      if (d > st) { b.gx += ex / d * st; b.gy += ey / d * st; continue; }
+      b.gx = b.tx; b.gy = b.ty;
+      const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, y]) => bargeOk(b.tx + x, b.ty + y));
+      if (!opts.length) continue;
+      const fwd = opts.filter(([x, y]) => !(x === -b.dx && y === -b.dy));
+      const pick = (fwd.length ? (fwd.find(([x, y]) => x === b.dx && y === b.dy && Math.random() < 0.75) || fwd[Math.random() * fwd.length | 0]) : opts[0]);
+      if (!fwd.length) b.wait = 2 + Math.random() * 3;                    // Sackgasse: kurz liegen, dann wenden
+      b.dx = pick[0]; b.dy = pick[1]; b.tx += b.dx; b.ty += b.dy;
+    }
+  }
+  function drawBarge(b) {
+    const s = cam.scale * 1.15, p = project(b.gx + 0.5, b.gy + 0.5);
+    const bob = Math.sin(animT * 2 + b.ph) * 0.9 * s;
+    const ax = project(b.dx, b.dy), o = project(0, 0); let ux = ax.x - o.x, uy = ax.y - o.y; const L = Math.hypot(ux, uy); ux /= L; uy /= L;
+    const ang = Math.atan2(uy, ux);
+    ctx.fillStyle = 'rgba(255,255,255,.16)';                                    // Bugwelle / Kielwasser
+    ctx.beginPath(); ctx.ellipse(p.x - ux * 6 * s, p.y - uy * 6 * s + 3 * s, 12 * s, 3 * s, ang * 0.5, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(p.x, p.y + bob);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(1 * s, 2.5 * s, 12 * s, 3.2 * s, ang * 0.5, 0, 7); ctx.fill();
+    ctx.rotate(ang * 0.5);                                                       // Rumpf grob in Fahrtrichtung
+    ctx.fillStyle = '#5a3f26'; ctx.beginPath(); ctx.moveTo(-12 * s, -1 * s); ctx.quadraticCurveTo(-12 * s, 3.6 * s, 0, 4.4 * s);
+    ctx.quadraticCurveTo(12 * s, 3.6 * s, 13.5 * s, -2 * s); ctx.quadraticCurveTo(0, 1.6 * s, -12 * s, -1 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#7a5532'; ctx.beginPath(); ctx.moveTo(-12 * s, -1 * s); ctx.quadraticCurveTo(0, -2.4 * s, 13.5 * s, -2 * s); ctx.quadraticCurveTo(0, 1.4 * s, -12 * s, -1 * s); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 4; i++) { const x = -7 * s + i * 3.2 * s;                // Amphoren-Ladung
+      ctx.fillStyle = i % 2 ? '#b0683e' : '#c27a48'; ctx.beginPath(); ctx.ellipse(x, -2.4 * s, 1.2 * s, 1.8 * s, 0, 0, 7); ctx.fill(); }
+    ctx.restore();
+    // Mast und Segel (aufrecht, bläht sich im Wind)
+    const mx = p.x + ux * 2 * s, my = p.y + bob - 1 * s, H = 20 * s, bl = (0.5 + ENV.wind) * 2.2 * s;
+    ctx.strokeStyle = '#4a3220'; ctx.lineWidth = Math.max(1, 1 * s); ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx, my - H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(mx - 6 * s, my - H + 1.5 * s); ctx.lineTo(mx + 6 * s, my - H + 1.5 * s); ctx.stroke();   // Rah
+    ctx.fillStyle = b.sail; ctx.beginPath(); ctx.moveTo(mx - 6 * s, my - H + 1.5 * s); ctx.lineTo(mx + 6 * s, my - H + 1.5 * s);
+    ctx.quadraticCurveTo(mx + 6 * s + bl, my - H * 0.55, mx + 5.5 * s, my - 6 * s); ctx.lineTo(mx - 5.5 * s, my - 6 * s);
+    ctx.quadraticCurveTo(mx - 6 * s + bl, my - H * 0.55, mx - 6 * s, my - H + 1.5 * s); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.fillRect(mx - 0.6 * s, my - H + 1.5 * s, 1.2 * s, H - 7.5 * s);
+    if (b.sail === '#e9e1cf') { ctx.fillStyle = '#b8442e'; ctx.fillRect(mx - 6 * s + bl * 0.4, my - H * 0.62, 12 * s, 1.6 * s); }
+    // Schiffer am Heck
+    const hx = p.x - ux * 9 * s, hy = p.y + bob - uy * 9 * s - 1 * s;
+    ctx.fillStyle = '#c9b591'; ctx.fillRect(hx - 1.2 * s, hy - 5 * s, 2.4 * s, 4.4 * s);
+    ctx.fillStyle = '#caa07a'; ctx.beginPath(); ctx.arc(hx, hy - 6.4 * s, 1.5 * s, 0, 7); ctx.fill();
   }
 
   function initDucks() {
@@ -236,8 +328,8 @@
     }
   }
 
-  function initAllWildlife() { initSheep(); initBirds(); initDucks(); initFish(); initButterflies(); }
-  function updateAllWildlife(dt) { updateHerds(dt); updateBirds(dt); updateDucks(dt); updateFish(dt); updateButterflies(dt); }
+  function initAllWildlife() { initSheep(); initBirds(); initDucks(); initFish(); initButterflies(); initBarges(); }
+  function updateAllWildlife(dt) { updateHerds(dt); updateBirds(dt); updateDucks(dt); updateFish(dt); updateButterflies(dt); updateBarges(dt); }
   function drawAllWildlife() { drawFish(); drawDucks(); drawButterflies(); drawBirds(); }
   // Schafe NICHT hier zeichnen -> sie werden im tiefensortierten Objekt-Pass (render.js)
   // zusammen mit Gebäuden gezeichnet, damit sie korrekt verdeckt werden.
@@ -247,5 +339,7 @@
   window.updateAllWildlife = updateAllWildlife;
   window.drawAllWildlife   = drawAllWildlife;
   window.getCritters       = () => sheep;   // Live-Liste für die Tiefensortierung
-  window.drawSheepOne      = drawSheep;     // ein Schaf zeichnen (von render.js aufgerufen)
+  window.drawSheepOne      = drawSheep;
+  window.getBarges         = () => barges;
+  window.drawBargeOne      = drawBarge;     // ein Schaf zeichnen (von render.js aufgerufen)
 })();

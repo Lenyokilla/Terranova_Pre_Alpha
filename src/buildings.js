@@ -343,6 +343,36 @@ function drawGrainfield(gx, gy, baseLift) {
 // Details: Fensterläden, Fensterbänke, Blumenkästen, Holzbalkone, Sonnensegel über Läden,
 // Schmutz am Mauerfuß, Traufschatten, Putzflecken (fest je Haus, kein Flackern).
 function drawInsula(gx, gy, lvl, baseLift) {
+  const r = _drawInsulaCore(gx, gy, lvl, baseLift);
+  try { houseLife(gx, gy, lvl, baseLift); } catch (e) {}
+  return r;
+}
+// Leben am Wohnhaus: Herdrauch aus dem Kamin (morgens/abends und im Winter häufiger), Wäsche zwischen den Fenstern
+function houseLife(gx, gy, lvl, baseLift) {
+  const s = cam.scale, L = Math.max(0, Math.min(4, lvl | 0)), h = [15, 26, 37, 46, 55][L];
+  const c = isoCorners(gx, gy, baseLift, h), R = (i) => rng2(gx * 17 + i * 5, gy * 29 + i * 3);
+  const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0, d = ENV.day;
+  const cook = (d > 0.22 && d < 0.36) || (d > 0.68 && d < 0.84);
+  const wall = (A, B, u, v) => { const p = lerp(A, B, u); return { x: p.x, y: p.y - v * h * s }; };
+  // Wäsche: Leine quer über eine Sichtwand (nicht bei Regen/Schnee, nicht nachts)
+  if (L >= 1 && L <= 3 && R(4) < 0.4 && ENV.rainAmt < 0.3 && ENV.daylight > 0.4 && win < 0.3) {
+    const se = R(5) < 0.5, A = se ? c.S : c.W, B = se ? c.E : c.S, v = 0.45 + R(6) * 0.25;
+    const a = wall(A, B, 0.18, v), b = wall(A, B, 0.82, v);
+    const out = se ? _SEN : _SWN; a.x += out.x * 2 * s; a.y += out.y * 2 * s; b.x += out.x * 2 * s; b.y += out.y * 2 * s;
+    ctx.strokeStyle = 'rgba(60,40,20,.75)'; ctx.lineWidth = Math.max(0.8, 0.5 * s);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo((a.x + b.x) / 2, (a.y + b.y) / 2 + 2.5 * s, b.x, b.y); ctx.stroke();
+    const cols = ['#e9e1cf', '#b8442e', '#d8c27a', '#5f7fa0', '#f2efe6'];
+    for (let i = 0; i < 4; i++) { const t = (i + 0.7) / 4.6, p = lerp(a, b, t), py = p.y + Math.sin(t * Math.PI) * 2.2 * s;
+      const fl = (Math.sin(animT * (2 + ENV.wind * 3) + gx + i) * 0.5 + ENV.wind) * 1.4 * s, w2 = (1.2 + R(10 + i)) * s, hh = (2.6 + R(20 + i) * 2) * s;
+      ctx.fillStyle = cols[(R(30 + i) * 5) | 0];
+      ctx.beginPath(); ctx.moveTo(p.x - w2, py); ctx.lineTo(p.x + w2, py); ctx.lineTo(p.x + w2 + fl, py + hh); ctx.lineTo(p.x - w2 + fl, py + hh * 0.92); ctx.closePath(); ctx.fill(); } }
+  // Herdrauch
+  if (R(1) < 0.55 && (win > 0.3 || cook || R(2) < 0.3)) {
+    const p = lerp(c.Nt, c.Et, 0.3 + R(3) * 0.35);
+    chimneySmoke(p.x, p.y - (L >= 3 ? 1 : 4) * s, s * 0.75, gx * 3 + gy, false);
+  }
+}
+function _drawInsulaCore(gx, gy, lvl, baseLift) {
   const s = cam.scale;
   const L = Math.max(0, Math.min(4, lvl | 0));
   const floors  = [1, 2, 3, 4, 5][L];
