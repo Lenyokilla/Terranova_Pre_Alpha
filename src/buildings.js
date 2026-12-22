@@ -1794,8 +1794,25 @@ function drawVenue(gx, gy, baseLift, kind) {
         }
         op.push(raise(rim(ac + aHalf), spring));
         op.push(raise(rim(ac + aHalf), hBot + bandH * 0.06));
-        ctx.fillStyle = `rgba(34,24,14,${(0.55 - L * 0.07).toFixed(3)})`; // höhere Ebenen heller → Tiefe
-        poly(op);
+        // Tiefe: Bogen als Tunnel durch die Außenmauer -> Laibung, dunkler Umgang, dahinter die nächste Bogenreihe
+        const archAt = (r, shrink, dropTop) => { const pts = [], ah = aHalf * shrink, sp2 = spring;
+          const R = a => P(0.5 + r * Math.cos(a), 0.5 + (r * 0.96) * Math.sin(a));
+          pts.push(raise(R(ac - ah), hBot + bandH * 0.06)); pts.push(raise(R(ac - ah), sp2));
+          for (let j = 0; j <= arcN; j++) { const t = -1 + 2 * j / arcN;
+            pts.push(raise(R(ac + t * ah), sp2 + (hTop - bandH * (0.10 + dropTop) - sp2) * Math.sqrt(Math.max(0, 1 - t * t)))); }
+          pts.push(raise(R(ac + ah), sp2)); pts.push(raise(R(ac + ah), hBot + bandH * 0.06)); return pts; };
+        ctx.save(); ctx.beginPath(); op.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.clip();
+        ctx.fillStyle = shade(stone, -0.12 + L * 0.03); poly(op);                                    // Laibung / Gewölbeleibung (Stein)
+        ctx.fillStyle = 'rgba(0,0,0,.18)'; poly(archAt(rOuter - 0.012, 1.0, 0.0));                    // Kantenschatten
+        ctx.fillStyle = `rgba(30,20,12,${(0.92 - L * 0.08).toFixed(3)})`; poly(archAt(rOuter - 0.034, 0.98, 0.06));   // dunkler Umgang
+        const far = archAt(rOuter - 0.075, 0.70, 0.14);                                               // nächste Bogenreihe (Lichtschein)
+        ctx.fillStyle = `rgba(150,130,100,${(0.30 + L * 0.06).toFixed(3)})`; poly(far);
+        ctx.fillStyle = 'rgba(20,14,8,.45)'; poly(archAt(rOuter - 0.09, 0.50, 0.24));
+        const fl0 = raise(rim(ac - aHalf), hBot + bandH * 0.06), fl1 = raise(rim(ac + aHalf), hBot + bandH * 0.06);   // Umgangsboden
+        ctx.fillStyle = shade(stone, -0.22); poly([fl0, fl1, raise(P(0.5 + (rOuter - 0.034) * Math.cos(ac + aHalf), 0.5 + (rOuter - 0.034) * 0.96 * Math.sin(ac + aHalf)), hBot + bandH * 0.06), raise(P(0.5 + (rOuter - 0.034) * Math.cos(ac - aHalf), 0.5 + (rOuter - 0.034) * 0.96 * Math.sin(ac - aHalf)), hBot + bandH * 0.06)]);
+        ctx.restore();
+        ctx.strokeStyle = shade(stone, 0.16); ctx.lineWidth = Math.max(1, 0.8 * s);                 // helle Bogenkante (Archivolte)
+        ctx.beginPath(); for (let j = 1; j < op.length - 1; j++) { const p = op[j]; j > 1 ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.stroke();
         // Schlussstein über dem Bogenscheitel
         const ks = raise(rim(ac), hTop - bandH * 0.07);
         ctx.fillStyle = shade(stone, 0.14);
@@ -1972,6 +1989,15 @@ function drawVenue(gx, gy, baseLift, kind) {
       ctx.restore();
     }
 
+    // Halteseile: von jeder Mastspitze durchhängend zum zentralen Seilring über der Arena
+    { const rRing = vel > 0.001 ? (rOuter - (rOuter - 0.30) * vel) : 0.16, ringH = wallH - 1 - 3 * vel;
+      const ringPt = a => raise(P(0.5 + rRing * Math.cos(a), 0.5 + (rRing * 0.96) * Math.sin(a)), ringH);
+      ctx.strokeStyle = 'rgba(70,48,28,.55)'; ctx.lineWidth = Math.max(0.6, 0.5 * s);
+      for (let k = 0; k < nM; k++) { const a = (k / nM) * Math.PI * 2, b = mast(a), tip = { x: b.x, y: b.y - 6 * s }, e = ringPt(a);
+        const mx = (tip.x + e.x) / 2, my = (tip.y + e.y) / 2 + (2.5 + 2 * (1 - vel)) * s;        // Durchhang
+        ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.quadraticCurveTo(mx, my, e.x, e.y); ctx.stroke(); }
+      if (vel <= 0.001) { ctx.strokeStyle = 'rgba(70,48,28,.7)'; ctx.lineWidth = Math.max(0.8, 0.8 * s); ctx.beginPath();   // Seilring
+        for (let k = 0; k <= 32; k++) { const p = ringPt((k / 32) * Math.PI * 2); k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); } ctx.closePath(); ctx.stroke(); } }
     // Masten rund um den ganzen Rand (die Tragmasten des Segels)
     ctx.lineWidth = Math.max(1.2, 1.3 * s);
     for (let k = 0; k < nM; k++) {

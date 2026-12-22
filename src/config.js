@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.9.5  Kolosseum: Bögen mit Tiefe (Laibung, Umgang, innere Bogenreihe), Halteseile vom Mast zum Seilring
 //  0.9.4  Spielstätten: Publikum mit Jubel, Gladiatoren, Löwe, Schauspieler mit Masken, Vorplatz mit Besuchern & Stand
 //  0.9.3  Lagerhaus mit Ziegel-Pultdächern & Lagerarbeiter; Kaserne mit Zelten, Übungspfahl, Waffenständer, Exerzieren; Mauer/Turm/Tor mit Quadern, Wachposten, Torflügeln
 //  0.9.2  Öffentliche Bauten & Tempel mit Innenbau (Cella) und Leben: Toga-Bürger, Dampf, Kräuter, Kinder, Schriftrollen, Opferaltar
@@ -22,7 +23,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.9.4';
+const GAME_VERSION='0.9.5';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
