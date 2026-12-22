@@ -695,6 +695,24 @@ function render(){
   if(typeof getCritters==='function'){                 // Schafe tiefensortiert -> werden von Gebäuden verdeckt
     for(const s of getCritters()) items.push({d:s.gx+s.gy+0.04,k:'sheep',s});
   }
+  // Mehrfeld-Bauwerke (Spielstätten, Kaserne) liegen in der Sortierung auf ihrer vorderen Ecke.
+  // Alles, was VOR ihrer SW- oder SE-Front steht (Bäume, Häuser, Läufer, Tiere), muss trotzdem
+  // danach gezeichnet werden – sonst malt z.B. der Kolosseums-Vorplatz Bäume links vorne zu.
+  { const bigs=[];
+    for(const o of items){ if(o.k!=='bld')continue; const t=grid[o.y][o.x], f=BUILD[t.type]&&BUILD[t.type].foot;
+      if(f) bigs.push({x0:o.x,y0:o.y,x1:o.x+f[0],y1:o.y+f[1],D:o.d}); }
+    if(bigs.length) for(const o of items){
+      let tx,ty;
+      if(o.k==='walk'){ tx=Math.round(o.gx); ty=Math.round(o.gy); }
+      else if(o.k==='unit'){ tx=Math.round(o.u.x); ty=Math.round(o.u.y); }
+      else if(o.k==='sheep'){ tx=Math.floor(o.s.gx); ty=Math.floor(o.s.gy); }
+      else { tx=o.x; ty=o.y; }
+      for(const b of bigs){
+        if(o.k==='bld'&&o.x===b.x0&&o.y===b.y0) continue;                       // das Bauwerk selbst
+        if(tx>=b.x0&&tx<b.x1&&ty>=b.y0&&ty<b.y1) continue;                     // innerhalb des Footprints
+        if((ty>=b.y1||tx>=b.x1) && o.d<=b.D){ const nd=b.D+0.01+o.d*1e-3; if(nd>o.d) o.d=nd; }   // vor der Front -> danach zeichnen
+      }
+    } }
   items.sort((a,b)=>a.d-b.d);
   for(const o of items){
     if(o.k==='mtn')       drawMountain(o.x,o.y);
