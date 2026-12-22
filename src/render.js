@@ -250,6 +250,20 @@ function drawLoad(w,x,topY,s){
     ctx.strokeStyle='#6e4421';ctx.lineWidth=Math.max(1,0.7*s);ctx.lineCap='round';
     ctx.beginPath();ctx.moveTo(x-1.6*s,topY+1*s);ctx.lineTo(x-1.6*s,topY+2.8*s);
     ctx.moveTo(x+1.6*s,topY+1*s);ctx.lineTo(x+1.6*s,topY+2.8*s);ctx.stroke();ctx.lineCap='butt';   // Beine
+  } else if(w.cargo==='fruit'){                                          // Obstkorb (Äpfel/Birnen)
+    ctx.fillStyle='#7a5e3a';ctx.beginPath();ctx.ellipse(x,topY+0.6*s,2.9*s,1.8*s,0,0,7);ctx.fill();
+    for(const [ox,oy,col] of [[-1.2,-0.6,'#d24b46'],[0.7,-1,'#e0b23a'],[1.6,-0.1,'#d24b46'],[-0.2,-0.1,'#b8c04a']]){
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(x+ox*s,topY+oy*s,1.05*s,0,7);ctx.fill(); }
+  } else if(w.cargo==='veg'){                                            // Gemüsekorb (Kohl + Möhren)
+    ctx.fillStyle='#7a5e3a';ctx.beginPath();ctx.ellipse(x,topY+0.6*s,2.9*s,1.8*s,0,0,7);ctx.fill();
+    ctx.fillStyle='#5a9a3a';ctx.beginPath();ctx.arc(x-0.8*s,topY-0.7*s,1.6*s,0,7);ctx.fill();
+    ctx.fillStyle='#7cba52';ctx.beginPath();ctx.arc(x-1.2*s,topY-1.1*s,0.7*s,0,7);ctx.fill();
+    ctx.strokeStyle='#e07a2a';ctx.lineWidth=Math.max(1,1*s);ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x+0.8*s,topY-0.2*s);ctx.lineTo(x+2.2*s,topY-1.6*s);ctx.moveTo(x+1.4*s,topY+0.3*s);ctx.lineTo(x+2.6*s,topY-0.8*s);ctx.stroke();ctx.lineCap='butt';
+  } else if(w.cargo==='meat'){                                           // Schinken / Fleischkeule
+    ctx.fillStyle='#a23b34';ctx.beginPath();ctx.ellipse(x-0.4*s,topY,2.6*s,1.9*s,-0.4,0,7);ctx.fill();
+    ctx.fillStyle='#c85a50';ctx.beginPath();ctx.ellipse(x-0.9*s,topY-0.5*s,1.2*s,0.8*s,-0.4,0,7);ctx.fill();
+    ctx.fillStyle='#efe6d2';ctx.beginPath();ctx.ellipse(x+2.3*s,topY-1.3*s,0.9*s,0.7*s,0,0,7);ctx.fill();   // Knochen
   } else if(w.cargo==='olive'){                                          // Olivenkorb
     ctx.fillStyle='#7a5e3a';ctx.beginPath();ctx.ellipse(x,topY+0.6*s,2.9*s,1.8*s,0,0,7);ctx.fill();
     for(const [ox,oy] of [[-1.2,-0.6],[0.6,-1],[1.6,-0.2],[-0.2,-0.2]]){

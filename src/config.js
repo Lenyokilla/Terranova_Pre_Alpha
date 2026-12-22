@@ -25,6 +25,10 @@ const BUILD={
   mill:    {label:'Mühle',    glyph:'⚙',  cost:55, every:11, up:2, jobs:2},
   bakery:  {label:'Bäckerei', glyph:'🍞', cost:60, every:11, up:2, jobs:2},
   fisher:  {label:'Fischer',  glyph:'🎣', cost:50, every:12, up:2, jobs:2},
+  // ---- Vielfalt Stufe 2: weitere Nahrungssorten, liefern direkt zum Markt ----
+  orchard:  {label:'Obsthain',     glyph:'🍎', cost:40, every:13, up:1, jobs:1},   // Obst (ruht im Winter)
+  vegfarm:  {label:'Gemüsegarten', glyph:'🥬', cost:35, every:13, up:1, jobs:1},   // Gemüse
+  livestock:{label:'Viehhof',      glyph:'🐖', cost:55, every:14, up:2, jobs:2},   // Fleisch (ganzjährig)
   // ---- Öl-Kette: Olivenhain -> Ölpresse -> Markt ----
   olivegrove:{label:'Olivenhain', glyph:'🫒', cost:40, every:13, up:1, jobs:1},
   oilpress:  {label:'Ölpresse',   glyph:'🫙', cost:60, every:12, up:2, jobs:2},
@@ -45,7 +49,7 @@ const BUILD={
   roadblock:{label:'Sperre',  glyph:'🚧', cost:0,  util:true},   // Straßensperre: Läufer meiden diese Kachel (Steuerung)
   raze:    {label:'Abriss',   glyph:'⛏', cost:0,  util:true},
 };
-const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','raze'];
+const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','raze'];
 
 const HOUSE=[{pop:1,tax:0},{pop:4,tax:2},{pop:9,tax:5},{pop:16,tax:9},{pop:25,tax:14}];  // lvl3 = Villa (verlangt Keramik) · lvl4 = Palast (verlangt zusätzlich hohe Attraktivität)
 const SERVICE_LIFE=55;
@@ -54,7 +58,7 @@ const FURN_BONUS=4;         // (Alt) Möbel zählen jetzt als Gütersorte; Konst
 const FOOD_BONUS=3;         // Extra-Steuer je versorgter Nahrungssorte über die erste hinaus
 // ---- Verbrauchs-/Vielfaltsmodell (Emperor-Stil) ----
 // Häuser führen getrennte Inventare je Sorte; die ANZAHL versorgter Sorten treibt den Aufstieg.
-const FOOD_KINDS =['bread','fish'];                       // Nahrungssorten (Stufe 2 ergänzt Obst/Fleisch/Gemüse)
+const FOOD_KINDS =['bread','fish','fruit','veg','meat'];  // Nahrungssorten (Brot, Fisch, Obst, Gemüse, Fleisch)
 const GOODS_KINDS=['cer','oil','wine','cloth','furn'];    // Gütersorten (Waffen zählen NICHT — rein militärisch)
 // Aufstiegs-Schwellen: [benötigte Nahrungsvielfalt, benötigte Gütervielfalt] je Stufe (0..4)
 const TIER_FOOD =[0,0,1,2,2];   // Stufe 2 will 1 Sorte, Stufe 3+4 wollen 2 verschiedene
@@ -80,6 +84,9 @@ const SEASON_GLYPH=['🌱','☀️','🍂','❄️'];
 // Effekt-Multiplikatoren je Jahreszeit-Index (0=Frühling … 3=Winter)
 const SEASON_HARVEST=[1.0, 1.3, 1.0, 0.5];   // Ernte-Ertrag (Winter halbiert, Sommer üppig)
 const SEASON_WOOD   =[1.0, 0.7, 0.5, 0.0];   // Chance auf Holz-Nachwuchs (Winter: Ruhe)
+// Erzeugung der Stufe-2-Nahrungsbetriebe: Sorte + Ticks je Einheit (vor Jahreszeit-Faktor)
+const FOOD_FARM={ orchard:{kind:'fruit',every:11}, vegfarm:{kind:'veg',every:10}, livestock:{kind:'meat',every:12} };
+const SEASON_FRUIT  =[0.8, 1.3, 1.4, 0.0];   // Obsthain: Herbst ist Erntezeit, Winter Ruhe
 const SEASON_IMMIG  =[1.3, 1.2, 1.0, 0.5];   // Zuwanderungs-Schub (Winter: wenig Zuzug)
 // --- reine Kalender-Helfer (self-contained, unabhängig von der Skript-Ladereihenfolge) ---
 function seasonIndex(t){ return Math.floor((((t%YEAR_TICKS)+YEAR_TICKS)%YEAR_TICKS)/SEASON_TICKS); }
@@ -106,7 +113,7 @@ const FIRE_CHANCE=0.0018;   // Wahrscheinlichkeit/Tick für Brand (nach Warnung 
 const COLLAPSE_CHANCE=0.0012;// Wahrscheinlichkeit/Tick für Einsturz (nach Warnung + Schonfrist)
 const PLAGUE_CHANCE=0.0014; // Wahrscheinlichkeit/Tick für einen Seuchen-Toten in einem ungesunden Haus (nach Warnung + Schonfrist)
 // ---- Arbeitskräfte (global, ohne Straße): Gebäude -> [benötigte Arbeiter, Priorität (klein=zuerst)] ----
-const LABOR={ well:[1,0], market:[2,1], grainfield:[1,1], farm:[2,1], mill:[2,1], bakery:[2,1], fisher:[2,1], forum:[2,2], firehouse:[1,2], engineer:[1,2], pottery:[2,3], claypit:[1,3], woodcutter:[1,3], quarry:[2,3], marblequarry:[2,3], workshop:[2,3],
+const LABOR={ well:[1,0], market:[2,1], grainfield:[1,1], farm:[2,1], mill:[2,1], bakery:[2,1], fisher:[2,1], orchard:[1,1], vegfarm:[1,1], livestock:[2,1], forum:[2,2], firehouse:[1,2], engineer:[1,2], pottery:[2,3], claypit:[1,3], woodcutter:[1,3], quarry:[2,3], marblequarry:[2,3], workshop:[2,3],
   olivegrove:[1,4], oilpress:[2,4], vineyard:[1,4], winery:[2,4], pasture:[1,4], weavery:[2,4], ironmine:[2,4], smithy:[2,4] };
 
 // 3D-Farben (Dachfläche / linke / rechte Wand) + Höhe
@@ -131,6 +138,9 @@ const B3D={
   mill:{wcol:'#e8dcc0'},      // Mehl-Träger
   bakery:{wcol:'#caa46e'},    // Brot-Träger
   fisher:{wcol:'#9ec6d8'},    // Fisch-Träger (zum Markt)
+  orchard:{wcol:'#c85a5a'},   // Obst-Träger
+  vegfarm:{wcol:'#5a9a3a'},   // Gemüse-Träger
+  livestock:{wcol:'#a23b34'}, // Fleisch-Träger
   olivegrove:{wcol:'#6f8f3f'},// Oliven-Träger
   oilpress:{wcol:'#a8842a'},  // Öl-Träger
   vineyard:{wcol:'#6a3f6f'},  // Trauben-Träger
@@ -297,7 +307,7 @@ ORDER.splice(ORDER.indexOf('raze'), 0, ...Object.keys(DECO));
 // Industrie & Lager mindern die Attraktivität in der Nähe (Reichweite UGLY_RANGE).
 // Werte negativ — der Schmuck muss die Wohngegend von der Produktion trennen.
 const DECO_UGLY = { claypit:-3, pottery:-3, workshop:-3, quarry:-3, marblequarry:-3, woodcutter:-2, warehouse:-2, mill:-2, bakery:-1, farm:-1,
-  oilpress:-3, winery:-3, weavery:-3, smithy:-3, ironmine:-3, olivegrove:-1, vineyard:-1, pasture:-1 };
+  oilpress:-3, winery:-3, weavery:-3, smithy:-3, ironmine:-3, olivegrove:-1, vineyard:-1, pasture:-1, vegfarm:-1, livestock:-2 };
 const UGLY_RANGE   = 2;
 // ---- Schwellen ----
 const ATTRACT_BONUS = 4;   // Extra-Steuer für Häuser auf attraktivem Grund (analog zu Keramik/Gesundheit/Kultur/Bildung)

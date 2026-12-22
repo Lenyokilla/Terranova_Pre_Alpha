@@ -158,11 +158,14 @@ function describeTile(x,y){
   }
   if(t.type==='market'){
     const w=hasRoad?[]:['Keine angrenzende Straße — der Markthändler kann nicht losziehen.'];
-    if(((t.bread||0)+(t.fish||0))<=0) w.push('Keine Nahrung — eine Bäckerei oder ein Fischer liefert Nachschub.');
+    if(FOOD_KINDS.every(k=>(t[k]||0)<=0)) w.push('Keine Nahrung — Bäckerei, Fischer, Obsthain, Gemüsegarten oder Viehhof liefern Nachschub.');
     return {glyph:'🧺', title:'Markt', rows:[
       {k:'Funktion', v:'Verteilt Nahrung & Güter sortenweise (je Läufer eine Sorte)'},
       {k:'Brot-Lager',    v:(t.bread||0)+' / 8'},
       {k:'Fisch-Lager',   v:(t.fish ||0)+' / 8'},
+      {k:'Obst-Lager',    v:(t.fruit||0)+' / 8'},
+      {k:'Gemüse-Lager',  v:(t.veg  ||0)+' / 8'},
+      {k:'Fleisch-Lager', v:(t.meat ||0)+' / 8'},
       {k:'Keramik-Lager', v:(t.cer||0)+' / 8'},
       {k:'Öl-Lager',      v:(t.oil||0)+' / 8'},
       {k:'Wein-Lager',    v:(t.wine||0)+' / 8'},
@@ -333,6 +336,18 @@ function describeTile(x,y){
       {k:'Wandelt', v:'Eisen → Waffen'},
       {k:'Liefert an', v:'Markt (über Straße)'},
     ], warns:w};
+  }
+  if(t.type==='orchard'||t.type==='vegfarm'||t.type==='livestock'){
+    const link=!!findPath(x,y,'market'), P=FOOD_FARM[t.type];
+    const INFO={orchard:['🍎','Obsthain','Obst','Erntet Obst — Herbst ertragreich, im Winter Ruhe'],
+                vegfarm:['🥬','Gemüsegarten','Gemüse','Baut Gemüse an — im Winter halber Ertrag'],
+                livestock:['🐖','Viehhof','Fleisch','Hält Vieh — liefert ganzjährig Fleisch']}[t.type];
+    return {glyph:INFO[0], title:INFO[1], rows:[
+      {k:'Funktion', v:INFO[3]},
+      {k:INFO[2]+'-Lager', v:(t[P.kind]||0)+' / 8'},
+      {k:'Liefert an', v:'Markt (über Straße)'},
+      {k:'Verbindung', v:link?'ja':'keine', cls:link?'ok':'bad'},
+    ], warns: link?[]:['Keine Straßenverbindung zum Markt — '+INFO[2]+' bleibt im Lager.']};
   }
   if(t.type==='fisher'){
     const link=!!findPath(x,y,'market');

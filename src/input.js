@@ -116,7 +116,7 @@ document.getElementById('cheat').onclick=()=>{money+=500;updateHUD();flash('+500
 const CATS=[
   {key:'prod',  label:'Produktion', glyph:'🏺',  items:['claypit','pottery','workshop']},
   {key:'mat',   label:'Baustoffe',  glyph:'🪵',  items:['woodcutter','quarry','marblequarry','warehouse']},
-  {key:'food',  label:'Nahrung',    glyph:'🌾',  items:['grainfield','farm','mill','bakery','fisher','market']},
+  {key:'food',  label:'Nahrung',    glyph:'🌾',  items:['grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','market']},
   {key:'goods', label:'Güter',      glyph:'🫒',  items:['olivegrove','oilpress','vineyard','winery','pasture','weavery']},
   {key:'faith', label:'Religion',   glyph:'🏛️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='religion')},
   {key:'health',label:'Gesundheit', glyph:'⚕️', items:Object.keys(BUILD).filter(k=>BUILD[k].service==='health')},

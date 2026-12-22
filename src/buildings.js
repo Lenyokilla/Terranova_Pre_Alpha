@@ -488,6 +488,120 @@ function drawOilpress(gx,gy,baseLift){
   return {cx:c.cx, topY};
 }
 
+// ===== Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof =====
+// Apfelbaum: runde dunkle Krone, Früchte je Jahreszeit (Winter kahl, Herbst voll behangen)
+function drawFruitTree(x,y,s,seed){
+  const si=seasonIndex(tickCount), sway=Math.sin(animT*1.0+seed)*0.7*s;
+  ctx.fillStyle='rgba(28,38,18,.18)'; ctx.beginPath(); ctx.ellipse(x+2*s,y+1*s,4.6*s,1.8*s,0,0,7); ctx.fill();
+  ctx.strokeStyle='#6e5034'; ctx.lineWidth=Math.max(1.3,1.6*s);
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+sway*0.3,y-5*s); ctx.stroke();
+  if(si===3){                                                               // Winter: kahle Äste
+    ctx.lineWidth=Math.max(1,0.8*s);
+    for(const [dx,dy] of [[-3,-8.5],[3,-8],[0,-10]]){ ctx.beginPath(); ctx.moveTo(x+sway*0.3,y-5*s); ctx.lineTo(x+dx*s,y+dy*s); ctx.stroke(); }
+    return; }
+  const leaf=si===2?'#7a8a3a':'#4f7a34';
+  ctx.fillStyle=leaf; ctx.beginPath(); ctx.arc(x+sway,y-8*s,4.4*s,0,7); ctx.fill();
+  ctx.fillStyle=shade(leaf,0.18); ctx.beginPath(); ctx.arc(x+sway-1.4*s,y-9.2*s,2.2*s,0,7); ctx.fill();
+  if(si===0){ ctx.fillStyle='#f4dbe4'; for(const [ox,oy] of [[-2,-1],[1.8,-0.4],[0.4,1.4],[-0.6,-2.6],[2.4,1.8]]){ ctx.beginPath(); ctx.arc(x+sway+ox*s,y-8*s+oy*s,0.7*s,0,7); ctx.fill(); } }   // Blüte
+  else { const n=si===2?7:4; ctx.fillStyle='#d24b46';
+    const pts=[[-2.2,-0.8],[1.9,-0.2],[0.3,1.6],[-0.8,-2.6],[2.6,1.8],[-2.6,1.4],[1.2,-2.4]];
+    for(let i=0;i<n;i++){ const [ox,oy]=pts[i]; ctx.beginPath(); ctx.arc(x+sway+ox*s,y-8*s+oy*s,0.85*s,0,7); ctx.fill(); } }
+}
+function drawOrchard(gx,gy,baseLift){
+  const s=cam.scale;
+  const c=isoCorners(gx,gy,baseLift,0);
+  const I=p=>({x:c.bx+(p.x-c.bx)*0.94,y:c.by+(p.y-c.by)*0.94});
+  ctx.fillStyle='#8fae5c'; poly([I(c.N),I(c.E),I(c.S),I(c.W)]);
+  const P=(u,v)=>lerp(lerp(I(c.W),I(c.N),u),lerp(I(c.S),I(c.E),u),v);
+  const trees=[[0.25,0.25],[0.75,0.25],[0.25,0.72],[0.75,0.72]];
+  for(let i=0;i<trees.length;i++){ const p=P(trees[i][0],trees[i][1]); drawFruitTree(p.x,p.y,s,gx*5+gy*3+i); }
+  // Leiter + Erntekorb in der Mitte
+  const m=P(0.52,0.5);
+  ctx.strokeStyle='#8a6a42'; ctx.lineWidth=Math.max(1,0.8*s);
+  ctx.beginPath(); ctx.moveTo(m.x-1.5*s,m.y); ctx.lineTo(m.x+1*s,m.y-8*s); ctx.moveTo(m.x+1.5*s,m.y); ctx.lineTo(m.x+4*s,m.y-8*s); ctx.stroke();
+  for(let k=1;k<4;k++){ ctx.beginPath(); ctx.moveTo(m.x-1.5*s+k*0.62*s,m.y-k*2*s); ctx.lineTo(m.x+1.5*s+k*0.62*s,m.y-k*2*s); ctx.stroke(); }
+  const fill=Math.min(1,(grid[gy]&&grid[gy][gx]&&grid[gy][gx].fruit||0)/4);
+  ctx.fillStyle='#7a5e3a'; ctx.beginPath(); ctx.ellipse(m.x-4*s,m.y+2*s,2.6*s,1.6*s,0,0,7); ctx.fill();
+  if(fill>0){ ctx.fillStyle='#d24b46'; ctx.beginPath(); ctx.ellipse(m.x-4*s,m.y+1.4*s,1.9*s,(0.5+fill*0.7)*s,0,0,7); ctx.fill(); }
+  return {cx:c.cx, topY:c.N.y-13*s};
+}
+function drawVegfarm(gx,gy,baseLift){
+  const s=cam.scale, si=seasonIndex(tickCount);
+  const c=isoCorners(gx,gy,baseLift,0);
+  const I=p=>({x:c.bx+(p.x-c.bx)*0.94,y:c.by+(p.y-c.by)*0.94});
+  ctx.fillStyle='#7d5e3c'; poly([I(c.N),I(c.E),I(c.S),I(c.W)]);
+  const P=(u,v)=>lerp(lerp(I(c.W),I(c.N),u),lerp(I(c.S),I(c.E),u),v);
+  // Beete: abwechselnd Kohl, Möhren, Lauch
+  const rows=5, kinds=['kohl','moehre','lauch','kohl','moehre'];
+  for(let r=0;r<rows;r++){ const u=0.12+r*0.19;
+    const a=P(u,0.06), b=P(u,0.94);
+    ctx.strokeStyle='rgba(60,40,22,.45)'; ctx.lineWidth=Math.max(1,1.6*s);
+    ctx.beginPath(); ctx.moveTo(a.x,a.y+1*s); ctx.lineTo(b.x,b.y+1*s); ctx.stroke();      // Furche
+    if(si===3) continue;                                                                    // Winter: Beete abgeerntet
+    for(let k=0.12;k<0.95;k+=0.16){ const p=lerp(a,b,k), sw=Math.sin(animT*1.3+r+k*5)*0.3*s;
+      if(kinds[r]==='kohl'){ ctx.fillStyle='#5a9a3a'; ctx.beginPath(); ctx.arc(p.x+sw,p.y-1*s,1.6*s,0,7); ctx.fill();
+        ctx.fillStyle='#86c25e'; ctx.beginPath(); ctx.arc(p.x+sw-0.5*s,p.y-1.4*s,0.7*s,0,7); ctx.fill(); }
+      else if(kinds[r]==='moehre'){ ctx.strokeStyle='#6fae48'; ctx.lineWidth=Math.max(1,0.7*s);
+        ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x-1*s+sw,p.y-2.6*s); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+1*s+sw,p.y-2.4*s); ctx.stroke();
+        ctx.fillStyle='#e07a2a'; ctx.beginPath(); ctx.arc(p.x,p.y+0.2*s,0.6*s,0,7); ctx.fill(); }
+      else { ctx.strokeStyle='#7fa65a'; ctx.lineWidth=Math.max(1,1*s);
+        ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+sw,p.y-3.4*s); ctx.stroke(); } }
+  }
+  const g=P(0.55,0.62); drawHarvester(g.x,g.y,s*0.85,gx+gy);
+  const k=P(0.8,0.85); ctx.fillStyle='#7a5e3a'; ctx.beginPath(); ctx.ellipse(k.x,k.y,2.6*s,1.6*s,0,0,7); ctx.fill();
+  if((grid[gy]&&grid[gy][gx]&&grid[gy][gx].veg||0)>0){ ctx.fillStyle='#5a9a3a'; ctx.beginPath(); ctx.arc(k.x-0.6*s,k.y-0.8*s,1.2*s,0,7); ctx.fill();
+    ctx.fillStyle='#e07a2a'; ctx.beginPath(); ctx.arc(k.x+1*s,k.y-0.6*s,0.8*s,0,7); ctx.fill(); }
+  return {cx:c.cx, topY:c.N.y-10*s};
+}
+function drawCow(x,y,s,seed){
+  const bob=Math.sin(animT*1.2+seed)*0.4*s, dir=(seed%2)?1:-1;
+  ctx.fillStyle='rgba(28,38,18,.18)'; ctx.beginPath(); ctx.ellipse(x,y+1*s,4.2*s,1.5*s,0,0,7); ctx.fill();
+  ctx.strokeStyle='#4a3a2a'; ctx.lineWidth=Math.max(1,0.9*s);
+  for(const lx of [-2.2,-0.8,1,2.2]){ ctx.beginPath(); ctx.moveTo(x+lx*s,y-0.6*s); ctx.lineTo(x+lx*s,y+1.6*s); ctx.stroke(); }
+  ctx.fillStyle='#ece4d4'; ctx.beginPath(); ctx.ellipse(x,y-2*s+bob,3.8*s,2.3*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#6a4a32'; ctx.beginPath(); ctx.ellipse(x-1*s,y-2.4*s+bob,1.4*s,1*s,0.3,0,7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x+1.8*s,y-1.6*s+bob,0.9*s,0.7*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#d9cfbd'; ctx.beginPath(); ctx.ellipse(x+dir*4*s,y-3.2*s+bob,1.4*s,1.1*s,0,0,7); ctx.fill();   // Kopf
+  ctx.fillStyle='#e8a0a0'; ctx.beginPath(); ctx.ellipse(x+dir*4.9*s,y-2.8*s+bob,0.6*s,0.5*s,0,0,7); ctx.fill(); // Maul
+}
+function drawPig(x,y,s,seed){
+  const bob=Math.sin(animT*2+seed)*0.3*s, dir=(seed%2)?1:-1;
+  ctx.fillStyle='rgba(28,38,18,.18)'; ctx.beginPath(); ctx.ellipse(x,y+0.8*s,3*s,1.2*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#e3a3a0'; ctx.beginPath(); ctx.ellipse(x,y-1.2*s+bob,2.7*s,1.7*s,0,0,7); ctx.fill();
+  ctx.fillStyle='#d08c88'; ctx.beginPath(); ctx.ellipse(x+dir*2.6*s,y-1.2*s+bob,0.8*s,0.7*s,0,0,7); ctx.fill();  // Rüssel
+  ctx.strokeStyle='#b8706c'; ctx.lineWidth=Math.max(1,0.7*s);
+  for(const lx of [-1.4,1.2]){ ctx.beginPath(); ctx.moveTo(x+lx*s,y); ctx.lineTo(x+lx*s,y+1.1*s); ctx.stroke(); }
+}
+function drawLivestock(gx,gy,baseLift){
+  const s=cam.scale;
+  const c=isoCorners(gx,gy,baseLift,0);
+  const I=p=>({x:c.bx+(p.x-c.bx)*0.94,y:c.by+(p.y-c.by)*0.94});
+  ctx.fillStyle='#93a25c'; poly([I(c.N),I(c.E),I(c.S),I(c.W)]);
+  const P=(u,v)=>lerp(lerp(I(c.W),I(c.N),u),lerp(I(c.S),I(c.E),u),v);
+  ctx.fillStyle='rgba(110,80,45,.45)'; poly([P(0.15,0.45),P(0.6,0.45),P(0.6,0.95),P(0.15,0.95)]);   // schlammiger Suhlplatz
+  // Stall im hinteren Eck (kleiner Holzbau mit Strohdach)
+  const sb=[P(0.62,0.05),P(0.98,0.05),P(0.98,0.4),P(0.62,0.4)], H=9*s, R=5*s;
+  const up=p=>({x:p.x,y:p.y-H});
+  ctx.fillStyle='#8a6a42'; poly([sb[3],sb[2],up(sb[2]),up(sb[3])]);
+  ctx.fillStyle='#6e5234'; poly([sb[2],sb[1],up(sb[1]),up(sb[2])]);
+  const dm=lerp(sb[3],sb[2],0.5); ctx.fillStyle='#2e2216'; poly([lerp(dm,sb[3],0.4),lerp(dm,sb[2],0.4),up(lerp(dm,sb[2],0.4)),up(lerp(dm,sb[3],0.4))]);
+  const rc={x:(sb[0].x+sb[2].x)/2,y:(sb[0].y+sb[2].y)/2-H-R};
+  ctx.fillStyle='#c9aa52'; poly([up(sb[3]),up(sb[2]),rc]); ctx.fillStyle='#a88a3a'; poly([up(sb[2]),up(sb[1]),rc]);
+  // Futtertrog
+  const tr=P(0.45,0.3); ctx.fillStyle='#6e5234'; ctx.fillRect(tr.x-3.5*s,tr.y-1.6*s,7*s,1.8*s); ctx.fillStyle='#d9bc5e'; ctx.fillRect(tr.x-3*s,tr.y-1.9*s,6*s,0.7*s);
+  // Tiere (von hinten nach vorne)
+  drawCow(P(0.3,0.25).x,P(0.3,0.25).y,s,gx+gy);
+  drawPig(P(0.3,0.6).x,P(0.3,0.6).y,s,gx*2+1);
+  drawCow(P(0.72,0.65).x,P(0.72,0.65).y,s,gx+gy+1);
+  drawPig(P(0.45,0.85).x,P(0.45,0.85).y,s,gy*2);
+  // Holzzaun an den vorderen Kanten
+  ctx.strokeStyle='#8a6a42'; ctx.lineWidth=Math.max(1,0.9*s);
+  for(const [a,b] of [[I(c.W),I(c.S)],[I(c.S),I(c.E)]]){
+    for(const dy of [2,4]){ ctx.beginPath(); ctx.moveTo(a.x,a.y-dy*s); ctx.lineTo(b.x,b.y-dy*s); ctx.stroke(); }
+    for(let t=0;t<=1.001;t+=0.25){ const p=lerp(a,b,t); ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x,p.y-5*s); ctx.stroke(); } }
+  return {cx:c.cx, topY:Math.min(rc.y,c.N.y)-4*s};
+}
+
 // ===== Wein-Kette: Weinberg & Kelterei =====
 function drawVineyard(gx,gy,baseLift){
   const s=cam.scale;
@@ -647,6 +761,9 @@ function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   if (kind === 'bakery') return drawBakery(gx, gy, baseLift);
   if (kind === 'fisher') return drawFisher(gx, gy, baseLift);
   if (kind === 'olivegrove') return drawOlivegrove(gx, gy, baseLift);
+  if (kind === 'orchard') return drawOrchard(gx, gy, baseLift);
+  if (kind === 'vegfarm') return drawVegfarm(gx, gy, baseLift);
+  if (kind === 'livestock') return drawLivestock(gx, gy, baseLift);
   if (kind === 'oilpress') return drawOilpress(gx, gy, baseLift);
   if (kind === 'vineyard') return drawVineyard(gx, gy, baseLift);
   if (kind === 'winery') return drawWinery(gx, gy, baseLift);
@@ -1874,27 +1991,59 @@ function drawWell(gx, gy, baseLift) {
   return { cx: c.cx, topY: my - 10 * s };
 }
 
-function drawMarket(gx, gy, baseLift) {
-  const s = cam.scale, wall = '#cdb78c', roofAwn = '#c0533a';
-  const c = isoCorners(gx, gy, baseLift, 9);
-  ctx.save(); ctx.translate(c.bx + 7 * s, c.by + 3 * s); ctx.scale(1, TH / TW);
-  ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.beginPath(); ctx.arc(0, 0, TW * 0.42 * s, 0, 7); ctx.fill(); ctx.restore();
-  const gSW = ctx.createLinearGradient(c.W.x, c.Wt.y, c.S.x, c.S.y);
-  gSW.addColorStop(0, shade(wall, 0.05)); gSW.addColorStop(1, shade(wall, -0.12));
-  ctx.fillStyle = gSW; poly([c.W, c.S, c.St, c.Wt]);
-  const gSE = ctx.createLinearGradient(c.S.x, c.St.y, c.E.x, c.E.y);
-  gSE.addColorStop(0, shade(wall, -0.22)); gSE.addColorStop(1, shade(wall, -0.38));
-  ctx.fillStyle = gSE; poly([c.S, c.E, c.Et, c.St]);
-  wallBrickLines(c.W, c.S, c.Wt, c.St, 1, 'rgba(120,60,40,0.3)', s);
-  wallBrickLines(c.S, c.E, c.St, c.Et, 1, 'rgba(90,45,30,0.35)', s);
-  ctx.fillStyle = shade(wall, 0.08); poly([c.Nt, c.Et, c.St, c.Wt]);
-  const goods = [['#b9742f', -5, 1], ['#4e6b36', 4, 2], ['#d8a24a', 0, -2], ['#8a5230', -1, 4]];
-  for (const [col, dx, dy] of goods) {
-    ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(c.cx + dx * s, c.cy + dy * s, 3.2 * s, 2.4 * s, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,.20)'; ctx.beginPath(); ctx.ellipse(c.cx + dx * s - 0.8 * s, c.cy + dy * s - 0.8 * s, 1.2 * s, 0.8 * s, 0, 0, 7); ctx.fill();
+// Markt (Emperor-Stil): niedrige Plattform, je vorrätiger Sorte ein Stand mit Sonnensegel.
+// Leerer Markt -> leere Tische. Stände werden hinten->vorne gezeichnet (keine Überdeckung).
+const MARKET_KINDCOL = {bread:'#caa46e',fish:'#9ec6d8',fruit:'#d24b46',veg:'#5a9a3a',meat:'#a23b34',
+                        cer:'#3f9c8a',oil:'#a8842a',wine:'#7a2f3a',cloth:'#7a5aa0',furn:'#8a5a2e'};
+const MARKET_AWNING  = {bread:'#c0533a',fish:'#3f7d9c',fruit:'#d8a24a',veg:'#6f8f3f',meat:'#9c3424',
+                        cer:'#2f8f86',oil:'#b8902e',wine:'#7a2f3a',cloth:'#7a5aa0',furn:'#8a5a2e'};
+function marketStall(x,y,s,kind,seed){
+  const col=kind?MARKET_KINDCOL[kind]:null, awn=kind?MARKET_AWNING[kind]:'#a89a80';
+  ctx.fillStyle='rgba(30,20,10,.18)'; ctx.beginPath(); ctx.ellipse(x+1.2*s,y+0.8*s,5.2*s,2*s,0,0,7); ctx.fill();
+  // Tisch
+  ctx.fillStyle='#6e4a2a'; ctx.fillRect(x-4*s,y-2.4*s,0.9*s,2.6*s); ctx.fillRect(x+3.1*s,y-2.4*s,0.9*s,2.6*s);
+  ctx.fillStyle='#9c6a3a'; ctx.fillRect(x-4.4*s,y-3.4*s,8.8*s,1.4*s);
+  // Ware auf dem Tisch
+  if(kind){
+    if(kind==='cer'||kind==='oil'||kind==='wine'){ for(const ox of [-2.6,0,2.6]) potShape(x+ox*s,y-3.4*s,col,'amph',s,0.55); }
+    else if(kind==='cloth'){ for(const [ox,c2] of [[-2.2,col],[0.4,shade(col,0.2)],[2.8,shade(col,-0.2)]]){ ctx.fillStyle=c2; ctx.fillRect(x+(ox-1.1)*s,y-5.2*s,2.2*s,1.9*s); } }
+    else if(kind==='furn'){ ctx.fillStyle=col; ctx.fillRect(x-2.6*s,y-4.6*s,2.8*s,1.1*s); ctx.fillRect(x-0.2*s,y-6.6*s,0.9*s,3.2*s); ctx.fillRect(x+1.4*s,y-4.9*s,2.4*s,1.4*s); }
+    else if(kind==='fish'){ for(const ox of [-2.2,0.4,2.8]){ ctx.fillStyle=col; ctx.beginPath(); ctx.ellipse(x+ox*s,y-3.9*s,1.3*s,0.55*s,0,0,7); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x+(ox+1.1)*s,y-3.9*s); ctx.lineTo(x+(ox+1.9)*s,y-4.5*s); ctx.lineTo(x+(ox+1.9)*s,y-3.3*s); ctx.fill(); } }
+    else { for(let i=0;i<5;i++){ const ox=-3+i*1.5, oy=(i%2)*-0.8;
+        ctx.fillStyle=(kind==='veg'&&i%2)?'#e07a2a':col; ctx.beginPath(); ctx.arc(x+ox*s,y-4.1*s+oy*s,0.95*s,0,7); ctx.fill(); } }
   }
-  const topY = canopyRoof(c, roofAwn, 10);
-  return { cx: c.cx, topY };
+  // Pfosten + Sonnensegel (gestreift, leicht flatternd)
+  const fl=Math.sin(animT*2.2+seed)*0.4*s;
+  ctx.strokeStyle='#5e3e22'; ctx.lineWidth=Math.max(1,0.7*s);
+  ctx.beginPath(); ctx.moveTo(x-4.2*s,y-2*s); ctx.lineTo(x-4.2*s,y-9.5*s); ctx.moveTo(x+4.2*s,y-2*s); ctx.lineTo(x+4.2*s,y-9.5*s); ctx.stroke();
+  const A=[{x:x-5.4*s,y:y-8.6*s+fl},{x:x+5.4*s,y:y-8.6*s+fl},{x:x+4.4*s,y:y-11*s},{x:x-4.4*s,y:y-11*s}];
+  ctx.fillStyle=awn; poly(A);
+  ctx.fillStyle='rgba(255,248,232,.55)';
+  for(let k=0;k<4;k++){ const u0=k/4+0.06,u1=k/4+0.15;
+    poly([lerp(A[0],A[1],u0),lerp(A[0],A[1],u1),lerp(A[3],A[2],u1),lerp(A[3],A[2],u0)]); }
+  ctx.fillStyle=shade(awn,-0.25); poly([A[0],A[1],{x:A[1].x,y:A[1].y+1*s},{x:A[0].x,y:A[0].y+1*s}]);   // Saum
+}
+function drawMarket(gx, gy, baseLift) {
+  const s = cam.scale, stone = '#cdb78c';
+  const c = isoCorners(gx, gy, baseLift, 4);
+  ctx.save(); ctx.translate(c.bx + 7 * s, c.by + 3 * s); ctx.scale(1, TH / TW);
+  ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.beginPath(); ctx.arc(0, 0, TW * 0.42 * s, 0, 7); ctx.fill(); ctx.restore();
+  ctx.fillStyle = shade(stone, -0.10); poly([c.W, c.S, c.St, c.Wt]);              // Plattform-Kanten
+  ctx.fillStyle = shade(stone, -0.30); poly([c.S, c.E, c.Et, c.St]);
+  ctx.fillStyle = shade(stone, 0.08); poly([c.Nt, c.Et, c.St, c.Wt]);             // Pflaster
+  ctx.strokeStyle = 'rgba(120,95,60,.28)'; ctx.lineWidth = 1;
+  for (let t = 0.25; t < 1; t += 0.25) { let a = lerp(c.Wt, c.Nt, t), b = lerp(c.St, c.Et, t); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    a = lerp(c.Wt, c.St, t); b = lerp(c.Nt, c.Et, t); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  const tile = (grid[gy] && grid[gy][gx]) || {};
+  let kinds = ['bread','fish','fruit','veg','meat','cer','oil','wine','cloth','furn'].filter(k => (tile[k] || 0) > 0);
+  if (!kinds.length) kinds = [null, null];
+  kinds = kinds.slice(0, 6);
+  const P = (u, v) => lerp(lerp(c.Wt, c.Nt, u), lerp(c.St, c.Et, u), v);
+  const SLOTS = [[0.74,0.24],[0.26,0.24],[0.76,0.70],[0.24,0.68],[0.50,0.46],[0.50,0.90]];
+  const pts = kinds.map((k, i) => ({ k, i, p: P(SLOTS[i][0], SLOTS[i][1]) })).sort((a, b) => a.p.y - b.p.y);
+  for (const q of pts) marketStall(q.p.x, q.p.y, s * 1.2, q.k, gx * 7 + gy + q.i);
+  return { cx: c.cx, topY: c.Nt.y - 12 * s };
 }
 
 function drawFirehouse(gx, gy, baseLift) {

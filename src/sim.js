@@ -1,7 +1,7 @@
 /* TERRA · sim.js */
 // ---- Simulation ----
 function neighbors(x,y){return [[x,y-1],[x+1,y],[x,y+1],[x-1,y]];}
-function riskable(tp){return tp==='house'||tp==='market'||tp==='forum'||tp==='pottery'||tp==='workshop'||tp==='claypit'||tp==='mill'||tp==='farm'||tp==='bakery'||tp==='oilpress'||tp==='winery'||tp==='weavery'||tp==='smithy'||tp==='olivegrove'||tp==='vineyard'||tp==='pasture';}
+function riskable(tp){return tp==='house'||tp==='market'||tp==='forum'||tp==='pottery'||tp==='workshop'||tp==='claypit'||tp==='mill'||tp==='farm'||tp==='bakery'||tp==='oilpress'||tp==='winery'||tp==='weavery'||tp==='smithy'||tp==='olivegrove'||tp==='vineyard'||tp==='pasture'||tp==='orchard'||tp==='vegfarm'||tp==='livestock';}
 function roadish(x,y){ const b=grid[y][x].type; return b==='road'||b==='roadblock'; }   // Träger/Siedler queren Sperren
 function adjRoad(x,y){return neighbors(x,y).find(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].type==='road');}
 // Mehrfeld-Gebäude: eine Footprint-Kachel ist "Sklave", wenn sie zu einem Anker
@@ -73,6 +73,7 @@ function deliverCargo(w){const [dx,dy]=w.dest;if(!inBounds(dx,dy))return;const t
   else if(w.cargo==='flour'&&t.type==='bakery')t.flour=Math.min(8,(t.flour||0)+1);
   else if(w.cargo==='bread'&&t.type==='market')t.bread=Math.min(8,(t.bread||0)+1);
   else if(w.cargo==='fish'&&t.type==='market')t.fish=Math.min(8,(t.fish||0)+1);
+  else if((w.cargo==='fruit'||w.cargo==='veg'||w.cargo==='meat')&&t.type==='market')t[w.cargo]=Math.min(8,(t[w.cargo]||0)+1);
   else if(w.cargo==='olive'&&t.type==='oilpress')t.olive=Math.min(8,(t.olive||0)+1);
   else if(w.cargo==='oil'&&t.type==='market')t.oil=Math.min(8,(t.oil||0)+1);
   else if(w.cargo==='grape'&&t.type==='winery')t.grape=Math.min(8,(t.grape||0)+1);
@@ -160,7 +161,7 @@ function tick(){
   computeDesire();                          // Attraktivitätsfeld für diesen Tick aufbauen (vor Steuer & Aufstieg)
   // ---- Globale Arbeitskräfte (Einwohner = Arbeiter), ohne Straßenbindung ----
   let labor=pop;
-  const RANK={well:0,firehouse:1,engineer:2,market:3,forum:4,grainfield:5,farm:5,fisher:5,claypit:6,pottery:7,mill:8,bakery:9,
+  const RANK={well:0,firehouse:1,engineer:2,market:3,forum:4,grainfield:5,farm:5,fisher:5,orchard:5,vegfarm:5,livestock:5,claypit:6,pottery:7,mill:8,bakery:9,
     olivegrove:10,oilpress:11,vineyard:12,winery:13,pasture:14,weavery:15,ironmine:16,smithy:17};
   const jobsT=[];
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){const c=grid[y][x]; if(BUILD[c.type]&&BUILD[c.type].jobs&&!isSlave(c))jobsT.push(c);}
@@ -241,6 +242,14 @@ function tick(){
       c.dspawn=(c.dspawn||0)+1;
       if(c.dspawn>=BUILD.fisher.every&&(c.fish||0)>0){ const fp=findPath(x,y,'market');
         if(fp){c.dspawn=0;c.fish--;spawnCarrier(fp,'fish','#9ec6d8');} else {c.dspawn=BUILD.fisher.every;} } }
+    // ---- Vielfalt Stufe 2: Obsthain / Gemüsegarten / Viehhof liefern direkt zum Markt ----
+    if((c.type==='orchard'||c.type==='vegfarm'||c.type==='livestock')&&c.staffed){
+      const P=FOOD_FARM[c.type], si=seasonIndex(tickCount);
+      c.conv=(c.conv||0)+(c.type==='orchard'?SEASON_FRUIT[si]:c.type==='vegfarm'?SEASON_HARVEST[si]:1);   // Vieh liefert ganzjährig gleichmäßig
+      if(c.conv>=P.every&&(c[P.kind]||0)<8){c.conv=0;c[P.kind]=(c[P.kind]||0)+1;}
+      c.spawn=(c.spawn||0)+1;
+      if(c.spawn>=BUILD[c.type].every&&(c[P.kind]||0)>0){ const fp=findPath(x,y,'market');
+        if(fp){c.spawn=0;c[P.kind]--;spawnCarrier(fp,P.kind,B3D[c.type].wcol);} else {c.spawn=BUILD[c.type].every;} } }
     // ---- Öl-Kette: Olivenhain erntet kontinuierlich -> Ölpresse -> Markt ----
     if(c.type==='olivegrove'&&c.staffed){
       c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)];
