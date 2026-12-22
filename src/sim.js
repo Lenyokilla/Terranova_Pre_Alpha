@@ -180,6 +180,7 @@ function tick(){
   if(typeof tickGods==='function') tickGods();
   if(typeof tickTrade==='function') tickTrade();
   if(typeof tickPolicy==='function') tickPolicy();
+  if(typeof tickAqueducts==='function') tickAqueducts();
   if(tickCount%8===0||tickCount<3) markGranaries();
   computeDesire();                          // Attraktivitätsfeld für diesen Tick aufbauen (vor Steuer & Aufstieg)
   // ---- Globale Arbeitskräfte (Einwohner = Arbeiter), ohne Straßenbindung ----

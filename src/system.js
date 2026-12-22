@@ -200,6 +200,12 @@ function describeTile(x,y){
       {k:'Wirkung', v:'mindert die Attraktivität der Umgebung'},
     ], warns:['Mit dem Abriss-Werkzeug räumen, um hier neu zu bauen.']};
   }
+  if(t.type==='aqueduct'||t.type==='reservoir'||t.type==='fountain'){
+    const fl=!!t.flowing;
+    const info={aqueduct:['🧱','Aquädukt','Leitet Wasser vom Reservoir zu Brunnenhäusern'],reservoir:['🛢','Reservoir','Schöpft Wasser aus Fluss/See und speist das Aquädukt'],fountain:['⛲','Brunnenhaus','Versorgt alle Häuser in '+FOUNTAIN_RANGE+' Feldern dauerhaft mit Wasser']}[t.type];
+    const w=[]; if(!fl) w.push(t.type==='reservoir'?'Das Reservoir muss an Wasser grenzen.':'Keine Verbindung zu einem Reservoir – Aquäduktbögen bis hierher ziehen.');
+    return {glyph:info[0], title:info[1], rows:[{k:'Funktion', v:info[2]},{k:'Wasser', v:fl?'fließt':'trocken', cls:fl?'ok':'bad'}], warns:w};
+  }
   if(t.type==='tradepost'){
     const n=(typeof tradeposts==='function')?tradeposts():0, ex=Object.keys(TRADESTATE.mode).filter(k=>TRADESTATE.mode[k]==='exp').length, im=Object.keys(TRADESTATE.mode).filter(k=>TRADESTATE.mode[k]==='imp').length;
     return {glyph:'⚖️', title:'Handelskontor', rows:[

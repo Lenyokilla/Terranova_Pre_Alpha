@@ -1029,6 +1029,9 @@ function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   if (kind === 'horreum') return drawHorreum(gx, gy, baseLift);
   if (kind === 'ruin') return drawRuin(gx, gy, baseLift);
   if (kind === 'tradepost') return drawTradepost(gx, gy, baseLift);
+  if (kind === 'aqueduct') return drawAqueduct(gx, gy, baseLift);
+  if (kind === 'reservoir') return drawReservoir(gx, gy, baseLift);
+  if (kind === 'fountain') return drawFountain(gx, gy, baseLift);
   if (kind === 'arch') return drawTriumphArch(gx, gy, baseLift);
   if (kind === 'column') return drawHonorColumn(gx, gy, baseLift);
   

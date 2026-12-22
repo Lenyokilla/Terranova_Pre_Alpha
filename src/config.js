@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.27.0 Wasserleitung: Reservoir (am Wasser), Aquäduktbögen (per Ziehen, mit fließendem Kanal), Brunnenhaus versorgt Häuser in 5 Feldern dauerhaft mit Wasser
 //  0.26.0 Atmosphäre: Klangkulisse (Hämmern aus Werkstätten, Marktgewirr, Arena-Jubel, Vogelgezwitscher, Grillen nachts, Knistern bei Bränden – je nach Nähe und Tageszeit), Sternenhimmel und Mond mit Phasen (Vollmond hellt die Nacht auf)
 //  0.25.0 Technik: 3 Speicherplätze + Autosave (alle 3 Min.) mit Übersicht (Jahr/Einwohner/Geld/Datum), Leistungsmodus ⚡ Auto / 💎 Hoch / 🔋 Sparsam (30 fps, weniger Effekte; Auto schaltet bei Überlast selbst), Offline-Spiel (alle Dateien vorab gecacht, 3,5 s Netz-Zeitlimit)
 //  0.24.0 Berater & Politik: 📜-Fenster mit Lagebericht (Brände, Seuchen, Wasser, Arbeiter, Götter, Barbaren …, „Zeigen“ springt hin), Steuersatz (4 Stufen) und Löhne (3 Stufen) mit Wirkung auf Einnahmen, Kosten und Zuzug; Menü bricht in Spalten um
@@ -51,7 +52,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.26.0';
+const GAME_VERSION='0.27.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -96,12 +97,15 @@ const BUILD={
   marblequarry:{label:'Marmorbruch', glyph:'🪨', cost:70, every:14, up:2, jobs:2},   // bricht Marmor
   warehouse:   {label:'Lagerhaus',   glyph:'📦', cost:90, up:2, size:2},             // 2×2 Lager (Holz/Stein/Marmor)
   ruin:        {label:'Ruine', glyph:'🏚', cost:0, up:0, hidden:true},                // Brand- oder Einsturzruine (abreißen, um neu zu bauen)
+  reservoir:   {label:'Reservoir', glyph:'🛢', cost:150, up:2},                       // Wasserspeicher am Fluss/See (Start der Leitung)
+  aqueduct:    {label:'Aquädukt', glyph:'🧱', cost:8, up:1},                          // Bogenleitung (wie Straßen ziehen)
+  fountain:    {label:'Brunnenhaus', glyph:'⛲', cost:60, up:1},                       // angeschlossen: Wasser für alle Häuser in 5 Feldern
   tradepost:   {label:'Handelskontor', glyph:'⚖️', cost:180, up:2, jobs:2},           // Handel mit dem Reich (Ausfuhr/Einfuhr im ⚖️-Fenster)
   horreum:     {label:'Kornspeicher', glyph:'🛖', cost:140, up:2},                    // Vorrat: Häuser im Umkreis verbrauchen Nahrung halb so schnell, mildert Dürre
   roadblock:{label:'Sperre',  glyph:'🚧', cost:0,  util:true},   // Straßensperre: Läufer meiden diese Kachel (Steuerung)
   raze:    {label:'Abriss',   glyph:'⛏', cost:0,  util:true},
 };
-const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','horreum','tradepost','raze'];
+const ORDER=['road','bridge','roadblock','house','well','market','forum','firehouse','engineer','claypit','pottery','workshop','grainfield','farm','mill','bakery','fisher','orchard','vegfarm','livestock','olivegrove','oilpress','vineyard','winery','pasture','weavery','ironmine','smithy','woodcutter','quarry','marblequarry','warehouse','horreum','tradepost','reservoir','aqueduct','fountain','raze'];
 
 const HOUSE=[{pop:1,tax:0},{pop:4,tax:2},{pop:9,tax:5},{pop:16,tax:9},{pop:25,tax:14}];  // lvl3 = Villa (verlangt Keramik) · lvl4 = Palast (verlangt zusätzlich hohe Attraktivität)
 const SERVICE_LIFE=55;

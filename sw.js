@@ -1,6 +1,6 @@
 /* TERRA Service Worker — network-first mit Zeitlimit; alle Spieldateien werden vorab gecacht (Offline-Spiel) */
 const CACHE = 'terra-runtime';
-const CORE = ['./','./index.html','./styles.css','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png','./src/config.js','./src/world.js','./src/gfx.js','./src/buildings.js','./src/render.js','./src/weather.js','./src/atmos.js','./src/wildlife.js','./src/audio.js','./src/sim.js','./src/military.js','./src/stats.js','./src/goals.js','./src/gods.js','./src/trade.js','./src/raids.js','./src/advisor.js','./src/saves.js','./src/system.js','./src/input.js','./src/main.js'];
+const CORE = ['./','./index.html','./styles.css','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png','./src/config.js','./src/world.js','./src/gfx.js','./src/buildings.js','./src/render.js','./src/weather.js','./src/atmos.js','./src/wildlife.js','./src/audio.js','./src/sim.js','./src/military.js','./src/stats.js','./src/goals.js','./src/gods.js','./src/trade.js','./src/raids.js','./src/advisor.js','./src/saves.js','./src/aqueduct.js','./src/system.js','./src/input.js','./src/main.js'];
 self.addEventListener('install', (e) => { self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(CORE.map(u => fetch(u, { cache: 'reload' }).then(r => r.ok && c.put(u, r)).catch(() => {}))))); });
 self.addEventListener('activate', (e) => { e.waitUntil((async () => {

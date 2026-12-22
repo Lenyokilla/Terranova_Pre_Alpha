@@ -36,6 +36,8 @@ function place(gx,gy){
     flash('Marmorbruch muss an ein Marmorvorkommen grenzen');return;}
   if(tool==='ironmine' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='ironrock')){
     flash('Eisenmine muss an ein Eisenvorkommen grenzen');return;}
+  if(tool==='reservoir' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='water')){
+    flash('Reservoir muss an einen Fluss oder See grenzen');return;}
   if(money<def.cost){flash('Zu wenig Denar — nutze +500');return;}
   money-=def.cost; buildOn(c,tool,def.service); updateHUD();
   if(typeof statExp==='function')statExp(def.cost);
@@ -125,7 +127,7 @@ const CATS=[
   {key:'deco',  label:'Schmuck',    glyph:'🌳', items:Object.keys(BUILD).filter(k=>BUILD[k].deco&&!BUILD[k].monument)},
   {key:'mon',   label:'Monumente',  glyph:'🏛', items:Object.keys(BUILD).filter(k=>BUILD[k].monument)},
   {key:'mil',   label:'Militär',    glyph:'⚔️', items:['ironmine','smithy','wall','tower','gate','barracks']},
-  {key:'civic', label:'Sicherheit', glyph:'🛡',  items:['well','forum','firehouse','engineer']},
+  {key:'civic', label:'Sicherheit', glyph:'🛡',  items:['well','reservoir','aqueduct','fountain','forum','firehouse','engineer']},
 ];
 const DIRECT=['road','bridge','roadblock','house','raze'];     // immer direkt erreichbar (kein Untermenü)
 
@@ -267,7 +269,7 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);
   if(typeof audioInit==='function')audioInit(); if(typeof sfxClick==='function')sfxClick();
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===1){panLast={x:e.clientX,y:e.clientY};
-    if(tool==='road'||tool==='wall'||tool==='bridge'){roadDrag=cellAt(e);previewCells=linePath(roadDrag,roadDrag);}
+    if(tool==='road'||tool==='wall'||tool==='bridge'||tool==='aqueduct'){roadDrag=cellAt(e);previewCells=linePath(roadDrag,roadDrag);}
     else if(tool==='hand'){tapInfo={x:e.clientX,y:e.clientY,moved:false};}
     else {paintSet.clear();paintAt(e);}}
   else if(pointers.size===2){roadDrag=null;previewCells=[];tapInfo=null;const p=[...pointers.values()];
@@ -280,7 +282,7 @@ cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
     pinchLast={d,mx,my};return;}
   if(tool==='hand'){if(panLast){cam.x+=e.clientX-panLast.x;cam.y+=e.clientY-panLast.y;}panLast={x:e.clientX,y:e.clientY};
     if(tapInfo&&Math.hypot(e.clientX-tapInfo.x,e.clientY-tapInfo.y)>8)tapInfo.moved=true;}
-  else if((tool==='road'||tool==='wall'||tool==='bridge')&&roadDrag){previewCells=linePath(roadDrag,cellAt(e));
+  else if((tool==='road'||tool==='wall'||tool==='bridge'||tool==='aqueduct')&&roadDrag){previewCells=linePath(roadDrag,cellAt(e));
     let n,cost;
     if(tool==='bridge'){ n=previewCells.filter(c=>grid[c.y][c.x].type==='empty'&&grid[c.y][c.x].terr==='water').length; cost=BUILD.bridge.cost;
       setHint('Brücke: '+n+' Felder · '+(n*cost)+' Denar'); }
@@ -290,9 +292,9 @@ cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
   else if(tool==='raze'){paintAt(e);}});
 function endPtr(e){pointers.delete(e.pointerId);
   if(pointers.size<2)pinchLast=null; if(pointers.size===0)panLast=null;
-  if((tool==='road'||tool==='wall'||tool==='bridge')&&roadDrag&&pointers.size===0){
-    const n=(tool==='wall')?commitWall(previewCells):(tool==='bridge')?commitBridge(previewCells):commitRoad(previewCells);
-    const what=(tool==='wall')?'Mauer':(tool==='bridge')?'Brücke':'Straße';
+  if((tool==='road'||tool==='wall'||tool==='bridge'||tool==='aqueduct')&&roadDrag&&pointers.size===0){
+    const n=(tool==='wall')?commitWall(previewCells):(tool==='bridge')?commitBridge(previewCells):(tool==='aqueduct')?commitAqueduct(previewCells):commitRoad(previewCells);
+    const what=(tool==='wall')?'Mauer':(tool==='bridge')?'Brücke':(tool==='aqueduct')?'Aquädukt':'Straße';
     flash(n?(what+' gebaut: '+n+' Felder'):(tool==='bridge'?'Keine freien Wasserfelder':'Keine freien Felder'));
     if(n&&typeof sfxBuild==='function')sfxBuild();
     roadDrag=null;previewCells=[];}

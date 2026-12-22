@@ -143,7 +143,7 @@ function drawLighting(w,h){
 // multipliziert – das Licht bringt die echten Farben zum Vorschein, statt nur darüberzuliegen.
 const _lops=[];
 function resetLights(){ _lops.length=0; }
-const _NOLAMP=/^(road|roadblock|bridge|garden|statue|arch|column|wall|well)$|field|grove|vineyard|pasture|orchard|vegfarm|livestock|quarry|mine|claypit/;
+const _NOLAMP=/^(road|roadblock|bridge|garden|statue|arch|column|wall|well|aqueduct|reservoir|fountain)$|field|grove|vineyard|pasture|orchard|vegfarm|livestock|quarry|mine|claypit/;
 function _occShape(tp,H){
   if(tp==='column') return [[0.3,0.3,0.7,0.7,15],[0.4,0.4,0.6,0.6,H]];
   if(tp==='statue') return [[0.38,0.38,0.62,0.62,H]];
