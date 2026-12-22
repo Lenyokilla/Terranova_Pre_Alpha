@@ -768,6 +768,7 @@ function render(){
     for(const u of getUnits()){ const ugx=u.x+(u.dx||0)*(u.prog||0), ugy=u.y+(u.dy||0)*(u.prog||0);
       items.push({d:ugx+ugy+0.06,k:'unit',u}); }
   }
+  if(typeof getBands==='function') for(const b of getBands()){ const bgx=b.x+(b.dx||0)*(b.prog||0), bgy=b.y+(b.dy||0)*(b.prog||0); items.push({d:bgx+bgy+0.06,k:'band',b}); }
   if(typeof getCritters==='function'){                 // Schafe tiefensortiert -> werden von Gebäuden verdeckt
     for(const s of getCritters()) items.push({d:s.gx+s.gy+0.04,k:'sheep',s});
   }
@@ -804,10 +805,12 @@ function render(){
     else if(o.k==='sheep')drawSheepOne(o.s);
     else if(o.k==='barge')drawBargeOne(o.b);
     else if(o.k==='brazier')drawBrazier(o.b);
+    else if(o.k==='band') drawBand(o.b);
     else if(o.k==='unit') drawUnit(o.u);
     else                { drawWalker(o.w,o.gx,o.gy); collectWalkerLight(o.w,o.gx,o.gy); }
   }
   for(const [sx,sy] of _sickTiles) drawMiasma(sx,sy); _sickTiles.length=0;
+  if(typeof drawRaidFx==='function') drawRaidFx();
   drawAllWildlife();
   drawFog(r.width,r.height);
   drawWeather();

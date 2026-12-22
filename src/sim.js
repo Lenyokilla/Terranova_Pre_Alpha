@@ -392,6 +392,7 @@ function tick(){
   }
   walkers=next;
   if(typeof tickUnits==='function') tickUnits();   // Militär: Kasernen stellen auf, Kohorten marschieren
+  if(typeof tickRaids==='function') tickRaids();   // Barbarenüberfälle
   // Gefahren: Brand & Einsturz (Abdeckung durch Feuerwache / Bauingenieur)
   const fh=[]; for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x]; if(t.type==='firehouse'&&t.staffed) fh.push([x,y]); if(t.smolder>0)t.smolder--; if(t.charred>0)t.charred--; }
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x]; if(!riskable(t.type))continue;
@@ -500,6 +501,7 @@ function loop(now){
     const curTick=TICK/speed, frac=Math.min((now-lastTick)/curTick,1);
     for(const w of walkers)w.prog=frac;
     if(typeof units!=='undefined') for(const u of units) u.prog=frac;   // Kohorten gleiten feldweise
+    if(typeof RAIDSTATE!=='undefined'){ for(const b of RAIDSTATE.bands) b.prog=frac; _raidFrac=frac; }
   }
   // Bei laufender Zeit immer zeichnen. Bei Pause nur, wenn sich das Bild ändert
   // (Kamera/Auswahl/Vorschau) oder noch Floater animieren. Spart Akku im Leerlauf.

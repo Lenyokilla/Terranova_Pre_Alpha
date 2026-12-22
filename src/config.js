@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.23.0 Barbarenüberfälle: ab 600 Einw. alle 2–4 Jahre (Vorwarnung, Kriegshorn), Marsch über freies Land, Belagerung/Durchbruch von Mauern, Plündern + Brandstiftung, Abwehr durch Türme (Pfeile) und Kohorten (rücken selbst aus), Beute bei Sieg; Mars-Segen schützt, Mars-Zorn lockt sie an
 //  0.22.0 Handel: Handelskontor (Güter-Menü), ⚖️-Fenster mit Ausfuhr/Einfuhr je Ware (13 Waren), Einfuhr füllt Märkte, Jahresbilanz
 //  0.21.0 Götterlaune & Feste: Gunst je Gott (Tempel je 600 Einw.), Segen und Zorn passend zum Gott, Feste in 3 Größen mit Festschmuck und Feiernden, 🙏-Fenster
 //  0.20.0 Seuchen & Verfall: Seuchenausbruch statt Einzeltod (Miasma, Warntuch, Kranke), Ausbreitung auf ungeschützte Nachbarhäuser, Arzt heilt schneller; Verfall sichtbar (Risse, bröckelnde Ecke, Staub) vor dem Einsturz zur Ruine
@@ -47,7 +48,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.22.0';
+const GAME_VERSION='0.23.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;

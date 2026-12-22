@@ -10,7 +10,7 @@ function hasSave(){ try{return !!localStorage.getItem(SAVE_KEY);}catch(e){return
 function saveGame(silent){
   try{
     const data={ v:1, grid:GRID, money, pop, tickCount, won, lost,
-      cam:{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day}, goals:(typeof GOALSTATE!=='undefined'?GOALSTATE.done:[]), gods:(typeof GODSTATE!=='undefined'?GODSTATE:null), trade:(typeof TRADESTATE!=='undefined'?TRADESTATE:null), tiles:grid };
+      cam:{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day}, goals:(typeof GOALSTATE!=='undefined'?GOALSTATE.done:[]), gods:(typeof GODSTATE!=='undefined'?GODSTATE:null), trade:(typeof TRADESTATE!=='undefined'?TRADESTATE:null), raid:(typeof RAIDSTATE!=='undefined'?{next:RAIDSTATE.next}:null), tiles:grid };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     if(!silent)flash('Spiel gespeichert ✓');
     return true;
@@ -33,6 +33,7 @@ function loadGame(silent){
     if(typeof GOALSTATE!=='undefined'){ GOALSTATE.done=Array.isArray(d.goals)?d.goals.slice():[]; if(!Array.isArray(d.goals)&&typeof syncGoalsSilently==='function') syncGoalsSilently(); if(typeof updateRankTitle==='function') updateRankTitle(); }
     if(typeof GODSTATE!=='undefined'){ if(d.gods&&d.gods.fav){ Object.assign(GODSTATE.fav,d.gods.fav); GODSTATE.fest=d.gods.fest||null; GODSTATE.marsShield=d.gods.marsShield||0; } else { for(const k in GODSTATE.fav) GODSTATE.fav[k]=(typeof godTarget==='function')?godTarget(k):50; GODSTATE.fest=null; } GODSTATE.grace=240; }
     if(typeof TRADESTATE!=='undefined'){ TRADESTATE.mode=(d.trade&&d.trade.mode)||{}; TRADESTATE.year=(d.trade&&d.trade.year)||{exp:0,imp:0}; }
+    if(typeof RAIDSTATE!=='undefined'){ RAIDSTATE.bands=[]; RAIDSTATE.fx=[]; RAIDSTATE.warned=false; RAIDSTATE.next=(d.raid&&d.raid.next)||0; }
     if(d.env){ ENV.regime=d.env.regime||null; if(typeof d.env.day==='number') ENV.day=d.env.day; }
     if(typeof initAllWildlife==='function') try{ initAllWildlife(); }catch(e){}
     closePanel();
@@ -78,6 +79,7 @@ function newGame(){
   money=START_MONEY; pop=0; won=false; lost=false; tickCount=0; walkers=[]; tool='hand';
   if(typeof GODSTATE!=='undefined'){ for(const k in GODSTATE.fav) GODSTATE.fav[k]=50; GODSTATE.fest=null; GODSTATE.marsShield=0; GODSTATE.grace=240; }
   if(typeof TRADESTATE!=='undefined'){ TRADESTATE.mode={}; TRADESTATE.year={exp:0,imp:0}; }
+  if(typeof RAIDSTATE!=='undefined'){ RAIDSTATE.bands=[]; RAIDSTATE.fx=[]; RAIDSTATE.next=0; RAIDSTATE.warned=false; }
   if(typeof GOALSTATE!=='undefined'){ GOALSTATE.done=[]; if(typeof updateRankTitle==='function') updateRankTitle(); }
   if(typeof units!=='undefined')units=[]; if(typeof selectedUnit!=='undefined')selectedUnit=null;
   if(typeof statReset==='function') statReset();   // Statistik-Historie für neue Karte leeren
