@@ -98,10 +98,20 @@ function drawLighting(w,h){
 const _lights=[], _occ=[];
 function resetLights(){ _lights.length=0; _occ.length=0; }
 // grobe Höhe eines Gebäudes (px bei Zoom 1) für die Licht-Verdeckung
+// Umriss-Quader je Bauart (Anteile des Footprints + Höhe): schlanke Bauten verdecken nur, wo sie wirklich stehen
+function _occShape(tp,H){
+  if(tp==='column') return [[0.3,0.3,0.7,0.7,15],[0.4,0.4,0.6,0.6,H]];
+  if(tp==='statue') return [[0.38,0.38,0.62,0.62,H]];
+  if(tp==='arch')   return [[0.12,0.36,0.88,0.64,H]];
+  if(tp==='tower')  return [[0.2,0.2,0.8,0.8,H]];
+  if(tp.indexOf('temple_')===0) return [[0.08,0.08,0.92,0.92,H]];
+  if(/theater|amphitheater|colosseum/.test(tp)) return [[0.1,0.1,0.9,0.9,H]];
+  return [[0.06,0.06,0.94,0.94,H]];
+}
 function _occH(tp,t){
   if(tp==='house') return [24,34,46,56,64][Math.max(0,Math.min(4,t.lvl|0))];
   if(tp.indexOf('temple_')===0) return 48;
-  if(tp==='column') return 95; if(tp==='tower') return 52; if(tp==='arch') return 52;
+  if(tp==='column') return 92; if(tp==='statue') return 30; if(tp==='tower') return 52; if(tp==='arch') return 48;
   if(/theater|amphitheater|colosseum/.test(tp)) return 44;
   if(/road|roadblock|bridge|garden|field|grove|vineyard|pasture|quarry|mine|claypit/.test(tp)) return 0;
   return 32;
@@ -111,7 +121,8 @@ function collectLights(x,y){
   if(ENV.night<0.08) return;
   const t=grid[y][x], tp=t.type, B=BUILD[tp], s=cam.scale;
   const f=(B&&B.foot)||[1,1], e=((TERR[t.terr]||TERR.grass).elev||0)*STEP*s;
-  if(B){ const H=_occH(tp,t); if(H>0) _occ.push({x0:x,y0:y,x1:x+f[0],y1:y+f[1],H,e,id:x+','+y}); }
+  if(B){ const H=_occH(tp,t); if(H>0) for(const [u0,v0,u1,v1,hh] of _occShape(tp,H))
+    _occ.push({x0:x+u0*f[0],y0:y+v0*f[1],x1:x+u1*f[0],y1:y+v1*f[1],H:hh,e,id:x+','+y}); }
   if(!B||_NOLAMP.test(tp)) return;
   const hsh=((x*2654435761)^(y*40503))>>>0, late=ENV.day>0.9||ENV.day<0.2;
   // Tempel: zwei Feuerschalen vorn an den Stufen
