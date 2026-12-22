@@ -4,7 +4,9 @@ function place(gx,gy){
   if(!inBounds(gx,gy))return; const c=grid[gy][gx];
   if(tool==='raze'){
     if(c.type!=='empty'){
+      const ao=archOwner(c);
       if(c.type==='roadblock'){ c.type='road'; }                    // Sperre entfernen — Straße bleibt
+      else if(ao) razeArch(ao);                                      // Triumphbogen: beide Pfeiler weg, Straße bleibt
       else if(c.type==='warehouse'){ const a=c.wh||[gx,gy];          // Lagerhaus: alle 4 Felder abreißen
         for(const [tx,ty] of [[a[0],a[1]],[a[0]+1,a[1]],[a[0],a[1]+1],[a[0]+1,a[1]+1]])
           if(inBounds(tx,ty)&&grid[ty][tx].type==='warehouse') razeTile(grid[ty][tx]);
@@ -23,6 +25,7 @@ function place(gx,gy){
   }
   const def=BUILD[tool]; if(!def||def.util)return;
   if(tool==='warehouse'){ placeWarehouse(gx,gy); return; }              // 2×2-Sonderfall (Buchten-Lager)
+  if(tool==='arch'){ placeArch(gx,gy); return; }                        // Bogen über eine Straße (3 Felder)
   if(def.foot){ placeMulti(gx,gy,tool); return; }                      // mehrfeldrige Spielstätte (ein Bauwerk)
   if(!buildableTerr(c)){flash(c.terr==='water'?'Auf Wasser kann nicht gebaut werden':'Auf Bergen/Fels kann nicht gebaut werden');return;}
   if(c.type!=='empty'){flash('Feld belegt');return;}
@@ -172,7 +175,8 @@ function makeTool(key){
     syncTools();
     const d2=BUILD[tool];
     let msg;
-    if(tool==='roadblock') msg='Straßensperre — tippe auf eine Straße (Läufer kehren um)';
+    if(tool==='arch') msg='Triumphbogen — tippe auf eine gerade Straße, links und rechts je 1 Feld frei';
+    else if(tool==='roadblock') msg='Straßensperre — tippe auf eine Straße (Läufer kehren um)';
     else if(tool==='bridge') msg='Brücke — über Wasser ziehen ('+BUILD.bridge.cost+' Denar/Feld)';
     else if(tool==='wall') msg='Stadtmauer — über die Karte ziehen ('+BUILD.wall.cost+' Denar/Feld)';
     else if(d2.util) msg=(tool==='hand'?'Karte schieben & zoomen':'Tippe ein Gebäude zum Abreißen');

@@ -508,6 +508,13 @@ function describeTile(x,y){
       {k:'Straßenanschluss', v:road?'ja':'nein', cls:road?'ok':'bad'},
     ], warns: road?[]:['Keine angrenzende Straße — es kann nichts angeliefert werden.']};
   }
+  if(t.type==='arch'){
+    return {glyph:'🏛', title:'Triumphbogen', rows:[
+      {k:'Funktion', v:'Monument: +'+BUILD.arch.desire+' Attraktivität, '+BUILD.arch.range+' Felder weit'},
+      {k:'Durchfahrt', v:t.anchor?'Straße führt hindurch':'keine (alter, kleiner Bogen)'},
+      {k:'Inschrift', v:'„Senat und Volk von Rom weihten Imperator Caesar Augustus diesen durch Triumphe ausgezeichneten Bogen“'},
+    ], warns:t.anchor?[]:['Alte Bauform: abreißen und auf einer geraden Straße neu bauen.']};
+  }
   if(t.type==='roadblock'){
     return {glyph:'🚧', title:'Straßensperre', rows:[
       {k:'Funktion', v:'Läufer meiden diese Kachel'},

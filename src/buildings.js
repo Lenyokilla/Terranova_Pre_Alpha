@@ -880,7 +880,10 @@ function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   if (kind === 'aqueduct') return drawAqueduct(gx, gy, baseLift);
   if (kind === 'reservoir') return drawReservoir(gx, gy, baseLift);
   if (kind === 'fountain') return drawFountain(gx, gy, baseLift);
-  if (kind === 'arch') return drawTriumphArch(gx, gy, baseLift);
+  if (kind === 'arch') { const dir = grid[gy][gx].archDir;                // großer Bogen (3 Felder); ohne archDir: alter kleiner Bogen aus früheren Spielständen
+    if (!dir) return drawTriumphArch(gx, gy, baseLift);
+    if (SILH) drawArchBack(gx, gy, baseLift, dir);                        // Lichtmaske: beide Ebenen
+    return drawArchFront(gx, gy, baseLift, dir); }
   if (kind === 'column') return drawHonorColumn(gx, gy, baseLift);
   
   statusEffects = statusEffects || { fireRisk: false, plagueRisk: false, waterShortage: false, unemployed: false };

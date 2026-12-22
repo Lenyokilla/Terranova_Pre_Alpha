@@ -748,7 +748,12 @@ function render(){
   }
   // Pass 2 — Erhöhtes Terrain, Bäume, Gebäude, Träger & Tiere in EINEM tiefen-sortierten Durchgang
   const items=[];
-  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ if(!onScreen(x,y))continue;
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){
+    if(grid[y][x].type==='arch'&&grid[y][x].archDir){                    // Triumphbogen: zwei Ebenen, dazwischen die Durchfahrenden
+      const dir=grid[y][x].archDir, tl=archTiles(x,y,dir);
+      if(tl.some(([a,b])=>onScreen(a,b)||onScreen(a+2,b+2))){ items.push({d:x+y+1-0.455,k:'archBack',x:tl[1][0],y:tl[1][1],ax:x,ay:y,dir}); items.push({d:x+y+2.02,k:'bld',x,y}); }
+    }
+    if(!onScreen(x,y))continue;
     const c=grid[y][x], td=TERR[c.terr]||TERR.grass;
     if(c.terr==='mountain')      items.push({d:x+y,k:'mtn',x,y});      // Bergform
     else if(td.elev>0)           items.push({d:x+y,k:'hill',x,y});     // erhöhter Geländeblock (Hügel)
@@ -756,7 +761,8 @@ function render(){
     else if(td.trees&&c.type==='empty') items.push({d:x+y,k:'tree',x,y}); // Bäume auf flachem Waldboden
     else if(td.rocks&&c.type==='empty') items.push({d:x+y,k:'rock',x,y}); // Fels-/Marmorbrocken
     if(hasObject(x,y)){                                               // Gebäude (auch auf Hügeln: nach dem Hügel)
-      if(c.anchor && !c.master){ /* Mehrfeld-Sklave: der Master zeichnet das ganze Bauwerk */ }
+      if(c.type==='arch'&&c.archDir){ /* oben schon eingereiht */ }
+      else if(c.anchor && !c.master){ /* Mehrfeld-Sklave: der Master zeichnet das ganze Bauwerk */ }
       else if(BUILD[c.type]&&BUILD[c.type].foot){ const f=BUILD[c.type].foot;
         items.push({d:(x+f[0]-1)+(y+f[1]-1)+0.02,k:'bld',x,y}); }     // große Spielstätte: Tiefe = vordere Ecke des Footprints
       else items.push({d:x+y,k:'bld',x,y});
@@ -781,7 +787,8 @@ function render(){
   // danach gezeichnet werden – sonst malt z.B. der Kolosseums-Vorplatz Bäume links vorne zu.
   { const bigs=[];
     for(const o of items){ if(o.k!=='bld')continue; const t=grid[o.y][o.x], f=BUILD[t.type]&&BUILD[t.type].foot;
-      if(f) bigs.push({x0:o.x,y0:o.y,x1:o.x+f[0],y1:o.y+f[1],D:o.d}); }
+      if(f) bigs.push({x0:o.x,y0:o.y,x1:o.x+f[0],y1:o.y+f[1],D:o.d});
+      else if(t.type==='arch'&&t.archDir) bigs.push({x0:o.x,y0:o.y,x1:o.x+(t.archDir==='y'?1:3),y1:o.y+(t.archDir==='y'?3:1),D:o.d}); }
     if(bigs.length) for(const o of items){
       let tx,ty;
       if(o.k==='walk'){ tx=Math.round(o.gx); ty=Math.round(o.gy); }
@@ -800,6 +807,7 @@ function render(){
     if(o.k==='mtn')       drawMountain(o.x,o.y);
     else if(o.k==='hill') drawGround(o.x,o.y);
     else if(o.k==='bridge')drawBridgeAt(o.x,o.y);
+    else if(o.k==='archBack') drawArchBack(o.ax,o.ay,0,o.dir);
     else if(o.k==='tree'){ drawTreesAt(o.x,o.y); collectTreeOcc(o.x,o.y); }
     else if(o.k==='rock') drawRocksAt(o.x,o.y);
     else if(o.k==='bld'){ drawObjects(o.x,o.y); const bt=grid[o.y][o.x]; if(bt.burning>0||bt.charred>0) drawBurning(o.x,o.y); if(GODSTATE.fest&&bt.type.indexOf('temple_')===0) drawFestival(o.x,o.y); if(bt.sick>0){ drawPlague(o.x,o.y); _sickTiles.push([o.x,o.y]); } if(bt.collapseRisk&&!(bt.burning>0)) drawDecay(o.x,o.y); collectLights(o.x,o.y); }
