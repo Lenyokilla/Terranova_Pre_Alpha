@@ -306,7 +306,7 @@ function drawGrainfield(gx, gy, baseLift) {
   for (let i = 0; i < N; i++) {
     const u = rng2(gx * 7 + i, gy * 3), v = rng2(gx * 3, gy * 7 + i);
     const p = lerp(lerp(I(c.W), I(c.N), u), lerp(I(c.S), I(c.E), u), v);
-    const sway = Math.sin(animT * 1.6 + i) * 1.4 * s;
+    const sway = (Math.sin(animT * (1.1 + ENV.wind) + i) * (0.5 + 1.4 * ENV.wind) + ENV.wind) * s;
     if (stage === 'sow') {                                  // frisch gesät: Saatkörner
       ctx.fillStyle = '#caa06a'; ctx.beginPath(); ctx.arc(p.x, p.y - 0.5 * s, 0.9 * s, 0, 7); ctx.fill();
       continue;
@@ -587,7 +587,7 @@ function chimneySmoke(x, y, s, seed, hot) {
   ctx.fillStyle = '#3a2e24'; ctx.fillRect(x - 1.8 * s, y - 6.8 * s, 3.6 * s, 1 * s);
   for (let i = 0; i < 5; i++) {                                                  // aufsteigende, wachsende, verblassende Rauchwolken
     const t = ((animT * 0.35 + i / 5 + seed * 0.13) % 1);
-    const px = x + Math.sin(t * 5 + seed) * 2 * s + t * 6 * s, py = y - 8 * s - t * 22 * s, r = (1.6 + t * 3.4) * s;
+    const px = x + Math.sin(t * 5 + seed) * 2 * s + t * (2 + 14 * ENV.wind) * s, py = y - 8 * s - t * (26 - 12 * ENV.wind) * s, r = (1.6 + t * 3.4) * s;
     ctx.fillStyle = 'rgba(' + (hot ? '90,84,80' : '200,196,190') + ',' + (0.45 * (1 - t)).toFixed(3) + ')';
     ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill(); }
   if (hot) for (let i = 0; i < 3; i++) { const t = ((animT * 0.9 + i / 3 + seed) % 1);    // Funken

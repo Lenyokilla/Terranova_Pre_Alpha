@@ -66,6 +66,7 @@ function drawRoad(x,y,g){
   const win=(typeof winterAmount==='function')?winterAmount(tickCount):0;
   const sp=RoadSprites.get(mask,((x*7+y*13)%4+4)%4,Math.round(win*4));
   ctx.drawImage(sp, g.tt.x-(RoadSprites.W/2)*s, g.tt.y-RoadSprites.PAD*s, RoadSprites.W*s, RoadSprites.H*s);
+  if(ENV.wet>0.06) drawPuddle(x,y);
 }
 // ---- Brücke: Steindeck über Wasser ---------------------------------------
 // Eine Brücke ist eine Straße (type='road') auf einer Wasserkachel. Sie wird
@@ -638,6 +639,13 @@ function drawAtmosphere(w,h){
   const v=ctx.createRadialGradient(w*0.5,h*0.46,Math.min(w,h)*0.32, w*0.5,h*0.52,Math.max(w,h)*0.74);
   v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(18,22,30,0.24)');
   ctx.save(); ctx.fillStyle=v; ctx.fillRect(0,0,w,h); ctx.restore();
+  // Regenwetter: Szene dunkler und gesättigter (nasser Boden), bei Regen grauer Himmel
+  const wetDark=ENV.wet*0.22+ENV.rainAmt*0.16*(1-ENV.snow);
+  if(wetDark>0.01){ ctx.save(); ctx.globalCompositeOperation='multiply';
+    ctx.fillStyle='rgba(150,160,178,'+wetDark.toFixed(3)+')'; ctx.fillRect(0,0,w,h); ctx.restore(); }
+  // Blitz-Aufhellung des ganzen Bildes
+  if(ENV.flash>0){ const f=ENV.flash*ENV.flash*(ENV.bolt&&ENV.bolt.t>0.1&&ENV.bolt.t<0.15?0.4:1);
+    ctx.save(); ctx.globalCompositeOperation='screen'; ctx.fillStyle='rgba(225,232,255,'+(0.55*f).toFixed(3)+')'; ctx.fillRect(0,0,w,h); ctx.restore(); }
 }
 function render(){
   const r=cv.parentElement.getBoundingClientRect();

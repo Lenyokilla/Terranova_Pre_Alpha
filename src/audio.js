@@ -1,7 +1,7 @@
 /* TERRA · audio.js — synthetischer Sound (Web Audio API, keine Asset-Dateien) */
 let _ac=null, _master=null, _soundOn=true;
 let _rainG=null, _waterG=null, _rainCur=0, _waterCur=0;
-let _silent=null, _unlocked=false;
+let _silent=null, _unlocked=false, _noiseBuf=null;
 // --- Hintergrundmusik (synthetisch) ---
 let _musGain=null, _musicOn=false, _musTimer=null, _musStep=0, _musNext=0;
 const _BEAT=0.75;                                   // ~80 BPM
@@ -38,6 +38,7 @@ function audioInit(){
   // gemeinsames Rausch-Puffer (2 s)
   const sr=_ac.sampleRate, buf=_ac.createBuffer(1,sr*2,sr), d=buf.getChannelData(0);
   for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  _noiseBuf=buf;
   // Regen: Rauschen -> Hochpass (Zischen)
   _rainG=_ac.createGain(); _rainG.gain.value=0;
   const rn=_ac.createBufferSource(); rn.buffer=buf; rn.loop=true;
@@ -72,6 +73,20 @@ function _tone(freq,dur,type,vol,slideTo){
   g.gain.exponentialRampToValueAtTime(vol||0.2,t+0.008);
   g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   o.connect(g); g.connect(_master); o.start(t); o.stop(t+dur+0.02);
+}
+// Donner: tiefes, rollendes Rauschen mit Knall am Anfang, verzögert je nach Entfernung des Blitzes
+function sfxThunder(delay,vol){
+  if(!_ac||!_noiseBuf||!_soundOn) return;
+  const t0=_ac.currentTime+delay, dur=2.6+Math.random()*1.4;
+  const src=_ac.createBufferSource(); src.buffer=_noiseBuf; src.loop=true;
+  const lp=_ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(900,t0); lp.frequency.exponentialRampToValueAtTime(120,t0+dur);
+  const g=_ac.createGain(); g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(0.9*vol,t0+0.04);
+  g.gain.exponentialRampToValueAtTime(0.35*vol,t0+0.5);
+  g.gain.linearRampToValueAtTime(0.45*vol,t0+0.9);                  // zweites Grollen
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  src.connect(lp); lp.connect(g); g.connect(_master);
+  try{ src.start(t0, Math.random()*1.5); src.stop(t0+dur+0.1); }catch(e){}
 }
 function sfxClick(){ audioInit(); _tone(620,0.07,'sine',0.16,520); }
 function sfxBuild(){ audioInit(); _tone(150,0.13,'square',0.16,90); _tone(440,0.10,'triangle',0.10,300); }

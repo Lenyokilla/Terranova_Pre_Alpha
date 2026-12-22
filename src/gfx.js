@@ -159,7 +159,7 @@ function drawTree(type,x,y,s,seed){
   ctx.beginPath();ctx.ellipse(x+4*s,y+1.2*s,(type==='pine'?11:8)*s,3.2*s,0,0,7);ctx.fill();
   const base = type==='leaf'?'#3f7a30' : type==='pine'?'#43743a' : '#2f5a28';
   const sp=TreeSprites.get(type,seed,leafCol(base));
-  const sway=Math.sin(animT*1.6+seed*0.7)*1.6;                  // Wiegen im Wind (in Sprite-Einheiten)
+  const wd=ENV.wind, sway=Math.sin(animT*(1.1+wd)+seed*0.7)*(0.5+1.8*wd)+wd*1.6;   // Wiegen + Neigung im Wind (Sprite-Einheiten)
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s); ctx.transform(1,0,-sway/sp.H,1,0,0);
   ctx.drawImage(sp.c,-sp.ax,-sp.ay,sp.W,sp.H);
   ctx.restore();
@@ -372,7 +372,7 @@ function drawReedClump(px,py,seed){
   const s=cam.scale, n=3+(((seed%3)+3)%3);
   for(let i=0;i<n;i++){
     const bx=px+(rng2(seed+i,seed*2+3)-0.5)*8*s, by=py+(rng2(seed*3+1,seed+i)-0.5)*3*s;
-    const hgt=(7+rng2(seed+i,seed+2)*4)*s, sway=Math.sin(animT*1.7+seed+i*0.9)*2*s;
+    const hgt=(7+rng2(seed+i,seed+2)*4)*s, sway=(Math.sin(animT*(1.2+ENV.wind)+seed+i*0.9)*(0.8+1.8*ENV.wind)+ENV.wind*1.5)*s;
     ctx.strokeStyle='#6f8f3a'; ctx.lineWidth=Math.max(1,1.1*s); ctx.lineCap='round';
     ctx.beginPath(); ctx.moveTo(bx,by); ctx.quadraticCurveTo(bx+sway*0.5,by-hgt*0.6, bx+sway,by-hgt); ctx.stroke();
     if(i%2===0){ ctx.strokeStyle='#7a5230'; ctx.lineWidth=Math.max(1.4,1.9*s);   // Rohrkolben

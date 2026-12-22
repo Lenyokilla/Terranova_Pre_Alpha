@@ -454,6 +454,7 @@ function loop(now){
   const k=speed>0?speed:0;                 // Pause friert ein, Zeitraffer beschleunigt
   const adt=rawdt*k;
   animT+=adt; updateClouds(adt); updateAllWildlife(adt);
+  if(typeof updateFlash==='function') updateFlash(rawdt);
   if(typeof updateFloaters==='function') updateFloaters(rawdt);   // UI-Feedback in Echtzeit
   if(typeof updateAmbient==='function') updateAmbient(rawdt);     // Ambient-Sound
   if(speed>0){                             // Läufer nur bei laufender Zeit interpolieren
@@ -464,7 +465,7 @@ function loop(now){
   // Bei laufender Zeit immer zeichnen. Bei Pause nur, wenn sich das Bild ändert
   // (Kamera/Auswahl/Vorschau) oder noch Floater animieren. Spart Akku im Leerlauf.
   const sig=_viewSig();
-  const dirty = speed>0 || floaters.length>0 || sig!==_lastSig;
+  const dirty = speed>0 || floaters.length>0 || ENV.flash>0 || !!ENV.bolt || sig!==_lastSig;
   _lastSig=sig;
   if(dirty) render();
   requestAnimationFrame(loop);
@@ -477,5 +478,14 @@ function scheduleTick(){
   _tickTimer=setTimeout(()=>{
     commitMoves(); lastTick=performance.now(); tick(); scheduleTick();
   }, TICK/speed);
+}
+// Blitzeinschlag: trifft er ein ungeschütztes, brennbares Gebäude, kann es abbrennen (Feuerwache schützt)
+function lightningStrike(x,y){
+  let best=null;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){ const row=grid[y+dy], t=row&&row[x+dx]; if(t&&riskable(t.type)&&!best) best=t; }
+  if(!best) return;
+  if(best.fireSafe>0) { if(typeof flash==='function') flash('⚡ Blitzeinschlag – die Feuerwache hat gelöscht'); return; }
+  if(Math.random()<0.3){ razeTile(best); if(typeof flash==='function') flash('⚡🔥 Blitzeinschlag: ein Gebäude ist abgebrannt!'); }
+  else if(typeof flash==='function') flash('⚡ Blitzeinschlag – zum Glück kein Brand');
 }
 function startTicks(){ lastTick=performance.now(); scheduleTick(); }
