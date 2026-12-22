@@ -2531,6 +2531,30 @@ function drawTriumphArch(gx, gy, baseLift) {
   if (win > 0) { ctx.fillStyle = 'rgba(244,247,252,' + (0.7 * win).toFixed(2) + ')'; poly(at.top); }
   return { cx: c.cx, topY: q.y - 10 * s };
 }
+// Eingemeißelte Inschrift in vertieftem Rahmenfeld, perspektivisch auf der Wand liegend.
+// face = [unten links, unten rechts, oben rechts, oben links]; fw/fh = Wandmaße in Welteinheiten; dark = Zusatzschatten der Wand
+function wallInscription(face, s, fw, fh, lines, dark) {
+  const [A, B, , D] = face, x0 = 1.1, x1 = fw - 1.1, y0 = 2.1, y1 = fh - 1.5;   // oben mehr Rand: Deckplatte ragt über
+  ctx.save();
+  ctx.transform((B.x - A.x) / fw, (B.y - A.y) / fw, 0, (A.y - D.y) / fh, D.x, D.y);   // Wandkoordinaten: x entlang, y nach unten
+  ctx.fillStyle = 'rgba(70,54,30,' + (0.07 + dark * 0.3).toFixed(3) + ')'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.lineWidth = Math.max(0.3, 0.8 / s); ctx.lineJoin = 'miter';
+  ctx.strokeStyle = 'rgba(90,72,44,.5)'; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  ctx.strokeStyle = 'rgba(255,250,235,.45)'; ctx.lineWidth *= 0.6;                          // Lichtkante unten/rechts
+  ctx.beginPath(); ctx.moveTo(x0, y1 + 0.35); ctx.lineTo(x1 + 0.35, y1 + 0.35); ctx.lineTo(x1 + 0.35, y0); ctx.stroke();
+  const n = lines.length, rowH = (y1 - y0 - 0.9) / n, maxW = x1 - x0 - 1.3, mx = (x0 + x1) / 2;
+  if (s < 1.3) {                                                                            // weit weg: nur angedeutete Zeilen
+    ctx.fillStyle = 'rgba(70,52,28,.5)';
+    lines.forEach((t, i) => { const w = maxW * Math.min(1, t.length / 8); ctx.fillRect(mx - w / 2, y0 + 0.45 + rowH * (i + 0.3), w, rowH * 0.4); });
+  } else {
+    const F = 40; ctx.font = '700 ' + F + 'px "Times New Roman", Times, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    lines.forEach((t, i) => { const k = rowH * 0.74 / (F * 0.66), kx = Math.min(k, maxW / ctx.measureText(t).width);   // Versalhöhe je Zeile gleich, Breite passend
+      ctx.save(); ctx.translate(mx, y0 + 0.45 + rowH * (i + 0.87)); ctx.scale(kx, k);
+      ctx.fillStyle = 'rgba(255,250,235,.55)'; ctx.fillText(t, 1.6, 2.2);                   // Lichtkante der Kerbe
+      ctx.fillStyle = 'rgba(74,54,28,.88)'; ctx.fillText(t, 0, 0); ctx.restore(); });
+  }
+  ctx.restore();
+}
 // Ehrensäule (wie die Trajanssäule): Sockel mit Reliefs, Schaft mit Spiralfries, Kapitell und Kaiserstatue
 function drawHonorColumn(gx, gy, baseLift) {
   const { s, P, box } = _mk(gx, gy, baseLift), M = '#ece4d0';
@@ -2541,8 +2565,9 @@ function drawHonorColumn(gx, gy, baseLift) {
   ctx.beginPath(); ctx.moveTo(ctr.x, ctr.y); ctx.lineTo(ctr.x + 26 * s, ctr.y + 12 * s); ctx.stroke(); ctx.restore();
   const pl = box(0.3, 0.3, 0.7, 0.7, 0, 13, M);
   box(0.27, 0.27, 0.73, 0.73, 13, 15, '#f4eddb');
-  for (const face of [pl.sw, pl.se]) { const a = lerp(face[0], face[1], 0.2), b = lerp(face[0], face[1], 0.8);    // Relief-Feld
-    ctx.strokeStyle = 'rgba(90,72,44,.4)'; ctx.lineWidth = 1; ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y) - 10 * s, Math.abs(b.x - a.x), 7 * s + Math.abs(b.y - a.y)); }
+  // Weiheinschrift: „Senat und Volk von Rom dem besten Princeps“ / „dem Imperator Caesar Augustus, Vater des Vaterlandes“
+  wallInscription(pl.sw, s, 12.8, 13, ['S·P·Q·R', 'OPTIMO', 'PRINCIPI'], 0);
+  wallInscription(pl.se, s, 12.8, 13, ['IMP·CAES', 'AVGVSTO', 'P·P'], 0.12);
   const base = P(0.5, 0.5, 15), H = 62 * s, r = 4.6 * s;
   // Schaft (Zylinder mit Licht links)
   const g = ctx.createLinearGradient(base.x - r, 0, base.x + r, 0);
