@@ -173,6 +173,7 @@ function collectLights(x,y){
   if(!B) return;
   const f=B.foot||[1,1], e=((TERR[t.terr]||TERR.grass).elev||0)*STEP*s;
   const H=_occH(tp,t);
+  if(tp==='aqueduct'||t.aq){ _lops.push({t:'o',kind:'bld',gx:x,gy:y,e,boxes:aqBoxes(x,y,e)}); return; }
   if(tp==='arch'&&t.archDir){ _lops.push({t:'o',kind:'bld',gx:x,gy:y,e,boxes:archBoxes(x,y,t.archDir).map(b=>({...b,e:b.e+e}))}); return; }
   if(H>0) _lops.push({t:'o',kind:'bld',gx:x,gy:y,e,boxes:(tp==='wall'||tp==='tower'||tp==='gate'?fortShape(x,y):_occShape(tp,H)).map(([u0,v0,u1,v1,hh])=>({x0:x+u0*f[0],y0:y+v0*f[1],x1:x+u1*f[0],y1:y+v1*f[1],H:hh,e}))});
   if(t.burning>0){ const p=project(x+0.5,y+0.5); _lops.push({t:'L',k:'fire',big:true,ground:p.y-e+4*s,x:p.x,y:p.y-e-(H*0.55)*s,gx:x+0.5,gy:y+1.05,ph:(x*7+y)%13}); return; }

@@ -5,7 +5,8 @@ function place(gx,gy){
   if(tool==='raze'){
     if(c.type!=='empty'){
       const ao=archOwner(c);
-      if(c.type==='roadblock'){ c.type='road'; }                    // Sperre entfernen — Straße bleibt
+      if(c.aq){ c.aq=undefined; tickAqueducts(true); }                // Aquädukt über der Straße: zuerst die Bögen, Straße bleibt
+      else if(c.type==='roadblock'){ c.type='road'; }                    // Sperre entfernen — Straße bleibt
       else if(ao) razeArch(ao);                                      // Triumphbogen: beide Pfeiler weg, Straße bleibt
       else if(c.type==='warehouse'){ const a=c.wh||[gx,gy];          // Lagerhaus: alle 4 Felder abreißen
         for(const [tx,ty] of [[a[0],a[1]],[a[0]+1,a[1]],[a[0],a[1]+1],[a[0]+1,a[1]+1]])
@@ -29,7 +30,7 @@ function place(gx,gy){
   if(def.foot){ placeMulti(gx,gy,tool); return; }                      // mehrfeldrige Spielstätte (ein Bauwerk)
   if(!buildableTerr(c)){flash(c.terr==='water'?'Auf Wasser kann nicht gebaut werden':'Auf Bergen/Fels kann nicht gebaut werden');return;}
   const onWall=(tool==='tower'&&c.type==='wall')||(tool==='gate'&&(c.type==='wall'||c.type==='tower'));   // Turm/Tor ersetzt das Mauerstück
-  const onRoad=tool==='gate'&&(c.type==='road'||c.type==='roadblock')&&!c.archOf;                          // Tor über der Straße
+  const onRoad=tool==='gate'&&(c.type==='road'||c.type==='roadblock')&&!c.archOf&&!c.aq;                          // Tor über der Straße
   if(c.type!=='empty'&&!onWall&&!onRoad){flash(tool==='gate'?'Tor nur auf Straße, Mauer oder freies Feld setzen':'Feld belegt');return;}
   if(tool==='fisher' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='water')){
     flash('Fischer muss ans Wasser grenzen');return;}
@@ -149,10 +150,10 @@ function linePath(a,b){
 }
 function commitRoad(cells){
   let built=0;
-  for(const c of cells){const t=grid[c.y][c.x];
-    if(t.type!=='empty'||!buildableTerr(t))continue;
+  for(let i=0;i<cells.length;i++){const c=cells[i], t=grid[c.y][c.x], under=roadUnderAq(cells,i);   // Straße unter einem Aquäduktbogen hindurch
+    if(!under&&(t.type!=='empty'||!buildableTerr(t)))continue;
     if(money<BUILD.road.cost){flash('Zu wenig Denar — nutze +500');break;}
-    money-=BUILD.road.cost; t.type='road'; built++;}
+    money-=BUILD.road.cost; if(under){ const fl=t.flowing; razeTile(t); t.aq=under; t.flowing=fl; } t.type='road'; built++;}
   if(built&&typeof statExp==='function')statExp(built*BUILD.road.cost);
   if(built)updateHUD(); return built;
 }
@@ -201,7 +202,7 @@ cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
     let n,cost;
     if(tool==='bridge'){ n=previewCells.filter(c=>grid[c.y][c.x].type==='empty'&&grid[c.y][c.x].terr==='water').length; cost=BUILD.bridge.cost;
       setHint('Brücke: '+n+' Felder · '+(n*cost)+' Denar'); }
-    else { n=previewCells.filter(c=>grid[c.y][c.x].type==='empty'&&buildableTerr(grid[c.y][c.x])).length;
+    else { n=previewCells.filter((c,i)=>(grid[c.y][c.x].type==='empty'&&buildableTerr(grid[c.y][c.x]))||(tool==='aqueduct'&&aqOverRoad(previewCells,i))||(tool==='road'&&roadUnderAq(previewCells,i))).length;
       cost=(tool==='wall'?BUILD.wall.cost:BUILD.road.cost);
       if(tool==='aqueduct') cost=BUILD.aqueduct.cost;
       setHint((tool==='wall'?'Mauer: ':tool==='aqueduct'?'Aquädukt: ':'Straße: ')+n+' Felder · '+(n*cost)+' Denar'); }}
@@ -211,7 +212,7 @@ function endPtr(e){pointers.delete(e.pointerId);
   if((tool==='road'||tool==='wall'||tool==='bridge'||tool==='aqueduct')&&roadDrag&&pointers.size===0){
     const n=(tool==='wall')?commitWall(previewCells):(tool==='bridge')?commitBridge(previewCells):(tool==='aqueduct')?commitAqueduct(previewCells):commitRoad(previewCells);
     const what=(tool==='wall')?'Mauer':(tool==='bridge')?'Brücke':(tool==='aqueduct')?'Aquädukt':'Straße';
-    flash(n?(what+' gebaut: '+n+' Felder'):(tool==='bridge'?'Keine freien Wasserfelder':'Keine freien Felder'));
+    flash(n?(what+' gebaut: '+n+' Felder'):(tool==='bridge'?'Keine freien Wasserfelder':tool==='aqueduct'?'Kein Platz – Straßen nur quer überspannen':'Keine freien Felder'));
     if(n&&typeof sfxBuild==='function')sfxBuild();
     roadDrag=null;previewCells=[];}
   if(tool==='hand'&&pointers.size===0&&tapInfo){

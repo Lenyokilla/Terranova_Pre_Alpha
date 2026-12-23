@@ -17,6 +17,7 @@ function razeArch(o) {
 // Tippen auf eine gerade Straße setzt den Bogen darüber; auf freiem Land wird das Straßenstück mitgebaut
 function placeArch(gx, gy) {
   const def = BUILD.arch, mid = grid[gy][gx], onRoad = mid.type === 'road';
+  if (mid.aq) { flash('Hier führt ein Aquädukt über die Straße'); return; }
   if (archOwner(mid)) { flash('Hier steht schon ein Triumphbogen'); return; }
   if (!onRoad && mid.type !== 'empty') { flash('Tippe auf eine Straße – der Bogen spannt sich darüber'); return; }
   const flat = t => buildableTerr(t) && t.terr !== 'water' && !((TERR[t.terr] || {}).elev > 0) && !((TERR[t.terr] || {}).hill);

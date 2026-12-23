@@ -333,6 +333,7 @@ function drawObjects(x,y){
   const c=grid[y][x], td=TERR[c.terr]||TERR.grass, e=td.elev;
   if(c.anchor && !c.master) return;        // Mehrfeld-Sklave: wird vom Master mitgezeichnet
   let m=null;
+  if(c.aq&&SILH&&c.type==='road'){ drawAqueduct(x,y,e*STEP); return; }
   if(typeof MIL_BUILDING!=='undefined' && MIL_BUILDING[c.type] && typeof drawMilitaryBuilding==='function'){
     m=drawMilitaryBuilding(x,y,e*STEP,c.type);     // Mauer/Turm/Tor/Kaserne (military.js)
   } else if(c.type==='house'){
@@ -738,11 +739,11 @@ function render(){
   for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
     if(c.type==='empty'&&c.terr!=='water'&&c.terr!=='mountain'&&!(td.elev>0)) shoreReeds(g.x,g.y); }
   // Bau-Vorschau über dem Boden
-  for(const c of previewCells){ if(!onScreen(c.x,c.y))continue;
+  for(let pi=0;pi<previewCells.length;pi++){ const c=previewCells[pi]; if(!onScreen(c.x,c.y))continue;
     const tile=grid[c.y][c.x], e=(TERR[tile.terr]||TERR.grass).elev;
     const free=(typeof tool!=='undefined'&&tool==='bridge')
       ? (tile.type==='empty'&&tile.terr==='water')      // Brücke: nur freies Wasser ist gültig
-      : (tile.type==='empty'&&buildableTerr(tile));
+      : (tile.type==='empty'&&buildableTerr(tile))||(tool==='aqueduct'&&!!aqOverRoad(previewCells,pi))||(tool==='road'&&!!roadUnderAq(previewCells,pi));
     terrainBlock(c.x,c.y,e,free?'rgba(201,162,39,.6)':'rgba(192,83,58,.55)',
       'rgba(150,110,20,.5)','rgba(150,110,20,.5)',null);
   }
@@ -760,6 +761,7 @@ function render(){
     else if(c.terr==='water'&&(c.type==='road'||c.type==='roadblock')) items.push({d:x+y,k:'bridge',x,y}); // Brücke auf Wasser
     else if(td.trees&&c.type==='empty') items.push({d:x+y,k:'tree',x,y}); // Bäume auf flachem Waldboden
     else if(td.rocks&&c.type==='empty') items.push({d:x+y,k:'rock',x,y}); // Fels-/Marmorbrocken
+    if(c.aq) items.push({d:x+y+0.01,k:'aq',x,y});                    // Aquädukt über der Straße
     if(hasObject(x,y)){                                               // Gebäude (auch auf Hügeln: nach dem Hügel)
       if(c.type==='arch'&&c.archDir){ /* oben schon eingereiht */ }
       else if(c.anchor && !c.master){ /* Mehrfeld-Sklave: der Master zeichnet das ganze Bauwerk */ }
@@ -808,6 +810,7 @@ function render(){
     if(o.k==='mtn')       drawMountain(o.x,o.y);
     else if(o.k==='hill') drawGround(o.x,o.y);
     else if(o.k==='bridge')drawBridgeAt(o.x,o.y);
+    else if(o.k==='aq'){ drawAqueduct(o.x,o.y,((TERR[grid[o.y][o.x].terr]||TERR.grass).elev||0)*STEP); collectLights(o.x,o.y); }
     else if(o.k==='gateBack') drawGateBack(o.x,o.y,((TERR[grid[o.y][o.x].terr]||TERR.grass).elev||0)*STEP);
     else if(o.k==='archBack') drawArchBack(o.ax,o.ay,0,o.dir);
     else if(o.k==='tree'){ drawTreesAt(o.x,o.y); collectTreeOcc(o.x,o.y); }
