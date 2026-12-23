@@ -31,9 +31,9 @@
 // ---- Kennzahlen ----
 const MIL_UNIT_N      = 8;    // Legionäre je Kohorte (Sichtbarkeit im Feld)
 const MIL_TRAIN_TICKS = 28;   // Ticks, bis eine besetzte Kaserne ihre Kohorte aufgestellt hat
-const MIL_WALL_H      = 17;   // Bauhöhe der Stadtmauer (Welt-px)
-const MIL_TOWER_H     = 32;   // Bauhöhe des Wachturms
-const MIL_GATE_H      = 22;   // Bauhöhe des Torhauses
+const MIL_WALL_H      = 14;   // Bauhöhe der Stadtmauer (Welt-px)
+const MIL_TOWER_H     = 31;   // Bauhöhe des Wachturms
+const MIL_GATE_H      = 27;   // Bauhöhe des Torhauses
 const MIL_MARS        = '#9c3424';  // Mars-Rot (Banner / Tünche / Kohorten-Akzent)
 
 // ---- Registrierung in den zentralen Tabellen (wie config.js es tut) ----
@@ -211,8 +211,190 @@ function commitUnitMoves() {
 function getUnits() { return (typeof units !== 'undefined') ? units : []; }
 
 // ============================================================
-//  ZEICHNEN — Befestigung
+//  ZEICHNEN — Befestigung (Vorbild: Aurelianische Mauer)
+//  Schmales Mauerband mit Wehrgang, das sich mit Mauer, Turm und Tor nebenan
+//  verbindet; schlanke Vierecktürme sitzen direkt in der Mauer; Tore stehen
+//  zwischen zwei Flankentürmen und haben eine echte Durchfahrt.
+//  u/v = Lage im Feld (0..1), Höhen in Welt-px.
 // ============================================================
+const FORT_W  = 0.12;          // halbe Mauerdicke (Feldbreiten)
+const FORT_TW = 0.20;          // halbe Turmbreite
+const FORT_STONE = '#cdbf9f', FORT_BRICK = '#a8643f';
+const GATE_A0 = 0.31, GATE_A1 = 0.69, GATE_B = 0.16, GATE_SPRING = 13, GATE_RISE = 6.5;   // Durchfahrt und halbe Tiefe des Torbaus
+
+function _fortType(x, y) { const t = inBounds(x, y) ? grid[y][x].type : ''; return t === 'wall' || t === 'tower' || t === 'gate' ? t : ''; }
+// Verlauf der Mauer am Tor: 'x' oder 'y' (die Durchfahrt liegt quer dazu)
+function gateAxis(x, y) {
+  const w = (a, b) => _fortType(a, b) ? 1 : 0, r = (a, b) => roadNbr(a, b) ? 1 : 0;
+  const ax = 2 * (w(x - 1, y) + w(x + 1, y)) + r(x, y - 1) + r(x, y + 1), ay = 2 * (w(x, y - 1) + w(x, y + 1)) + r(x - 1, y) + r(x + 1, y);
+  return ay > ax ? 'y' : 'x';
+}
+// führt eine Straße durch das Tor? (dann liegt Pflaster darunter)
+function gateRoad(x, y) { return gateAxis(x, y) === 'x' ? roadNbr(x, y - 1) || roadNbr(x, y + 1) : roadNbr(x - 1, y) || roadNbr(x + 1, y); }
+function _fortLink(x, y, dx, dy) { const t = _fortType(x + dx, y + dy);
+  return t === 'gate' ? gateAxis(x + dx, y + dy) === (dx ? 'x' : 'y') : !!t; }
+function _fortElev(x, y) { return inBounds(x, y) ? ((TERR[grid[y][x].terr] || TERR.grass).elev || 0) : 0; }
+// Anschlüsse eines Feldes; ein Mauerende läuft bis an Wasser, Berg oder Kartenrand weiter
+function fortLinks(x, y) {
+  const l = { n: _fortLink(x, y, 0, -1), e: _fortLink(x, y, 1, 0), s: _fortLink(x, y, 0, 1), w: _fortLink(x, y, -1, 0) };
+  const shut = (a, b) => !inBounds(a, b) || (TERR[grid[b][a].terr] || TERR.grass).build === false;
+  if (grid[y][x].type !== 'wall') return l;
+  const k = l.n + l.e + l.s + l.w;
+  if (!k) { l.e = l.w = true; }
+  else if (k === 1) { if (l.n && shut(x, y + 1)) l.s = true; else if (l.s && shut(x, y - 1)) l.n = true; else if (l.e && shut(x - 1, y)) l.w = true; else if (l.w && shut(x + 1, y)) l.e = true; }
+  return l;
+}
+// Umriss-Quader für die Lichtkarte [u0,v0,u1,v1,Höhe]
+function fortShape(x, y) {
+  const t = grid[y][x].type, a = 0.5 - FORT_W, b = 0.5 + FORT_W, H = MIL_WALL_H + 2;
+  if (t === 'gate') { const X = gateAxis(x, y) === 'x', q = (a0, a1, d, h) => X ? [a0, 0.5 - d, a1, 0.5 + d, h] : [0.5 - d, a0, 0.5 + d, a1, h];
+    return [q(0, 0.27, 0.23, MIL_GATE_H + 3), q(0.73, 1, 0.23, MIL_GATE_H + 3)]; }
+  const l = fortLinks(x, y), out = [];
+  if (l.w || l.e) out.push([l.w ? 0 : a, a, l.e ? 1 : b, b, H]);
+  if (l.n || l.s) out.push([a, l.n ? 0 : a, b, l.s ? 1 : b, H]);
+  if (t === 'tower') out.push([0.5 - FORT_TW, 0.5 - FORT_TW, 0.5 + FORT_TW, 0.5 + FORT_TW, MIL_TOWER_H + 2]);
+  return out;
+}
+
+// Mauerfläche zwischen zwei Bodenpunkten: Quader mit durchlaufenden Ziegelbändern (opus mixtum)
+function _fFace(P, A, B, h0, h1, se, col) {
+  const s = cam.scale, k = se ? -0.27 : -0.06, base = col || FORT_STONE;
+  const q = (z0, z1, c) => { ctx.fillStyle = c; poly([P(A[0], A[1], z0), P(B[0], B[1], z0), P(B[0], B[1], z1), P(A[0], A[1], z1)]); };
+  q(h0, h1, shade(base, k));
+  for (let z = 5; z < h1 - 2; z += 6) if (z > h0) q(z, z + 1.3, shade(FORT_BRICK, k));          // Ziegelbänder
+  if (s > 0.75) {                                                                               // Stoßfugen, je Lage versetzt
+    ctx.strokeStyle = se ? 'rgba(50,34,18,.34)' : 'rgba(84,62,36,.3)'; ctx.lineWidth = Math.max(0.6, 0.5 * s); ctx.beginPath();
+    const ax = A[0] !== B[0] ? 0 : 1, lo = Math.min(A[ax], B[ax]), hi = Math.max(A[ax], B[ax]);
+    let row = 0;
+    for (let z = h0; z < h1 - 1; z += 3, row++) for (let t = Math.ceil(lo * 8) / 8 + (row % 2) * 0.0625; t < hi - 0.01; t += 0.125) {
+      const c = ax ? [A[0], t] : [t, A[1]], p = P(c[0], c[1], z), o = P(c[0], c[1], Math.min(h1, z + 2)); ctx.moveTo(p.x, p.y); ctx.lineTo(o.x, o.y); }
+    ctx.stroke(); }
+  if (!h0) q(0, 1.6, 'rgba(62,66,34,.3)');                                                      // Moos und Schmutz am Fuß
+  q(h1 - 1.2, h1, shade(base, k + 0.12));                                                       // Gesims
+}
+// kleiner Quader ohne Fugen (Zinnen, Gesimse)
+function _fBox(P, u0, v0, u1, v1, h0, h1, col) {
+  ctx.fillStyle = shade(col, -0.05); poly([P(u0, v1, h0), P(u1, v1, h0), P(u1, v1, h1), P(u0, v1, h1)]);
+  ctx.fillStyle = shade(col, -0.25); poly([P(u1, v1, h0), P(u1, v0, h0), P(u1, v0, h1), P(u1, v1, h1)]);
+  ctx.fillStyle = shade(col, 0.16);  poly([P(u0, v0, h1), P(u1, v0, h1), P(u1, v1, h1), P(u0, v1, h1)]);
+}
+// Zinnenreihe an einer Mauerkante; side: +1 = Brüstung liegt innerhalb (kleinere Koordinate), -1 = umgekehrt
+function _fMerlons(P, axis, a, b, c, side, h) {
+  const c0 = side > 0 ? c - 0.045 : c, c1 = c0 + 0.045;
+  if (axis === 'u') _fBox(P, a, c0, b, c1, h, h + 1, FORT_STONE); else _fBox(P, c0, a, c1, b, h, h + 1, FORT_STONE);
+  for (let k = Math.floor(a * 6) - 1; k <= b * 6; k++) { const m0 = Math.max(a, k / 6 + 0.035), m1 = Math.min(b, k / 6 + 0.132); if (m1 - m0 < 0.03) continue;
+    if (axis === 'u') _fBox(P, m0, c0, m1, c1, h + 1, h + 3.6, FORT_STONE); else _fBox(P, c0, m0, c1, m1, h + 1, h + 3.6, FORT_STONE); }
+}
+// Schatten auf dem Boden (innerhalb des Feldes, damit sich Nachbarfelder nicht doppelt abdunkeln)
+function _fShadow(P, rects) {
+  const c = v => Math.max(0, Math.min(1, v)); ctx.fillStyle = 'rgba(24,16,6,.24)'; ctx.beginPath();
+  for (const [u0, v0, u1, v1] of rects) [[u0 - 0.02, v0 - 0.02], [u1 + 0.13, v0 - 0.02], [u1 + 0.13, v1 + 0.05], [u0 - 0.02, v1 + 0.05]].forEach((q, i) => { const p = P(c(q[0]), c(q[1]), 0); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
+  ctx.fill();
+}
+// Mauerstück aus belegten Zellen eines 3×3-Rasters (o[j][i]); ends = offene Stirnseiten am Feldrand
+function _fRun(P, o, ends, H, mid) {
+  const g = [0, 0.5 - FORT_W, 0.5 + FORT_W, 1], at = (i, j) => i >= 0 && j >= 0 && i < 3 && j < 3 && o[j][i];
+  const faces = [], back = [], front = [];
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { if (!o[j][i]) continue;
+    const add = (list, axis, c) => { const a = axis === 'u' ? g[i] : g[j], b = axis === 'u' ? g[i + 1] : g[j + 1], l = list.find(f => f.axis === axis && f.c === c && Math.abs(f.b - a) < 1e-6); if (l) l.b = b; else list.push({ axis, c, a, b }); };
+    if (j < 2 ? !at(i, j + 1) : ends.s) add(faces, 'u', g[j + 1]);
+    if (i < 2 ? !at(i + 1, j) : ends.e) add(faces, 'v', g[i + 1]);
+    if (j < 2 && !at(i, j + 1)) add(front, 'u', g[j + 1]);
+    if (i < 2 && !at(i + 1, j)) add(front, 'v', g[i + 1]);
+    if (j > 0 && !at(i, j - 1)) add(back, 'u', g[j]);
+    if (i > 0 && !at(i - 1, j)) add(back, 'v', g[i]); }
+  faces.sort((p, q) => (p.a + p.b) / 2 + p.c - (q.a + q.b) / 2 - q.c);
+  for (const f of faces) { const b = f.b === 1 ? 1.006 : f.b;                                   // minimal überlappen: keine Haarlinien an Feldgrenzen
+    if (f.axis === 'u') _fFace(P, [f.a, f.c], [b, f.c], 0, H, false); else _fFace(P, [f.c, b], [f.c, f.a], 0, H, true); }
+  const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0;
+  const tops = c => { ctx.fillStyle = c; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) if (o[j][i]) { const e = 0.006; poly([P(g[i], g[j], H), P(g[i + 1] + e, g[j], H), P(g[i + 1] + e, g[j + 1] + e, H), P(g[i], g[j + 1] + e, H)]); } };
+  tops(shade(FORT_STONE, -0.02)); if (win > 0) tops('rgba(240,244,250,' + (0.75 * win).toFixed(2) + ')');
+  for (const m of back) _fMerlons(P, m.axis, m.a, m.b, m.c, -1, H);
+  if (mid) mid();
+  for (const m of front) _fMerlons(P, m.axis, m.a, m.b, m.c, 1, H);
+}
+function _fEnds(gx, gy, l) { const e = _fortElev(gx, gy);                                       // Stirnseite sichtbar, wenn nebenan nichts gleich Hohes anschließt
+  return { e: l.e && !(_fortLink(gx, gy, 1, 0) && _fortElev(gx + 1, gy) >= e), s: l.s && !(_fortLink(gx, gy, 0, 1) && _fortElev(gx, gy + 1) >= e) }; }
+
+function drawWall(gx, gy, baseLift) {
+  const { s, P } = _mk(gx, gy, baseLift), l = fortLinks(gx, gy), H = MIL_WALL_H, W = (a, b) => _fortType(a, b) === 'wall';
+  const dia = (dx, dy) => W(gx + dx, gy) && W(gx, gy + dy) && W(gx + dx, gy + dy);              // zwei Mauern nebeneinander: Zwischenraum füllen
+  _fShadow(P, fortShape(gx, gy));
+  const o = [[dia(-1, -1), l.n, dia(1, -1)], [l.w, true, l.e], [dia(-1, 1), l.s, dia(1, 1)]];
+  _fRun(P, o, _fEnds(gx, gy, l), H, () => { if (rng2(gx * 17 + 5, gy * 23 + 1) < 0.16) { const p = P(0.5, 0.5, H); milSoldier(p.x, p.y, s * 0.72, rng2(gx, gy) < 0.5 ? 1 : -1, gx * 5 + gy); } });
+  const c = P(0.5, 0.5, H + 4); return { cx: c.x, topY: c.y };
+}
+
+function drawTower(gx, gy, baseLift) {
+  const { s, P } = _mk(gx, gy, baseLift), l = fortLinks(gx, gy), ends = _fEnds(gx, gy, l), H = MIL_TOWER_H, W = MIL_WALL_H;
+  const a = 0.5 - FORT_TW, b = 0.5 + FORT_TW, no = [false, false, false];
+  _fShadow(P, fortShape(gx, gy));
+  if (l.n || l.w) _fRun(P, [[false, l.n, false], [l.w, false, false], no], {}, W);              // Mauer hinter dem Turm
+  _fFace(P, [a, b], [b, b], 0, H, false); _fFace(P, [b, b], [b, a], 0, H, true);
+  const sw = [P(a, b, 0), P(b, b, 0), P(a, b, H), P(b, b, H)], se = [P(b, b, 0), P(b, a, 0), P(b, b, H), P(b, a, H)];
+  for (const f of [sw, se]) {                                                                   // Rundbogenfenster der Turmkammer, Schießscharten darunter
+    for (const u of [0.14, 0.58]) wallArch(...f, u, u + 0.28, 0.66, 0.88, '#2c2118', FORT_BRICK, s);
+    wallPatch(...f, 0.45, 0.55, 0.3, 0.46, 'rgba(28,20,12,.8)'); }
+  if (l.e || l.s) _fRun(P, [no, [false, false, l.e], [false, l.s, false]], ends, W);            // Mauer vor dem Turm
+  _fBox(P, a - 0.02, a - 0.02, b + 0.02, b + 0.02, H - 1, H + 0.6, FORT_STONE);                 // Kranzgesims
+  _fCrown(P, a - 0.02, a - 0.02, b + 0.02, b + 0.02, H + 0.6, () => milSoldier(P(0.42, 0.56, 0).x, P(0.42, 0.56, H + 0.6).y, s * 0.75, 1, gx * 3 + gy * 7));
+  const m = P(0.5, 0.5, H), fl = Math.sin(animT * 4 + gx) * 1.2 * s;                            // Mars-Wimpel
+  ctx.strokeStyle = '#5a4630'; ctx.lineWidth = Math.max(1, 0.9 * s); ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x, m.y - 13 * s); ctx.stroke();
+  ctx.fillStyle = MIL_MARS; ctx.beginPath(); ctx.moveTo(m.x, m.y - 13 * s); ctx.lineTo(m.x + 6 * s, m.y - 11.2 * s + fl); ctx.lineTo(m.x, m.y - 9.4 * s); ctx.closePath(); ctx.fill();
+  return { cx: m.x, topY: m.y - 13 * s };
+}
+// Plattform mit Zinnen ringsum (drei je Seite, Ecken besetzt)
+function _fCrown(P, u0, v0, u1, v1, h, mid) {
+  const w = 0.05, U = u1 - u0, V = v1 - v0, seg = [[0, 0.24], [0.38, 0.62], [0.76, 1]], top = c => { ctx.fillStyle = c; poly([P(u0, v0, h), P(u1, v0, h), P(u1, v1, h), P(u0, v1, h)]); };
+  top(shade(FORT_STONE, -0.12)); const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0; if (win > 0) top('rgba(240,244,250,' + (0.75 * win).toFixed(2) + ')');
+  for (const [p, q] of seg) { _fBox(P, u0 + U * p, v0, u0 + U * q, v0 + w, h, h + 3.4, FORT_STONE); if (p) _fBox(P, u0, v0 + V * p, u0 + w, v0 + V * q, h, h + 3.4, FORT_STONE); }
+  if (mid) mid();
+  for (const [p, q] of seg) { if (p) _fBox(P, u1 - w, v0 + V * p, u1, v0 + V * q, h, h + 3.4, FORT_STONE); if (q < 1) _fBox(P, u0 + U * p, v1 - w, u0 + U * q, v1, h, h + 3.4, FORT_STONE); }
+}
+
+// ---- Stadttor: hintere Ebene (Durchfahrt) und vordere Ebene (Torbau), dazwischen laufen die Bewohner ----
+function _gateGeo(gx, gy, baseLift) {
+  const m = _mk(gx, gy, baseLift), X = gateAxis(gx, gy) === 'x', Q = (a, b, h) => X ? m.P(a, b, h) : m.P(b, a, h);   // a = entlang der Mauer, b = quer dazu
+  const hole = b => { const pts = [Q(GATE_A0, b, 0)]; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(Q(GATE_A0 + (GATE_A1 - GATE_A0) * (1 - Math.cos(t * Math.PI)) / 2, b, GATE_SPRING + GATE_RISE * Math.sin(t * Math.PI))); } pts.push(Q(GATE_A1, b, 0)); return pts; };
+  const trace = pts => { pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); };
+  return { s: m.s, P: m.P, X, Q, hole, trace };
+}
+function drawGateBack(gx, gy, baseLift) {
+  const { P, X, Q, hole, trace } = _gateGeo(gx, gy, baseLift), b0 = 0.5 - GATE_B, b1 = 0.5 + GATE_B, r = (a0, a1, d) => X ? [a0, 0.5 - d, a1, 0.5 + d] : [0.5 - d, a0, 0.5 + d, a1];
+  _fShadow(P, [r(0, 0.27, 0.23), r(0.73, 1, 0.23)]);
+  ctx.save(); ctx.beginPath(); trace(hole(b1)); ctx.clip();
+  ctx.fillStyle = X ? '#6b543a' : '#7d6446'; ctx.beginPath(); trace(hole(b1)); trace(hole(b0)); ctx.fill('evenodd');          // Laibung; dahinter bleibt der Blick frei
+  ctx.fillStyle = 'rgba(48,34,20,.42)'; poly([Q(GATE_A0, b0, 0), Q(GATE_A1, b0, 0), Q(GATE_A1, b1, 0), Q(GATE_A0, b1, 0)]);   // Schatten auf dem Pflaster
+  ctx.fillStyle = '#7a4e2a'; poly([Q(GATE_A0, b0 + 0.03, 0.5), Q(GATE_A0, b1 - 0.03, 0.5), Q(GATE_A0, b1 - 0.03, GATE_SPRING), Q(GATE_A0, b0 + 0.03, GATE_SPRING)]);   // offener Torflügel
+  ctx.fillStyle = '#d0a648'; for (const h of [3, 10]) for (const t of [0.3, 0.7]) { const p = Q(GATE_A0, b0 + (b1 - b0) * t, h); ctx.fillRect(p.x - 0.5 * cam.scale, p.y - 0.5 * cam.scale, cam.scale, cam.scale); }
+  ctx.restore();
+}
+function drawGate(gx, gy, baseLift) {
+  if (SILH) drawGateBack(gx, gy, baseLift);                                                     // Lichtmaske und Menübild: beide Ebenen
+  const { s, P, X, Q, hole, trace } = _gateGeo(gx, gy, baseLift), b0 = 0.5 - GATE_B, b1 = 0.5 + GATE_B, H = MIL_GATE_H, h2 = H + 3;
+  const uv = (a, b) => X ? [a, b] : [b, a], face = (a0, a1, b, h) => X ? _fFace(P, uv(a0, b), uv(a1, b), 0, h, false) : _fFace(P, uv(a1, b), uv(a0, b), 0, h, true);
+  const box = (a0, a1, c0, c1, z0, z1) => X ? _fBox(P, a0, c0, a1, c1, z0, z1, FORT_STONE) : _fBox(P, c0, a0, c1, a1, z0, z1, FORT_STONE);
+  const turret = (a0, a1) => { const c0 = 0.27, c1 = 0.73, u0 = X ? a0 : c0, v0 = X ? c0 : a0, u1 = X ? a1 : c1, v1 = X ? c1 : a1;
+    _fFace(P, [u0, v1], [u1, v1], 0, h2, false); _fFace(P, [u1, v1], [u1, v0], 0, h2, true);
+    const f = X ? [P(u0, v1, 0), P(u1, v1, 0), P(u0, v1, h2), P(u1, v1, h2)] : [P(u1, v1, 0), P(u1, v0, 0), P(u1, v1, h2), P(u1, v0, h2)];
+    wallArch(...f, 0.3, 0.7, 0.66, 0.88, '#2c2118', FORT_BRICK, s); wallPatch(...f, 0.43, 0.57, 0.28, 0.46, 'rgba(28,20,12,.8)');
+    _fBox(P, u0, v0, u1, v1, h2 - 1, h2 + 0.6, FORT_STONE); _fCrown(P, u0, v0, u1, v1, h2 + 0.6); };
+  turret(0, 0.27);
+  // Torbau mit ausgesparter Durchfahrt
+  const out = [Q(0.27, b1, 0), Q(0.73, b1, 0), Q(0.73, b1, H), Q(0.27, b1, H)];
+  ctx.save(); ctx.beginPath(); trace(out); trace(hole(b1)); ctx.clip('evenodd'); face(0.27, 0.73, b1, H); ctx.restore();
+  const arc = hole(b1).slice(1, -1); ctx.strokeStyle = shade(FORT_BRICK, X ? 0 : -0.2); ctx.lineWidth = 1.7 * s; ctx.beginPath(); arc.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();   // Ziegelbogen
+  { ctx.fillStyle = shade('#efe6d0', X ? 0 : -0.2); poly([Q(0.38, b1, 21.8), Q(0.62, b1, 21.8), Q(0.62, b1, 24.8), Q(0.38, b1, 24.8)]); }                      // Inschrifttafel
+  { ctx.fillStyle = shade(FORT_STONE, -0.02); poly([Q(0.27, b0, H), Q(0.73, b0, H), Q(0.73, b1, H), Q(0.27, b1, H)]); }
+  for (const [c0, c1] of [[b0, b0 + 0.045], [b1 - 0.045, b1]]) { box(0.27, 0.73, c0, c1, H, H + 1);
+    for (const a of [0.31, 0.46, 0.61]) box(a, a + 0.09, c0, c1, H + 1, H + 3.6);
+    if (c0 === b0) { const p = Q(0.5, 0.5, H); milSoldier(p.x, p.y, s * 0.72, 1, gx * 7 + gy); } }
+  turret(0.73, 1);
+  for (const a of [0.135, 0.865]) { const t = Q(a, 0.73, h2 * 0.62), k = Q(a + 0.035, 0.73, h2 * 0.62), n = Q(a - 0.035, 0.73, h2 * 0.62), d = 6 * s;     // rote Banner unter den Fenstern
+    ctx.fillStyle = shade(MIL_MARS, X ? 0.06 : -0.12); ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(k.x, k.y); ctx.lineTo(k.x, k.y + d); ctx.lineTo(t.x, t.y + d * 0.8); ctx.lineTo(n.x, n.y + d); ctx.closePath(); ctx.fill(); }
+  const c = P(0.5, 0.5, h2 + 4); return { cx: c.x, topY: c.y };
+}
+
 // Hilfsfunktion: gezinnte Krone (Merlons) entlang einer oberen Kante P0->P1
 function merlons(P0, P1, count, col, hcol, depth) {
   const s = cam.scale, mh = (depth || 3.2) * s;
@@ -227,138 +409,6 @@ function merlons(P0, P1, count, col, hcol, depth) {
     ctx.fillStyle = hcol;                            // helle Oberkante
     ctx.fillRect(a.x, a.y - mh, b.x - a.x, Math.max(1, 0.8 * s));
   }
-}
-
-// gemeinsame Quaderzeichnung (zwei Frontflächen + Deckfläche), liefert Eckhilfen
-function milBox(gx, gy, baseLift, height, wall) {
-  const s = cam.scale;
-  const b0 = isoCorners(gx, gy, baseLift, 0), bt = isoCorners(gx, gy, baseLift, height);
-  // Bodenschatten
-  ctx.save();
-  ctx.shadowColor = 'rgba(20,12,5,0.28)'; ctx.shadowBlur = 9 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([b0.W, b0.S, b0.E, b0.N]); ctx.restore();
-  // SW-Wand (hell)
-  const gSW = ctx.createLinearGradient(b0.W.x, bt.Wt.y, b0.S.x, b0.S.y);
-  gSW.addColorStop(0, shade(wall, 0.05)); gSW.addColorStop(1, shade(wall, -0.14));
-  ctx.fillStyle = gSW; poly([b0.W, b0.S, bt.St, bt.Wt]);
-  // SE-Wand (dunkel)
-  const gSE = ctx.createLinearGradient(b0.S.x, bt.St.y, b0.E.x, b0.E.y);
-  gSE.addColorStop(0, shade(wall, -0.24)); gSE.addColorStop(1, shade(wall, -0.40));
-  ctx.fillStyle = gSE; poly([b0.S, b0.E, bt.Et, bt.St]);
-  if (typeof wallBrickLines === 'function') {
-    wallBrickLines(b0.W, b0.S, bt.Wt, bt.St, 3, 'rgba(60,46,30,0.30)', s);
-    wallBrickLines(b0.S, b0.E, bt.St, bt.Et, 3, 'rgba(45,34,22,0.34)', s);
-  }
-  // vordere Vertikalkante betonen
-  ctx.strokeStyle = 'rgba(30,20,10,0.30)'; ctx.lineWidth = Math.max(1, 1.2 * s);
-  ctx.beginPath(); ctx.moveTo(b0.S.x, b0.S.y); ctx.lineTo(bt.St.x, bt.St.y); ctx.stroke();
-  // Deckfläche
-  ctx.fillStyle = shade(wall, 0.10); poly([bt.Nt, bt.Et, bt.St, bt.Wt]);
-  return { b0, bt };
-}
-
-// unregelmäßige Quader (hell/dunkel), Moos/Schmutz am Fuß – macht Mauerflächen lebendig
-function milWallDetail(gx, gy, baseLift, H) {
-  const b0 = isoCorners(gx, gy, baseLift, 0), bt = isoCorners(gx, gy, baseLift, H);
-  for (let i = 0; i < 7; i++) { const sw = i % 2 === 0, u = 0.06 + rng2(gx * 7 + i, gy * 5 + i * 3) * 0.78, v = 0.1 + rng2(gx * 3 + i * 7, gy * 11 + i) * 0.7;
-    const col = rng2(gx + i * 13, gy + i * 17) < 0.5 ? 'rgba(255,250,240,.10)' : 'rgba(40,32,22,.13)';
-    if (sw) wallPatch(b0.W, b0.S, bt.Wt, bt.St, u, u + 0.16, v, v + 0.17, col); else wallPatch(b0.S, b0.E, bt.St, bt.Et, u, u + 0.16, v, v + 0.17, col); }
-  wallPatch(b0.W, b0.S, bt.Wt, bt.St, 0, 1, 0, 0.14, 'rgba(70,80,40,.22)');
-  wallPatch(b0.S, b0.E, bt.St, bt.Et, 0, 1, 0, 0.14, 'rgba(50,60,30,.26)');
-}
-function drawWall(gx, gy, baseLift) {
-  const stone = '#b9b1a1';
-  const { bt } = milBox(gx, gy, baseLift, MIL_WALL_H, stone);
-  // Wehrgang andeuten + Zinnen auf den beiden Frontkanten
-  ctx.fillStyle = shade(stone, -0.06); poly([bt.Nt, bt.Et, bt.St, bt.Wt]);
-  merlons(bt.Wt, bt.St, 4, shade(stone, 0.04), shade(stone, 0.18), 3.0);
-  merlons(bt.St, bt.Et, 4, shade(stone, -0.10), shade(stone, 0.10), 3.0);
-  milWallDetail(gx, gy, baseLift, MIL_WALL_H);
-  if (rng2(gx * 17 + 5, gy * 23 + 1) < 0.18) { const s = cam.scale, p = { x: bt.cx, y: (bt.Nt.y + bt.St.y) / 2 + 1 * s };   // Wachposten auf dem Wehrgang
-    milSoldier(p.x, p.y, s * 0.85, rng2(gx, gy) < 0.5 ? 1 : -1, gx * 5 + gy); }
-  return { cx: bt.cx, topY: bt.Nt.y - 3 * cam.scale };
-}
-
-function drawTower(gx, gy, baseLift) {
-  const stone = '#aaa294';
-  const { bt } = milBox(gx, gy, baseLift, MIL_TOWER_H, stone);
-  // ringsum gezinnte Krone (vier Kanten, sichtbar v.a. die Frontseiten)
-  merlons(bt.Wt, bt.St, 4, shade(stone, 0.04), shade(stone, 0.20), 3.6);
-  merlons(bt.St, bt.Et, 4, shade(stone, -0.10), shade(stone, 0.10), 3.6);
-  merlons(bt.Nt, bt.Wt, 4, shade(stone, -0.04), shade(stone, 0.12), 3.6);
-  merlons(bt.Et, bt.Nt, 4, shade(stone, -0.16), shade(stone, 0.06), 3.6);
-  milWallDetail(gx, gy, baseLift, MIL_TOWER_H);
-  { const b0 = isoCorners(gx, gy, baseLift, 0); for (const v of [0.35, 0.65]) wallPatch(b0.W, b0.S, bt.Wt, bt.St, 0.45, 0.55, v, v + 0.14, 'rgba(25,18,10,.7)'); }
-  milSoldier(bt.cx - 4 * cam.scale, (bt.Nt.y + bt.St.y) / 2 + 2 * cam.scale, cam.scale * 0.85, 1, gx * 3 + gy * 7);
-  // Fahnenmast mit Mars-Wimpel auf der Turmmitte
-  const s = cam.scale, top = { x: bt.cx, y: (bt.Nt.y + bt.St.y) / 2 };
-  ctx.strokeStyle = '#5a4630'; ctx.lineWidth = Math.max(1, 1.1 * s);
-  ctx.beginPath(); ctx.moveTo(top.x, top.y - 1 * s); ctx.lineTo(top.x, top.y - 11 * s); ctx.stroke();
-  const fl = Math.sin(animT * 4) * 1.4 * s;
-  ctx.fillStyle = MIL_MARS; ctx.beginPath();
-  ctx.moveTo(top.x, top.y - 11 * s); ctx.lineTo(top.x + 7 * s, top.y - 9 * s + fl);
-  ctx.lineTo(top.x, top.y - 7 * s); ctx.closePath(); ctx.fill();
-  // schmale Schießscharte vorn
-  ctx.fillStyle = 'rgba(25,18,10,0.6)';
-  const sl = lerp(bt.St, { x: (bt.St.x + bt.Et.x) / 2, y: (bt.St.y + bt.Et.y) / 2 }, 0.2);
-  ctx.fillRect(sl.x - 0.8 * s, sl.y - MIL_TOWER_H * 0.5 * s, 1.6 * s, MIL_TOWER_H * 0.28 * s);
-  return { cx: bt.cx, topY: top.y - 11 * s };
-}
-
-function drawGate(gx, gy, baseLift) {
-  const stone = '#c9b98e';   // sandsteiniger Torbau, etwas wärmer
-  const wall = '#bdb4a3';
-  const s = cam.scale;
-  const b0 = isoCorners(gx, gy, baseLift, 0), bt = isoCorners(gx, gy, baseLift, MIL_GATE_H);
-  // Schatten
-  ctx.save();
-  ctx.shadowColor = 'rgba(20,12,5,0.28)'; ctx.shadowBlur = 9 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([b0.W, b0.S, b0.E, b0.N]); ctx.restore();
-  // zwei Pfeiler (links/rechts) statt geschlossener Front -> Durchlass
-  const drawPier = (ub0, ub1, dark) => {
-    const wcol = dark ? shade(wall, -0.30) : shade(wall, -0.06);
-    const p0b = lerp(b0.W, b0.S, ub0), p1b = lerp(b0.W, b0.S, ub1);
-    const p0t = lerp(bt.Wt, bt.St, ub0), p1t = lerp(bt.Wt, bt.St, ub1);
-    ctx.fillStyle = wcol; ctx.beginPath();
-    ctx.moveTo(p0b.x, p0b.y); ctx.lineTo(p1b.x, p1b.y); ctx.lineTo(p1t.x, p1t.y); ctx.lineTo(p0t.x, p0t.y);
-    ctx.closePath(); ctx.fill();
-  };
-  // SW-Seite: zwei Pfeiler mit dunkler Durchfahrt dazwischen
-  drawPier(0.00, 0.30, false);
-  drawPier(0.70, 1.00, false);
-  // dunkle Toröffnung (Durchfahrt) auf der SW-Front
-  const oa = lerp(b0.W, b0.S, 0.34), ob = lerp(b0.W, b0.S, 0.66);
-  const ot = lerp(bt.Wt, bt.St, 0.5);
-  ctx.fillStyle = 'rgba(28,20,12,0.78)';
-  ctx.beginPath();
-  ctx.moveTo(oa.x, oa.y); ctx.lineTo(ob.x, ob.y);
-  ctx.lineTo(ob.x, ob.y - MIL_GATE_H * 0.62 * s);
-  ctx.quadraticCurveTo(ot.x, ot.y - MIL_GATE_H * 0.20 * s, oa.x, oa.y - MIL_GATE_H * 0.62 * s);
-  ctx.closePath(); ctx.fill();
-  // SE-Seite als geschlossene dunkle Wand (Tiefe)
-  const gSE = ctx.createLinearGradient(b0.S.x, bt.St.y, b0.E.x, b0.E.y);
-  gSE.addColorStop(0, shade(wall, -0.26)); gSE.addColorStop(1, shade(wall, -0.42));
-  ctx.fillStyle = gSE; poly([b0.S, b0.E, bt.Et, bt.St]);
-  // Querbalken (Torsturz) + gezinnte Krone über der Front
-  const lintelB0 = lerp(bt.Wt, bt.St, 0.0), lintelB1 = lerp(bt.Wt, bt.St, 1.0);
-  ctx.fillStyle = shade(stone, -0.05); poly([bt.Nt, bt.Et, bt.St, bt.Wt]);
-  ctx.fillStyle = shade(stone, -0.10);
-  ctx.fillRect(lintelB0.x, lintelB0.y - 1 * s, lintelB1.x - lintelB0.x, 2 * s);
-  merlons(bt.Wt, bt.St, 4, shade(stone, 0.02), shade(stone, 0.18), 3.2);
-  merlons(bt.St, bt.Et, 4, shade(stone, -0.12), shade(stone, 0.06), 3.2);
-  milWallDetail(gx, gy, baseLift, MIL_GATE_H);
-  // offene Torflügel (Holz mit Bronzenieten) in der Durchfahrt
-  for (const [u0, u1] of [[0.34, 0.42], [0.58, 0.66]]) {
-    const A = lerp(b0.W, b0.S, u0), B = lerp(b0.W, b0.S, u1);
-    ctx.fillStyle = '#6e4a2a'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y - 1 * s); ctx.lineTo(B.x, B.y - MIL_GATE_H * 0.55 * s); ctx.lineTo(A.x, A.y - MIL_GATE_H * 0.58 * s); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#c9a24a'; for (let k = 1; k < 4; k++) { const p = lerp(A, B, 0.5); ctx.beginPath(); ctx.arc(p.x, p.y - k * MIL_GATE_H * 0.14 * s, 0.6 * s, 0, 7); ctx.fill(); } }
-  // kleines Ziegeldach (Wachstube) über dem Durchgang
-  const rt = isoCorners(gx, gy, baseLift, MIL_GATE_H + 3.2), I = p => ({ x: rt.cx + (p.x - rt.cx) * 0.55, y: (rt.Nt.y + rt.St.y) / 2 + (p.y - (rt.Nt.y + rt.St.y) / 2) * 0.55 });
-  const wb = { Nt: I(rt.Nt), Et: I(rt.Et), St: I(rt.St), Wt: I(rt.Wt) };
-  ctx.fillStyle = shade(stone, -0.12); poly([wb.Wt, wb.St, { x: wb.St.x, y: wb.St.y + 5 * s }, { x: wb.Wt.x, y: wb.Wt.y + 5 * s }]);
-  ctx.fillStyle = shade(stone, -0.30); poly([wb.St, wb.Et, { x: wb.Et.x, y: wb.Et.y + 5 * s }, { x: wb.St.x, y: wb.St.y + 5 * s }]);
-  const ry = typeof hipRoof === 'function' ? hipRoof(wb, MIL_MARS, 6, true) : wb.Nt.y;
-  return { cx: bt.cx, topY: ry };
 }
 
 // ---- Kaserne / Kastell (3×3) ----
@@ -558,16 +608,16 @@ function describeMilitary(x, y) {
   }
   if (t.type === 'tower') {
     return { glyph:'🗼', title:'Wachturm', rows:[
-      { k:'Funktion', v:'Hoher Eckturm der Befestigung' },
+      { k:'Funktion', v:'Teil der Mauer, schießt auf Barbaren' },
       { k:'Besatzung', v:'1 Wache' },
-      { k:'Wirkung', v:'Sichtpunkt & Mauer-Verstärkung' },
+      { k:'Tipp', v:'direkt auf eine Mauer setzen' },
     ], warns:[] };
   }
   if (t.type === 'gate') {
     return { glyph:'🚪', title:'Stadttor', rows:[
       { k:'Funktion', v:'Begehbarer Durchlass in der Mauer' },
       { k:'Verkehr', v:'Siedler, Träger & Kohorten passieren' },
-      { k:'Tipp', v:'in eine Mauerlinie setzen' },
+      { k:'Tipp', v:'auf eine Straße oder Mauer setzen' },
     ], warns:[] };
   }
   if (t.type === 'barracks') {

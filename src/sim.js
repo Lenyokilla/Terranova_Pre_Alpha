@@ -3,7 +3,7 @@
 function neighbors(x,y){return [[x,y-1],[x+1,y],[x,y+1],[x-1,y]];}
 // Brand-/Einsturzgefahr nur für echte Gebäude – Haine, Weinberge, Weiden, Gärten und Gruben können weder brennen noch einstürzen
 function riskable(tp){return tp==='house'||tp==='market'||tp==='forum'||tp==='pottery'||tp==='workshop'||tp==='mill'||tp==='farm'||tp==='bakery'||tp==='oilpress'||tp==='winery'||tp==='weavery'||tp==='smithy'||tp==='livestock';}
-function roadish(x,y){ const b=grid[y][x].type; return b==='road'||b==='roadblock'; }   // Träger/Siedler queren Sperren
+function roadish(x,y){ const b=grid[y][x].type; return b==='road'||b==='roadblock'||b==='gate'; }   // Träger/Siedler queren Sperren und Tore
 function adjRoad(x,y){return neighbors(x,y).find(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].type==='road');}
 // Mehrfeld-Gebäude: eine Footprint-Kachel ist "Sklave", wenn sie zu einem Anker
 // gehört, aber selbst nicht der Master ist (keine eigene Logik/Job/Unterhalt).
@@ -387,7 +387,7 @@ function tick(){
         }
       }
       w.life--; if(w.life<=0)continue;
-      let opts=neighbors(w.x,w.y).filter(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].type==='road');
+      let opts=neighbors(w.x,w.y).filter(([nx,ny])=>inBounds(nx,ny)&&(grid[ny][nx].type==='road'||grid[ny][nx].type==='gate'));
       let fwd=opts.filter(([nx,ny])=>!(w.from&&nx===w.from[0]&&ny===w.from[1]));
       let pool=fwd.length?fwd:opts;
       if(pool.length){const [nx,ny]=pool[(Math.random()*pool.length)|0];

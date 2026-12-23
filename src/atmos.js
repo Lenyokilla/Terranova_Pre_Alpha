@@ -143,12 +143,11 @@ function drawLighting(w,h){
 // multipliziert – das Licht bringt die echten Farben zum Vorschein, statt nur darüberzuliegen.
 const _lops=[];
 function resetLights(){ _lops.length=0; }
-const _NOLAMP=/^(road|roadblock|bridge|garden|statue|arch|column|wall|well|aqueduct|reservoir|fountain)$|field|grove|vineyard|pasture|orchard|vegfarm|livestock|quarry|mine|claypit/;
+const _NOLAMP=/^(road|roadblock|bridge|garden|statue|arch|column|wall|gate|well|aqueduct|reservoir|fountain)$|field|grove|vineyard|pasture|orchard|vegfarm|livestock|quarry|mine|claypit/;
 function _occShape(tp,H){
   if(tp==='column') return [[0.3,0.3,0.7,0.7,15],[0.4,0.4,0.6,0.6,H]];
   if(tp==='statue') return [[0.38,0.38,0.62,0.62,H]];
   if(tp==='arch')   return [[0.12,0.36,0.88,0.64,H]];
-  if(tp==='tower')  return [[0.2,0.2,0.8,0.8,H]];
   if(tp.indexOf('temple_')===0) return [[0.08,0.08,0.92,0.92,H]];
   if(/theater|amphitheater|colosseum/.test(tp)) return [[0.1,0.1,0.9,0.9,H]];
   return [[0.06,0.06,0.94,0.94,H]];
@@ -156,7 +155,7 @@ function _occShape(tp,H){
 function _occH(tp,t){
   if(tp==='house') return [24,34,46,56,64][Math.max(0,Math.min(4,t.lvl|0))];
   if(tp.indexOf('temple_')===0) return 48;
-  if(tp==='column') return 92; if(tp==='statue') return 30; if(tp==='tower') return 52; if(tp==='arch') return 48;
+  if(tp==='column') return 92; if(tp==='statue') return 30; if(tp==='arch') return 48;
   if(/theater|amphitheater|colosseum/.test(tp)) return 44;
   if(/road|roadblock|bridge|garden|field|grove|vineyard|pasture|quarry|mine|claypit/.test(tp)) return 0;
   return 32;
@@ -175,9 +174,12 @@ function collectLights(x,y){
   const f=B.foot||[1,1], e=((TERR[t.terr]||TERR.grass).elev||0)*STEP*s;
   const H=_occH(tp,t);
   if(tp==='arch'&&t.archDir){ _lops.push({t:'o',kind:'bld',gx:x,gy:y,e,boxes:archBoxes(x,y,t.archDir).map(b=>({...b,e:b.e+e}))}); return; }
-  if(H>0) _lops.push({t:'o',kind:'bld',gx:x,gy:y,e,boxes:_occShape(tp,H).map(([u0,v0,u1,v1,hh])=>({x0:x+u0*f[0],y0:y+v0*f[1],x1:x+u1*f[0],y1:y+v1*f[1],H:hh,e}))});
+  if(H>0) _lops.push({t:'o',kind:'bld',gx:x,gy:y,e,boxes:(tp==='wall'||tp==='tower'||tp==='gate'?fortShape(x,y):_occShape(tp,H)).map(([u0,v0,u1,v1,hh])=>({x0:x+u0*f[0],y0:y+v0*f[1],x1:x+u1*f[0],y1:y+v1*f[1],H:hh,e}))});
   if(t.burning>0){ const p=project(x+0.5,y+0.5); _lops.push({t:'L',k:'fire',big:true,ground:p.y-e+4*s,x:p.x,y:p.y-e-(H*0.55)*s,gx:x+0.5,gy:y+1.05,ph:(x*7+y)%13}); return; }
   if(tp==='ruin'){ if(t.smolder>0){ const p=project(x+0.5,y+0.5); _lops.push({t:'L',k:'lamp',x:p.x,y:p.y-e-2*s,gx:x+0.5,gy:y+0.5,ph:x%9}); } return; }
+  if(tp==='tower'){ const p=project(x+0.5,y+0.5+FORT_TW), k=_smooth(0.08,0.6,ENV.night), ly=p.y-e-MIL_TOWER_H*0.72*s;   // Licht in der Turmkammer
+    const lx=p.x-TW*0.5*FORT_TW*0.44*s; _lops.push({t:'L',k:'lamp',x:lx,y:ly,gx:x+0.5,gy:y+0.72,ph:(x*7+y)%11});
+    ctx.globalAlpha=k; ctx.fillStyle='rgba(255,214,140,0.95)'; ctx.beginPath(); ctx.arc(lx,ly,0.9*s,0,7); ctx.fill(); ctx.globalAlpha=1; return; }
   if(_NOLAMP.test(tp) || tp.indexOf('temple_')===0) return;
   const hsh=((x*2654435761)^(y*40503))>>>0, late=ENV.day>0.9||ENV.day<0.2;
   // Lampen sitzen in Fenstern der beiden sichtbaren Fronten (SW- und SE-Wand)

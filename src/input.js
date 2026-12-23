@@ -13,7 +13,7 @@ function place(gx,gy){
       } else if(c.anchor){ const [ax,ay]=c.anchor, f=(BUILD[c.type]&&BUILD[c.type].foot)||[1,1];   // Mehrfeld-Bauwerk: ganzen Footprint abreißen
         for(let j=0;j<f[1];j++)for(let i=0;i<f[0];i++){ const tx=ax+i,ty=ay+j;
           if(inBounds(tx,ty)&&grid[ty][tx].anchor&&grid[ty][tx].anchor[0]===ax&&grid[ty][tx].anchor[1]===ay) razeTile(grid[ty][tx]); }
-      } else razeTile(c);
+      } else { const road=c.type==='gate'&&gateRoad(gx,gy); razeTile(c); if(road) c.type='road'; }   // Tor weg, Straße bleibt
       updateHUD();
     } return;
   }
@@ -28,7 +28,9 @@ function place(gx,gy){
   if(tool==='arch'){ placeArch(gx,gy); return; }                        // Bogen über eine Straße (3 Felder)
   if(def.foot){ placeMulti(gx,gy,tool); return; }                      // mehrfeldrige Spielstätte (ein Bauwerk)
   if(!buildableTerr(c)){flash(c.terr==='water'?'Auf Wasser kann nicht gebaut werden':'Auf Bergen/Fels kann nicht gebaut werden');return;}
-  if(c.type!=='empty'){flash('Feld belegt');return;}
+  const onWall=(tool==='tower'&&c.type==='wall')||(tool==='gate'&&(c.type==='wall'||c.type==='tower'));   // Turm/Tor ersetzt das Mauerstück
+  const onRoad=tool==='gate'&&(c.type==='road'||c.type==='roadblock')&&!c.archOf;                          // Tor über der Straße
+  if(c.type!=='empty'&&!onWall&&!onRoad){flash(tool==='gate'?'Tor nur auf Straße, Mauer oder freies Feld setzen':'Feld belegt');return;}
   if(tool==='fisher' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='water')){
     flash('Fischer muss ans Wasser grenzen');return;}
   if(tool==='woodcutter' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='forest')){

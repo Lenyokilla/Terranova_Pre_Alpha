@@ -277,7 +277,7 @@ let groundTexOn=false;   // in diesem Frame liegt die Boden-Textur bereits unter
 function drawGround(x,y){
   const c=grid[y][x], td=TERR[c.terr]||TERR.grass, e=td.elev;
   if(c.terr==='mountain'){ drawMountain(x,y); return; }   // echte Bergform statt Kasten
-  const roadLike = c.type==='road'||c.type==='roadblock';  // Sperre liegt auf der Straße
+  const roadLike = c.type==='road'||c.type==='roadblock'||(c.type==='gate'&&gateRoad(x,y));  // Sperre liegt auf der Straße, Tor steht darüber
   if(roadLike && c.terr==='water'){                        // BRÜCKE: Wasser + Brückendeck statt Pflaster
     const base=td.top[0], t0=project(x,y), b0=project(x+1,y+1);
     const g=groundTexOn ? {tt:t0,rt:project(x+1,y),bt:b0,lt:project(x,y+1),cx:(t0.x+b0.x)/2,cy:(t0.y+b0.y)/2,topY:t0.y,lift:0}
@@ -765,6 +765,7 @@ function render(){
       else if(c.anchor && !c.master){ /* Mehrfeld-Sklave: der Master zeichnet das ganze Bauwerk */ }
       else if(BUILD[c.type]&&BUILD[c.type].foot){ const f=BUILD[c.type].foot;
         items.push({d:(x+f[0]-1)+(y+f[1]-1)+0.02,k:'bld',x,y}); }     // große Spielstätte: Tiefe = vordere Ecke des Footprints
+      else if(c.type==='gate'){ items.push({d:x+y-0.36,k:'gateBack',x,y}); items.push({d:x+y+0.2,k:'bld',x,y}); }   // Stadttor: Läufer gehen zwischen den Ebenen hindurch
       else items.push({d:x+y,k:'bld',x,y});
       if(c.type.indexOf('temple_')===0&&!(c.anchor&&!c.master)) templeBraziers(x,y).forEach((b,i)=>items.push({d:x+y+0.03+i*0.001,k:'brazier',x,y,b}));   // direkt nach dem Tempel, hinter allem auf dem Nachbarfeld
     }
@@ -807,6 +808,7 @@ function render(){
     if(o.k==='mtn')       drawMountain(o.x,o.y);
     else if(o.k==='hill') drawGround(o.x,o.y);
     else if(o.k==='bridge')drawBridgeAt(o.x,o.y);
+    else if(o.k==='gateBack') drawGateBack(o.x,o.y,((TERR[grid[o.y][o.x].terr]||TERR.grass).elev||0)*STEP);
     else if(o.k==='archBack') drawArchBack(o.ax,o.ay,0,o.dir);
     else if(o.k==='tree'){ drawTreesAt(o.x,o.y); collectTreeOcc(o.x,o.y); }
     else if(o.k==='rock') drawRocksAt(o.x,o.y);

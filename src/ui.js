@@ -63,7 +63,7 @@ function _tqRun(){ const t=performance.now(); while(_tq.length&&performance.now(
 
 // ---- Kurze Erklärung zum gewählten Bauwerk ----
 const TOOL_TIP={
-  road:'Über die Karte ziehen', bridge:'Über Wasser ziehen', wall:'Über die Karte ziehen', aqueduct:'Vom Reservoir zum Brunnenhaus ziehen',
+  road:'Über die Karte ziehen', bridge:'Über Wasser ziehen', wall:'Über die Karte ziehen', tower:'Direkt auf eine Mauer oder ein freies Feld setzen', gate:'Auf eine Straße oder Mauer setzen', aqueduct:'Vom Reservoir zum Brunnenhaus ziehen',
   roadblock:'Auf eine Straße tippen – Läufer kehren dort um', raze:'Gebäude antippen oder darüberwischen', house:'Braucht Wasser und eine Straße',
   well:'Versorgt Häuser in der Nähe mit Wasser', reservoir:'Muss an Fluss oder See grenzen', fountain:'An ein Aquädukt anschließen, versorgt 5 Felder weit',
   market:'Verteilt Nahrung und Güter an Häuser', forum:'Zieht die Steuern ein', firehouse:'Schützt die Umgebung vor Bränden', engineer:'Schützt Gebäude vor dem Einsturz',
