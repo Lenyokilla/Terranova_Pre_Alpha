@@ -15,21 +15,26 @@ function razeArch(o) {
   archTiles(o[0], o[1], dir).forEach(([x, y], i) => { const t = grid[y][x]; if (i === 1) t.archOf = undefined; else { razeTile(t); t.archDir = undefined; } });
 }
 // Tippen auf eine gerade Straße setzt den Bogen darüber; auf freiem Land wird das Straßenstück mitgebaut
-function placeArch(gx, gy) {
+// Prüfung für Vorschau und Bau: {why} oder {dir, onRoad, cost, ax, ay}
+function archPlan(gx, gy) {
   const def = BUILD.arch, mid = grid[gy][gx], onRoad = mid.type === 'road';
-  if (mid.aq) { flash('Hier führt ein Aquädukt über die Straße'); return; }
-  if (archOwner(mid)) { flash('Hier steht schon ein Triumphbogen'); return; }
-  if (!onRoad && mid.type !== 'empty') { flash('Tippe auf eine Straße – der Bogen spannt sich darüber'); return; }
+  if (mid.aq) { return { why: 'Hier führt ein Aquädukt über die Straße' }; }
+  if (archOwner(mid)) { return { why: 'Hier steht schon ein Triumphbogen' }; }
+  if (!onRoad && mid.type !== 'empty') { return { why: 'Tippe auf eine Straße – der Bogen spannt sich darüber' }; }
   const flat = t => buildableTerr(t) && t.terr !== 'water' && !((TERR[t.terr] || {}).elev > 0) && !((TERR[t.terr] || {}).hill);
-  if (!flat(mid)) { flash('Der Triumphbogen braucht flaches Land'); return; }
+  if (!flat(mid)) { return { why: 'Der Triumphbogen braucht flaches Land' }; }
   const R = (x, y) => inBounds(x, y) && /^(road|roadblock|gate)$/.test(grid[y][x].type);
   const free = (x, y) => inBounds(x, y) && grid[y][x].type === 'empty' && flat(grid[y][x]);
   const alongX = R(gx - 1, gy) || R(gx + 1, gy), alongY = R(gx, gy - 1) || R(gx, gy + 1);     // Verlauf der Straße
   const fits = { x: free(gx - 1, gy) && free(gx + 1, gy), y: free(gx, gy - 1) && free(gx, gy + 1) };
   let dir = alongY && !alongX ? 'x' : alongX && !alongY ? 'y' : fits.x ? 'x' : 'y';
-  if (!fits[dir]) { flash(alongX && alongY ? 'Nicht auf Kurve oder Kreuzung – nimm ein gerades Straßenstück' : 'Links und rechts der Straße muss je ein Feld frei sein'); return; }
+  if (!fits[dir]) { return { why: alongX && alongY ? 'Nicht auf Kurve oder Kreuzung – nimm ein gerades Straßenstück' : 'Links und rechts der Straße muss je ein Feld frei sein' }; }
   const cost = def.cost + (onRoad ? 0 : BUILD.road.cost);
-  if (money < cost) { flash('Zu wenig Denar — nutze +500'); return; }
+  return { dir, onRoad, cost, ax: dir === 'x' ? gx - 1 : gx, ay: dir === 'y' ? gy - 1 : gy };
+}
+function placeArch(gx, gy) {
+  const p = archPlan(gx, gy); if (p.why) { flash(p.why); return; }
+  const { dir, onRoad, cost } = p; if (money < cost) { flash('Zu wenig Denar — nutze +500'); return; }
   money -= cost;
   const ax = dir === 'x' ? gx - 1 : gx, ay = dir === 'y' ? gy - 1 : gy;
   archTiles(ax, ay, dir).forEach(([x, y], i) => { const t = grid[y][x];

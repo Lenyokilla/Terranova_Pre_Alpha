@@ -1,4 +1,27 @@
 /* TERRA · input.js */
+// ---- Darf hier gebaut werden? Eine Prüfung für Vorschau UND Bau: {ok, why (Grund), warn (erlaubt, aber ungünstig), cost} ----
+const NEAR_TERR={ fisher:['water','Muss ans Wasser grenzen'], reservoir:['water','Muss an Fluss oder See grenzen'], woodcutter:['forest','Muss an einen Wald grenzen'],
+  quarry:['rock','Muss an Geröll grenzen'], marblequarry:['marble','Muss an Marmor grenzen'], ironmine:['ironrock','Muss an Eisenerz grenzen'] };
+function footOf(type){ const d=BUILD[type]||{}; return d.foot||(type==='warehouse'?[2,2]:[1,1]); }
+function needsRoad(type){ const d=BUILD[type]||{}; return type==='house'||type==='warehouse'||type==='tradepost'||!!d.every; }
+function checkPlace(type,gx,gy){
+  const def=BUILD[type], no=why=>({ok:false,why}); if(!inBounds(gx,gy)) return no('Außerhalb der Karte');
+  if(type==='arch'){ const p=archPlan(gx,gy); return p.why?no(p.why):money<p.cost?no('Zu wenig Denar'):{ok:true,cost:p.cost}; }
+  const [w,h]=footOf(type), multi=w*h>1;
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){ const x=gx+i, y=gy+j; if(!inBounds(x,y)) return no('Außerhalb der Karte'); const t=grid[y][x];
+    if(!buildableTerr(t)) return no(t.terr==='water'?'Hier ist Wasser':t.terr==='mountain'?'Hier ist ein Berg':'Hier liegt ein Rohstoff-Vorkommen');
+    if(def.foot&&TERR[t.terr]&&(TERR[t.terr].elev>0||TERR[t.terr].hill)) return no('Braucht '+w+'×'+h+' flache Felder');
+    const onWall=(type==='tower'&&t.type==='wall')||(type==='gate'&&(t.type==='wall'||t.type==='tower'));   // Turm/Tor ersetzt das Mauerstück
+    const onRoad=type==='gate'&&(t.type==='road'||t.type==='roadblock')&&!t.archOf&&!t.aq;                 // Tor über der Straße
+    if(t.type!=='empty'&&!onWall&&!onRoad) return no(type==='gate'?'Nur auf Straße, Mauer oder freiem Feld':multi?'Nicht alle '+w+'×'+h+' Felder sind frei':'Feld ist belegt'); }
+  const nt=NEAR_TERR[type]; if(nt&&!neighbors(gx,gy).some(([a,b])=>inBounds(a,b)&&grid[b][a].terr===nt[0])) return no(nt[1]);
+  if(money<def.cost) return no('Zu wenig Denar');
+  let warn='';
+  if(needsRoad(type)&&!footAdjRoad(gx,gy,[w,h])) warn='Keine Straße daneben';
+  else if(type==='fountain'&&![[0,-1],[1,0],[0,1],[-1,0]].some(([a,b])=>{ const t=inBounds(gx+a,gy+b)&&grid[gy+b][gx+a]; return t&&_aqAllows(t,a?'x':'y'); })) warn='Noch kein Aquädukt daneben';
+  return {ok:true,warn,cost:def.cost};
+}
+
 // ---- Aktionen ----
 function place(gx,gy){
   if(!inBounds(gx,gy))return; const c=grid[gy][gx];
@@ -25,26 +48,10 @@ function place(gx,gy){
     return;
   }
   const def=BUILD[tool]; if(!def||def.util)return;
+  const chk=checkPlace(tool,gx,gy); if(!chk.ok){ flash(chk.why); return; }
   if(tool==='warehouse'){ placeWarehouse(gx,gy); return; }              // 2×2-Sonderfall (Buchten-Lager)
   if(tool==='arch'){ placeArch(gx,gy); return; }                        // Bogen über eine Straße (3 Felder)
   if(def.foot){ placeMulti(gx,gy,tool); return; }                      // mehrfeldrige Spielstätte (ein Bauwerk)
-  if(!buildableTerr(c)){flash(c.terr==='water'?'Auf Wasser kann nicht gebaut werden':'Auf Bergen/Fels kann nicht gebaut werden');return;}
-  const onWall=(tool==='tower'&&c.type==='wall')||(tool==='gate'&&(c.type==='wall'||c.type==='tower'));   // Turm/Tor ersetzt das Mauerstück
-  const onRoad=tool==='gate'&&(c.type==='road'||c.type==='roadblock')&&!c.archOf&&!c.aq;                          // Tor über der Straße
-  if(c.type!=='empty'&&!onWall&&!onRoad){flash(tool==='gate'?'Tor nur auf Straße, Mauer oder freies Feld setzen':'Feld belegt');return;}
-  if(tool==='fisher' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='water')){
-    flash('Fischer muss ans Wasser grenzen');return;}
-  if(tool==='woodcutter' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='forest')){
-    flash('Holzfäller muss an einen Wald grenzen');return;}
-  if(tool==='quarry' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='rock')){
-    flash('Steinbruch muss an ein Steinvorkommen grenzen');return;}
-  if(tool==='marblequarry' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='marble')){
-    flash('Marmorbruch muss an ein Marmorvorkommen grenzen');return;}
-  if(tool==='ironmine' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='ironrock')){
-    flash('Eisenmine muss an ein Eisenvorkommen grenzen');return;}
-  if(tool==='reservoir' && !neighbors(gx,gy).some(([nx,ny])=>inBounds(nx,ny)&&grid[ny][nx].terr==='water')){
-    flash('Reservoir muss an einen Fluss oder See grenzen');return;}
-  if(money<def.cost){flash('Zu wenig Denar — nutze +500');return;}
   money-=def.cost; buildOn(c,tool,def.service);
   if(tool.indexOf('temple_')===0) c.face=templeAutoFace(gx,gy);          // Eingang zeigt zur Straße (drehbar im Info-Fenster)
   updateHUD();
@@ -186,9 +193,10 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pointers.size===1){panLast={x:e.clientX,y:e.clientY};
     if(tool==='road'||tool==='wall'||tool==='bridge'||tool==='aqueduct'){roadDrag=cellAt(e);previewCells=linePath(roadDrag,roadDrag);}
+    else if(ghostTool()) ghostDown(e);
     else if(tool==='hand'){tapInfo={x:e.clientX,y:e.clientY,moved:false};}
     else {paintSet.clear();paintAt(e);}}
-  else if(pointers.size===2){roadDrag=null;previewCells=[];tapInfo=null;const p=[...pointers.values()];
+  else if(pointers.size===2){roadDrag=null;previewCells=[];tapInfo=null;ghostCancel();const p=[...pointers.values()];
     pinchLast={d:dist(p[0],p[1]),mx:(p[0].x+p[1].x)/2,my:(p[0].y+p[1].y)/2};panLast=null;}});
 cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -196,6 +204,7 @@ cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
     const d=dist(p[0],p[1]),mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2;
     if(pinchLast){zoomAt(mx,my,d/pinchLast.d);cam.x+=mx-pinchLast.mx;cam.y+=my-pinchLast.my;}
     pinchLast={d,mx,my};return;}
+  if(ghostTool()){ ghostMove(e); return; }
   if(tool==='hand'){if(panLast){cam.x+=e.clientX-panLast.x;cam.y+=e.clientY-panLast.y;}panLast={x:e.clientX,y:e.clientY};
     if(tapInfo&&Math.hypot(e.clientX-tapInfo.x,e.clientY-tapInfo.y)>8)tapInfo.moved=true;}
   else if((tool==='road'||tool==='wall'||tool==='bridge'||tool==='aqueduct')&&roadDrag){previewCells=linePath(roadDrag,cellAt(e));
@@ -209,11 +218,13 @@ cv.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;
   else if(tool==='raze'){paintAt(e);}});
 function endPtr(e){pointers.delete(e.pointerId);
   if(pointers.size<2)pinchLast=null; if(pointers.size===0)panLast=null;
+  if(ghostTool()){ if(pointers.size===0) ghostUp(e); return; }
   if((tool==='road'||tool==='wall'||tool==='bridge'||tool==='aqueduct')&&roadDrag&&pointers.size===0){
+    const snap=undoSnap(previewCells), m0=money;
     const n=(tool==='wall')?commitWall(previewCells):(tool==='bridge')?commitBridge(previewCells):(tool==='aqueduct')?commitAqueduct(previewCells):commitRoad(previewCells);
     const what=(tool==='wall')?'Mauer':(tool==='bridge')?'Brücke':(tool==='aqueduct')?'Aquädukt':'Straße';
     flash(n?(what+' gebaut: '+n+' Felder'):(tool==='bridge'?'Keine freien Wasserfelder':tool==='aqueduct'?'Kein Platz – Straßen nur quer überspannen':'Keine freien Felder'));
-    if(n&&typeof sfxBuild==='function')sfxBuild();
+    if(n){ undoPush(snap,m0-money,what+' ('+n+')'); if(typeof sfxBuild==='function')sfxBuild(); }
     roadDrag=null;previewCells=[];}
   if(tool==='hand'&&pointers.size===0&&tapInfo){
     if(!tapInfo.moved){const {gx,gy}=cellAt(e);

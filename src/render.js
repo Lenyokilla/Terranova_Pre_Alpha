@@ -838,6 +838,7 @@ function render(){
   if(typeof selectedTile!=='undefined'&&selectedTile&&onScreen(selectedTile.x,selectedTile.y))
     drawSelectionRing(selectedTile.x,selectedTile.y);
   if(typeof selectedUnit!=='undefined'&&selectedUnit&&typeof drawUnitRing==='function') drawUnitRing(selectedUnit);
+  try{ drawGhost(); }catch(e){ console.warn('Bauvorschau',e); }
   try{ drawFloaters(); }catch(e){}
   /* Ziele werden jetzt im Stadtbericht-Menü (📊) gezeigt, nicht mehr dauerhaft auf der Karte. */
 }

@@ -490,7 +490,7 @@ function _viewSig(){
   let s=cam.x+'|'+cam.y+'|'+cam.scale;
   s+='|'+(typeof selectedTile!=='undefined'&&selectedTile?selectedTile.x+','+selectedTile.y:'-');
   s+='|'+(typeof selectedUnit!=='undefined'&&selectedUnit?'u':'-');
-  s+='|'+(typeof previewCells!=='undefined'?previewCells.length:0);
+  s+='|'+(typeof previewCells!=='undefined'?previewCells.length:0)+ghostSig();
   s+='|'+floaters.length;                 // 1->0 muss ein letztes Clear-Rendering auslösen
   return s;
 }
