@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.36.0 Ziergärten und Skulpturen neu (gardens.js): Buchsbaumhecken, Kieswege, Beete, fünf Gartenarten (Brunnen, Zypressen, Weinlaube, Rosen mit Herme, Ölbaum), Rundtempel; modellierte Marmor- und Bronzefiguren, Marmorplatz, Inschriften; als Sprites zwischengespeichert
 //  0.35.0 Befestigung nach römischem Vorbild: schmale Mauern, die sich verbinden; schlanke Türme sitzen in der Mauer und lassen sich darauf setzen; Stadttore mit zwei Flankentürmen und echter Durchfahrt, baubar auf Straßen und Mauern; Träger und Dienstläufer gehen jetzt durch Tore
 //  0.34.0 Neue Oberfläche (ui.js): Leiste mit 5 Knöpfen, Baumenü mit echten Gebäudebildern und allen 12 Kategorien auf einen Blick, Streifen für das aktive Werkzeug mit „Fertig“, beschriftetes Menüfenster, kompaktes Info-Fenster mit Noch eins/Abreißen, Ziel- und Warnanzeige auf der Karte; Schriften liegen im Spiel (offline)
 //  0.33.0 Tempel drehbar: Eingang nach rechts oder links unten (🔄 im Info-Fenster), neue Tempel richten sich zur Straße aus; eigenes Info-Fenster für Tempel; Festschmuck hängt an der Eingangsseite
@@ -63,7 +64,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.35.0';
+const GAME_VERSION='0.36.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
