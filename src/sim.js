@@ -512,10 +512,10 @@ function loop(now){
   // Bei laufender Zeit immer zeichnen. Bei Pause nur, wenn sich das Bild ändert
   // (Kamera/Auswahl/Vorschau) oder noch Floater animieren. Spart Akku im Leerlauf.
   const sig=_viewSig();
-  const dirty = speed>0 || floaters.length>0 || ENV.flash>0 || !!ENV.bolt || sig!==_lastSig;
+  const dirty = speed>0 || floaters.length>0 || ENV.flash>0 || !!ENV.bolt || sig!==_lastSig || _softLeft;
   _lastSig=sig;
   const nowMs=performance.now();
-  if(dirty && !(QUALITY.eco && nowMs-QUALITY.lastDraw<31)){ QUALITY.lastDraw=nowMs; render(); const end=performance.now(); qualityMeasure(end-nowMs); perfFrame(end-_t0); }
+  if(dirty && !(QUALITY.eco && nowMs-QUALITY.lastDraw<31)){ QUALITY.lastDraw=nowMs; _softLeft=false; render(); const end=performance.now(); qualityMeasure(end-nowMs); perfFrame(end-_t0); }
   perfShow(performance.now());
   requestAnimationFrame(loop);
 }

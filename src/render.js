@@ -724,10 +724,10 @@ function render(){
   const ground=[];
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ if(onScreen(x,y)) ground.push({d:x+y,x,y}); }
   ground.sort((a,b)=>a.d-b.d);
-  const decoOn=DecoLayer.draw();            // weit weg: aller Bodenschmuck liegt fertig in einer Fläche
-  if(decoOn) waterFar(ground.filter(g=>grid[g.y][g.x].terr==='water'));
+  const decoOn=DecoLayer.draw()||chunksDraw(), wFar=decoOn&&cam.scale<1.6;   // Bodenschmuck liegt fertig in einer Fläche bzw. in Blöcken
+  if(wFar) waterFar(ground.filter(g=>grid[g.y][g.x].terr==='water'));
   for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
-    if(decoOn){ if(c.terr==='water'){ if(c.school){ const p=project(g.x+0.5,g.y+0.5); drawFishSchool(p.x,p.y); } } else if(_isRoadLike(g.x,g.y)&&!(td.elev>0)) drawGround(g.x,g.y); continue; }
+    if(decoOn&&!(c.terr==='water'&&!wFar)){ if(c.terr==='water'){ if(c.school){ const p=project(g.x+0.5,g.y+0.5); drawFishSchool(p.x,p.y); } } else if(_isRoadLike(g.x,g.y)&&!(td.elev>0)) drawGround(g.x,g.y); continue; }
     if(c.terr==='water'){
       if(!groundTexOn){ waterDiamond(g.x,g.y,1.04,'#3f7d9c'); waterBlob(g.x,g.y,1.14,'#3f7d9c'); }   // ohne Textur: alte Rauten
       const t=project(g.x,g.y),b=project(g.x+1,g.y+1); waterDeco({cx:(t.x+b.x)/2,cy:(t.y+b.y)/2,gx:g.x,gy:g.y});
@@ -735,8 +735,8 @@ function render(){
     } else if(c.terr==='mountain' || td.elev>0){ /* erhöht -> Pass 2 (tiefensortiert) */ }
     else drawGround(g.x,g.y);
   }
-  // Nahzoom: feine Bodendetails (Grashalme, Blüten, Kiesel, Laub) – blenden ab Zoom 1,5 ein
-  if(cam.scale>1.5 && !QUALITY.eco){ const a=Math.min(1,(cam.scale-1.5)/0.6);
+  // Nahzoom: feine Bodendetails (Grashalme, Blüten, Kiesel, Laub) – blenden ab Zoom 1,9 ein
+  if(cam.scale>1.9 && !QUALITY.eco){ const a=Math.min(1,(cam.scale-1.9)/0.5);
     for(const g of ground){ const c=grid[g.y][g.x]; if(c.type==='empty'&&(c.terr==='grass'||c.terr==='meadow'||c.terr==='forest'||c.terr==='field')) groundDetail(g.x,g.y,c.terr,a); } }
   // Schilf an den Ufern (nur an flachem Boden gezeichnet -> an allen Ufern sichtbar)
   if(!decoOn) for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
@@ -911,22 +911,24 @@ function groundDetail(x,y,terr,a){
   const sway=(ENV.wind*1.2+Math.sin(animT*(1.2+ENV.wind)+x*0.7+y)*0.6)*s;
   if(terr==='field'){                                             // Ähren/Stoppeln in Reihen
     ctx.strokeStyle=win>0.4?'rgba(200,190,160,.6)':si===2?'rgba(170,140,60,.7)':'rgba(150,140,50,.7)'; ctx.lineWidth=Math.max(0.6,0.35*s);
-    for(let i=0;i<18;i++){ const p=P(0.08+rnd()*0.84,0.08+rnd()*0.84), hh=(2+rnd()*1.6)*s;
-      ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+sway*0.6,p.y-hh); ctx.stroke(); }
-    ctx.restore(); return; }
+    ctx.beginPath(); for(let i=0;i<18;i++){ const p=P(0.08+rnd()*0.84,0.08+rnd()*0.84), hh=(2+rnd()*1.6)*s;
+      ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+sway*0.6,p.y-hh); }
+    ctx.stroke(); ctx.restore(); return; }
   // Grashalme: Büschel mit hellen und dunklen Halmen
   const nT = terr==='meadow'?9:terr==='forest'?5:7;
   const dark = win>0.4?'rgba(120,130,110,.55)':si===2?'rgba(110,110,40,.6)':'rgba(56,92,30,.6)';
   const lite = win>0.4?'rgba(200,205,200,.5)':si===2?'rgba(196,170,80,.6)':'rgba(170,200,90,.6)';
   ctx.lineWidth=Math.max(0.6,0.32*s);
+  const pd=new Path2D(), pl=new Path2D();                         // Halme gebündelt: zwei Striche statt rund vierzig je Feld
   for(let i=0;i<nT;i++){ const p=P(0.06+rnd()*0.88,0.06+rnd()*0.88), n=4+(rnd()*4|0);
     for(let k=0;k<n;k++){ const dx=(rnd()-0.5)*2.2*s, hh=(1.6+rnd()*2.2)*s, lean=(rnd()-0.5)*1.4*s+sway*0.5;
-      ctx.strokeStyle=k%2?lite:dark; ctx.beginPath(); ctx.moveTo(p.x+dx,p.y); ctx.quadraticCurveTo(p.x+dx+lean*0.3,p.y-hh*0.6,p.x+dx+lean,p.y-hh); ctx.stroke(); } }
+      const q=k%2?pl:pd; q.moveTo(p.x+dx,p.y); q.quadraticCurveTo(p.x+dx+lean*0.3,p.y-hh*0.6,p.x+dx+lean,p.y-hh); } }
+  ctx.strokeStyle=dark; ctx.stroke(pd); ctx.strokeStyle=lite; ctx.stroke(pl);
   // Blüten (Frühling/Sommer, Wiese mehr)
   if(win<0.3 && si<2){ const nF=terr==='meadow'?7:terr==='grass'?3:1, COL=['#f4f1e6','#e8c94a','#c75a8a','#7b8fd6','#e07a4a'];
     for(let i=0;i<nF;i++){ const p=P(0.1+rnd()*0.8,0.1+rnd()*0.8), c=COL[(rnd()*COL.length)|0];
       ctx.strokeStyle='rgba(60,90,30,.6)'; ctx.lineWidth=Math.max(0.5,0.25*s); ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+sway*0.4,p.y-2.4*s); ctx.stroke();
-      ctx.fillStyle=c; for(let k=0;k<5;k++){ const an=k/5*Math.PI*2; ctx.beginPath(); ctx.arc(p.x+sway*0.4+Math.cos(an)*0.55*s,p.y-2.4*s+Math.sin(an)*0.35*s,0.42*s,0,7); ctx.fill(); }
+      ctx.fillStyle=c; ctx.beginPath(); for(let k=0;k<5;k++){ const an=k/5*Math.PI*2, bx=p.x+sway*0.4+Math.cos(an)*0.55*s, by=p.y-2.4*s+Math.sin(an)*0.35*s; ctx.moveTo(bx+0.42*s,by); ctx.arc(bx,by,0.42*s,0,7); } ctx.fill();
       ctx.fillStyle='#f0c840'; ctx.beginPath(); ctx.arc(p.x+sway*0.4,p.y-2.4*s,0.3*s,0,7); ctx.fill(); } }
   // Herbstlaub im Wald / auf Gras
   if(si===2 && (terr==='forest'||rnd()<0.4)){ const COL=['#c0682a','#d89a32','#a8452a','#8a5a2a'];

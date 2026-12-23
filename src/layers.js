@@ -1,4 +1,8 @@
 /* TERRANOVA · layers.js — Zwischenspeicher fürs Zeichnen
+   Detailstufen nach Zoom:
+     bis 0,75   ganze Landschaft als eine Fläche, einfaches Wasser, Gebäude als Sprites
+     0,75–2     Landschaft in Blöcken von 7×7 Feldern, gebündeltes Wasser (bis 1,6), in großen Städten Gebäude als Sprites
+     ab 1,9     Grashalme, Blüten und Kiesel blenden ein, Schilf und Büsche wiegen sich im Wind
    Weit herausgezoomt sind bis zu 1764 Felder gleichzeitig im Bild. Unbewegtes (Grasbüschel, Steine, Furchen,
    Schilf, Felsbrocken) wird einmal gezeichnet und danach nur noch kopiert; Gebäude werden reihum aufgefrischt. */
 
@@ -23,31 +27,46 @@ const DecoLayer={c:null,lv:0,sig:0,
       this.lv=lv; this.sig=sig; }
     const s=cam.scale; ctx.drawImage(this.c,cam.x+this.X*s,cam.y+this.Y*s,this.c.width/this.lv*s,this.c.height/this.lv*s); return true; } };
 
+// ---- 1b) mittlere Zoomstufen: derselbe Schmuck in Blöcken, nur was im Bild ist ----
+const DECO_MAX=2, CH=7, _chunks=new Map(); let _chFrame=0;
+function chunksDraw(){ const s=cam.scale; if(!groundTexOn||s<=0.75||s>DECO_MAX) return false; _chFrame++;
+  const lv=_level([1.5,2.2,3,4],s*DPR), W=CH*TW+80, H=CH*TH+90, vw=_viewRect.width, vh=_viewRect.height; let budget=2;
+  for(let cy=0;cy<GRID;cy+=CH) for(let cx=0;cx<GRID;cx+=CH){ const w=worldOf(cx,cy), X=w.wx-CH*TW/2-40, Y=w.wy-45, px=cam.x+X*s, py=cam.y+Y*s; if(px>vw||py>vh||px+W*s<0||py+H*s<0) continue;
+    let h=7; for(let y=Math.max(0,cy-1);y<=Math.min(GRID-1,cy+CH);y++) for(let x=Math.max(0,cx-1);x<=Math.min(GRID-1,cx+CH);x++){ const t=grid[y][x], n=t.terr; h=(Math.imul(h,31)+n.charCodeAt(0)*7+n.charCodeAt(1)*3+n.length+(t.type==='empty'?977:0))|0; }
+    const k=cx*100+cy; let o=_chunks.get(k); if(!o){ o={c:document.createElement('canvas'),lv:0,sig:0}; _chunks.set(k,o); }
+    if(!o.lv||o.sig!==h||(o.lv!==lv&&budget-->0)){ const a=Math.ceil(W*lv), b=Math.ceil(H*lv); if(o.c.width!==a||o.c.height!==b){ o.c.width=a; o.c.height=b; }
+      _bake(o.c,lv,X,Y,()=>{ for(let pass=0;pass<2;pass++) for(let y=cy;y<cy+CH;y++) for(let x=cx;x<cx+CH;x++){ const c=grid[y][x], td=TERR[c.terr]||TERR.grass; if(c.type!=='empty'||c.terr==='water'||c.terr==='mountain'||td.elev>0) continue; if(pass) shoreReeds(x,y); else drawGround(x,y); } }); o.lv=lv; o.sig=h; }
+    if(o.lv!==lv) _softLeft=true;
+    o.used=_chFrame; ctx.drawImage(o.c,px,py,o.c.width/o.lv*s,o.c.height/o.lv*s); }
+  if(_chFrame%90===0) for(const [k,o] of _chunks) if(_chFrame-o.used>90){ o.c.width=o.c.height=0; _chunks.delete(k); }
+  return true; }
+
 // ---- 2) Wasser aus der Ferne: wenige, gebündelte Zeichenbefehle statt rund zwölf je Feld ----
-function waterFar(list){ const s=cam.scale, day=ENV.daylight, B=[[],[],[]], foam=[], glint=[];
+function waterFar(list){ const s=cam.scale, mid=s>0.6, nF=mid?4:2, day=ENV.daylight, B=[[],[],[]], foam=[], glint=[];
   for(const {x:gx,y:gy} of list){ const p=project(gx+0.5,gy+0.5), h=((gx*73856093)^(gy*19349663))>>>0;
     { const ph=(animT*(0.12+0.18*ENV.wind)+(h%16)/16)%1; B[Math.min(2,Math.floor(Math.sin(ph*Math.PI)*3))].push(p.x+(ph-0.5)*22*s,p.y+(((h>>2)%9)-4)*1.4*s); }
     if(h%3===0){ const v=Math.sin(animT*1.7+(h&1023)); if(v>0.93) glint.push(p.x+((h%23)-11)*1.1*s,p.y+(((h>>4)%11)-5)*0.9*s,(v-0.93)/0.07); }
     for(let k=0;k<4;k++){ const dx=[0,1,0,-1][k], dy=[-1,0,1,0][k], r=grid[gy+dy], t=r&&r[gx+dx]; if(!t||t.terr==='water') continue;
-      for(let i=0;i<2;i++){ const u=(i+0.5)/2-0.5+((h>>(i+k))%5-2)*0.05, q=0.5-(0.08+0.05*Math.sin((animT*0.5+i*0.4+k*0.31+(h%13)/13)*6.283)), f=project(gx+0.5+(dx?dx*q:u),gy+0.5+(dy?dy*q:u)); foam.push(f.x,f.y); } } }
+      for(let i=0;i<nF;i++){ const u=(i+0.5)/nF-0.5+((h>>(i+k))%5-2)*0.05, q=0.5-(0.08+0.05*Math.sin((animT*0.5+i*0.4+k*0.31+(h%13)/13)*6.283)), f=project(gx+0.5+(dx?dx*q:u),gy+0.5+(dy?dy*q:u)); foam.push(f.x,f.y); } } }
   ctx.lineCap='round'; ctx.lineWidth=Math.max(0.6,1*s);
-  B.forEach((a,i)=>{ if(!a.length) return; ctx.strokeStyle='rgba(232,242,248,'+((0.16+0.22*ENV.wind)*(0.45+0.55*day)*(i+0.7)/2.7).toFixed(3)+')'; ctx.beginPath(); for(let j=0;j<a.length;j+=2){ ctx.moveTo(a[j]-4*s,a[j+1]); ctx.lineTo(a[j]-1*s,a[j+1]-1*s); ctx.lineTo(a[j]+2*s,a[j+1]-0.3*s); } ctx.stroke(); });
-  ctx.lineCap='butt'; ctx.fillStyle='rgba(246,250,252,'+(0.3*(0.5+0.5*day)*(0.6+0.4*ENV.wind)).toFixed(3)+')'; ctx.beginPath(); for(let j=0;j<foam.length;j+=2) ctx.rect(foam[j]-2.6*s,foam[j+1]-0.6*s,5.2*s,1.2*s); ctx.fill();
+  B.forEach((a,i)=>{ if(!a.length) return; ctx.strokeStyle='rgba(232,242,248,'+((0.16+0.22*ENV.wind)*(0.45+0.55*day)*(i+0.7)/2.7).toFixed(3)+')'; ctx.beginPath(); for(let j=0;j<a.length;j+=2){ ctx.moveTo(a[j]-4*s,a[j+1]); if(mid) ctx.quadraticCurveTo(a[j]-1*s,a[j+1]-1.6*s,a[j]+2*s,a[j+1]-0.3*s); else{ ctx.lineTo(a[j]-1*s,a[j+1]-1*s); ctx.lineTo(a[j]+2*s,a[j+1]-0.3*s); } } ctx.stroke(); });
+  ctx.lineCap='butt'; ctx.fillStyle='rgba(246,250,252,'+(0.3*(0.5+0.5*day)*(0.6+0.4*ENV.wind)).toFixed(3)+')'; ctx.beginPath(); for(let j=0;j<foam.length;j+=2){ const x=foam[j], y=foam[j+1]; if(mid){ const r=(1.7+(j%5)*0.25)*s; ctx.moveTo(x+r,y); ctx.ellipse(x,y,r,0.7*s,0,0,7); } else ctx.rect(x-2.6*s,y-0.6*s,5.2*s,1.2*s); } ctx.fill();
   if(glint.length){ ctx.fillStyle=day>0.3?'rgba(255,252,236,.8)':'rgba(206,220,255,.45)'; ctx.beginPath(); for(let j=0;j<glint.length;j+=3){ const k=glint[j+2]; ctx.rect(glint[j]-2.4*k*s,glint[j+1]-0.4*s,4.8*k*s,0.8*s); } ctx.fill(); } }
 
 // ---- 3) Einzelne Felder als Sprite: Hügel und Felsen (fest), Gebäude (reihum aufgefrischt) ----
-const _tiles=new Map(); let _tFrame=0,_tBudget=0,_tTime=0,_tOn=false;
+const _tiles=new Map(); let _tFrame=0,_tBudget=0,_tTime=0,_tSharp=0,_tOn=false, _softLeft=false;   // _softLeft: noch unscharfe Sprites im Bild -> auch bei Pause weiterzeichnen
 const _DIRECT=/^(arch|garden|statue|aqueduct|reservoir)$/;                          // haben eigene Sprites bzw. liegen in zwei Ebenen
-function tilesBegin(nBld){ _tFrame++; _tTime=0; const s=cam.scale; _tOn=s<0.7?nBld>6:s<1.4&&nBld>45;
-  _tBudget=QUALITY.eco?3:s<0.7?Math.min(10,Math.max(2,Math.ceil(nBld/20))):Math.min(14,Math.ceil(nBld/5));
+function tilesBegin(nBld){ _tFrame++; _tTime=0; const s=cam.scale; _tOn=s<0.7?nBld>6:s<2.6&&nBld>45;                  // kleine Städte bleiben aus der Nähe voll animiert
+  _tBudget=s<0.45?1:s<0.7?2:QUALITY.eco?3:Math.min(8,Math.ceil(nBld/5)); _tSharp=6;
   if(_tFrame%600===0) for(const [k,o] of _tiles) if(_tFrame-o.used>600){ o.c.width=o.c.height=0; _tiles.delete(k); } }
 function _tile(id,x,y,box,sig,live,fn){
-  const s=cam.scale, lv=_level([0.5,0.75,1.1,1.6,2.2,2.8],s*DPR), k=id+x+','+y; let o=_tiles.get(k); const w=worldOf(x,y);
-  const must=!o||o.sig!==sig, want=must||o.lv!==lv||(live&&_tFrame-o.at>=o.next);
-  if(must||(want&&_tBudget>0)){ const t0=performance.now(); if(!must) _tBudget--;
+  const s=cam.scale, lv=_level([0.5,0.75,1.1,1.6,2.2,3.2,4.2],s*DPR*(s>1.4?0.85:1)), k=id+x+','+y; let o=_tiles.get(k); const w=worldOf(x,y);
+  const must=!o||o.sig!==sig, soft=!must&&(o.lv<lv||o.lv>lv*3), want=live&&!must&&_tFrame-o.at>=o.next;   // soft: Sprite ist zu grob (oder viel zu groß) für den Zoom
+  if(must||(soft&&_tSharp>0)||(want&&_tBudget>0)){ const t0=performance.now(); if(soft) _tSharp--; else if(!must) _tBudget--;
     if(!o){ o={c:document.createElement('canvas')}; _tiles.set(k,o); } const W=Math.ceil((box[2]-box[0])*lv), H=Math.ceil((box[3]-box[1])*lv); if(o.c.width!==W||o.c.height!==H){ o.c.width=W; o.c.height=H; }
     _bake(o.c,lv,w.wx+box[0],w.wy+box[1],fn); o.lv=lv; o.sig=sig; o.at=_tFrame; o.next=7+((x*7+y*13)%6); o.box=box;
-    if(!must){ _tTime+=performance.now()-t0; if(_tTime>3) _tBudget=0; } }                     // höchstens rund 3 ms je Bild fürs Auffrischen
+    if(!must){ _tTime+=performance.now()-t0; if(_tTime>3) _tBudget=_tSharp=0; } }                     // höchstens rund 3 ms je Bild fürs Auffrischen
+  if(o.lv<lv) _softLeft=true;
   o.used=_tFrame; ctx.drawImage(o.c,cam.x+(w.wx+o.box[0])*s,cam.y+(w.wy+o.box[1])*s,o.c.width/o.lv*s,o.c.height/o.lv*s); }
 const _ROCKBOX=[-34,-24,34,44], _HILLBOX=[-36,-44,36,40];
 function drawRocksCached(x,y){ if(cam.scale>1.4) return drawRocksAt(x,y); _tile('r',x,y,_ROCKBOX,grid[y][x].terr,false,()=>drawRocksAt(x,y)); }
