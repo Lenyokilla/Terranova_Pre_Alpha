@@ -54,3 +54,19 @@ function qualityMeasure(ms){
   else if(QUALITY.eco && QUALITY.avg<9 && QUALITY.n>400){ QUALITY.eco=false; QUALITY.n=0; }
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>setTimeout(_installSlotButtons,50)); else setTimeout(_installSlotButtons,50);
+
+// ---- Leistungsanzeige oben links: gezeichnete Bilder pro Sekunde und Rechenzeit je Bild ----
+// RAM und CPU-Auslastung gibt Safari Web-Apps nicht preis. Die Rechenzeit ersetzt sie: bei 60 Bildern/s stehen 16,7 ms je Bild zur Verfügung.
+const PERF={ on:true, n:0, ms:0, t:0, el:null };
+try{ PERF.on=localStorage.getItem('terra_perf')!=='0'; }catch(e){}
+function perfFrame(ms){ PERF.n++; PERF.ms+=ms; }
+function perfShow(now){
+  const dt=now-PERF.t; if(dt<1000) return;
+  const fps=Math.round(PERF.n*1000/dt), ms=PERF.n?PERF.ms/PERF.n:0, fresh=dt<1600; PERF.n=0; PERF.ms=0; PERF.t=now;
+  if(!PERF.on||!PERF.el||!fresh) return;                         // nach App-Wechsel erst neu messen
+  if(speed===0){ PERF.el.textContent='Pause'; PERF.el.className=''; return; }
+  const soll=QUALITY.eco?30:60; PERF.el.textContent=fps+' fps · '+(ms<10?ms.toFixed(1).replace('.',','):Math.round(ms))+' ms';
+  PERF.el.className=fps<soll*0.5?'bad':fps<soll*0.8?'mid':'';
+}
+{ const box=document.getElementById('title'), el=document.createElement('i'); el.id='perf'; el.textContent='– fps'; el.hidden=!PERF.on; box.appendChild(el); PERF.el=el;
+  box.addEventListener('click',()=>{ PERF.on=!PERF.on; el.hidden=!PERF.on; try{ localStorage.setItem('terra_perf',PERF.on?'1':'0'); }catch(e){} }); }

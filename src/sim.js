@@ -495,6 +495,7 @@ function _viewSig(){
   return s;
 }
 function loop(now){
+  const _t0=performance.now();
   const rawdt=Math.min((now-lastFrame)/1000,0.05); lastFrame=now;
   const k=speed>0?speed:0;                 // Pause friert ein, Zeitraffer beschleunigt
   const adt=rawdt*k;
@@ -514,7 +515,8 @@ function loop(now){
   const dirty = speed>0 || floaters.length>0 || ENV.flash>0 || !!ENV.bolt || sig!==_lastSig;
   _lastSig=sig;
   const nowMs=performance.now();
-  if(dirty && !(QUALITY.eco && nowMs-QUALITY.lastDraw<31)){ QUALITY.lastDraw=nowMs; render(); qualityMeasure(performance.now()-nowMs); }
+  if(dirty && !(QUALITY.eco && nowMs-QUALITY.lastDraw<31)){ QUALITY.lastDraw=nowMs; render(); const end=performance.now(); qualityMeasure(end-nowMs); perfFrame(end-_t0); }
+  perfShow(performance.now());
   requestAnimationFrame(loop);
 }
 // Tempo-gesteuerter Tick-Scheduler (statt festem Intervall) — respektiert Pause/Zeitraffer
