@@ -1,0 +1,57 @@
+/* TERRANOVA · layers.js — Zwischenspeicher fürs Zeichnen
+   Weit herausgezoomt sind bis zu 1764 Felder gleichzeitig im Bild. Unbewegtes (Grasbüschel, Steine, Furchen,
+   Schilf, Felsbrocken) wird einmal gezeichnet und danach nur noch kopiert; Gebäude werden reihum aufgefrischt. */
+
+// Zeichnet fn() in eine eigene Fläche mit der Auflösung lv (Gerätepixel je Welt-px); (wx,wy) = Weltpunkt der linken oberen Ecke
+function _bake(c,lv,wx,wy,fn){ const g=c.getContext('2d'), k=ctx, kc=cam; g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,c.width,c.height);
+  g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.lineCap='butt'; g.lineJoin='miter';
+  ctx=g; cam={x:-wx*lv,y:-wy*lv,scale:lv}; try{ fn(); } finally{ ctx=k; cam=kc; } }
+const _level=(list,need)=>list.find(l=>l>=need*0.9)||list[list.length-1];
+const _isRoadLike=(x,y)=>{ const t=grid[y][x].type; return t==='road'||t==='roadblock'||(t==='gate'&&gateRoad(x,y)); };
+
+// ---- 1) Landschaftsschmuck der flachen Felder als eine große Fläche (bis Zoom 0,75) ----
+const DecoLayer={c:null,lv:0,sig:0,
+  X:-(GRID*TW/2)-24, Y:-40, W:GRID*TW+48, H:GRID*TH+80,
+  hash(){ let h=7; for(let y=0;y<GRID;y++){ const r=grid[y]; for(let x=0;x<GRID;x++){ const t=r[x], n=t.terr; h=(Math.imul(h,31)+n.charCodeAt(0)*7+n.charCodeAt(1)*3+n.length+(t.type==='empty'?977:0))|0; } } return h; },
+  draw(){ const need=cam.scale*DPR; if(!groundTexOn||cam.scale>0.75) return false;
+    const lv=_level([0.5,0.9,1.5],need), sig=this.hash();
+    if(!this.c||lv!==this.lv||sig!==this.sig){
+      if(!this.c) this.c=document.createElement('canvas'); const w=Math.ceil(this.W*lv), h=Math.ceil(this.H*lv); if(this.c.width!==w||this.c.height!==h){ this.c.width=w; this.c.height=h; }
+      _bake(this.c,lv,this.X,this.Y,()=>{ const flat=(x,y)=>{ const c=grid[y][x], td=TERR[c.terr]||TERR.grass; return c.type==='empty'&&c.terr!=='water'&&c.terr!=='mountain'&&!(td.elev>0); };
+        for(let d=0;d<GRID*2-1;d++) for(let x=Math.max(0,d-GRID+1);x<=Math.min(GRID-1,d);x++) if(flat(x,d-x)) drawGround(x,d-x);
+        for(let y=0;y<GRID;y++) for(let x=0;x<GRID;x++) if(flat(x,y)) shoreReeds(x,y); });
+      this.lv=lv; this.sig=sig; }
+    const s=cam.scale; ctx.drawImage(this.c,cam.x+this.X*s,cam.y+this.Y*s,this.c.width/this.lv*s,this.c.height/this.lv*s); return true; } };
+
+// ---- 2) Wasser aus der Ferne: wenige, gebündelte Zeichenbefehle statt rund zwölf je Feld ----
+function waterFar(list){ const s=cam.scale, day=ENV.daylight, B=[[],[],[]], foam=[], glint=[];
+  for(const {x:gx,y:gy} of list){ const p=project(gx+0.5,gy+0.5), h=((gx*73856093)^(gy*19349663))>>>0;
+    { const ph=(animT*(0.12+0.18*ENV.wind)+(h%16)/16)%1; B[Math.min(2,Math.floor(Math.sin(ph*Math.PI)*3))].push(p.x+(ph-0.5)*22*s,p.y+(((h>>2)%9)-4)*1.4*s); }
+    if(h%3===0){ const v=Math.sin(animT*1.7+(h&1023)); if(v>0.93) glint.push(p.x+((h%23)-11)*1.1*s,p.y+(((h>>4)%11)-5)*0.9*s,(v-0.93)/0.07); }
+    for(let k=0;k<4;k++){ const dx=[0,1,0,-1][k], dy=[-1,0,1,0][k], r=grid[gy+dy], t=r&&r[gx+dx]; if(!t||t.terr==='water') continue;
+      for(let i=0;i<2;i++){ const u=(i+0.5)/2-0.5+((h>>(i+k))%5-2)*0.05, q=0.5-(0.08+0.05*Math.sin((animT*0.5+i*0.4+k*0.31+(h%13)/13)*6.283)), f=project(gx+0.5+(dx?dx*q:u),gy+0.5+(dy?dy*q:u)); foam.push(f.x,f.y); } } }
+  ctx.lineCap='round'; ctx.lineWidth=Math.max(0.6,1*s);
+  B.forEach((a,i)=>{ if(!a.length) return; ctx.strokeStyle='rgba(232,242,248,'+((0.16+0.22*ENV.wind)*(0.45+0.55*day)*(i+0.7)/2.7).toFixed(3)+')'; ctx.beginPath(); for(let j=0;j<a.length;j+=2){ ctx.moveTo(a[j]-4*s,a[j+1]); ctx.lineTo(a[j]-1*s,a[j+1]-1*s); ctx.lineTo(a[j]+2*s,a[j+1]-0.3*s); } ctx.stroke(); });
+  ctx.lineCap='butt'; ctx.fillStyle='rgba(246,250,252,'+(0.3*(0.5+0.5*day)*(0.6+0.4*ENV.wind)).toFixed(3)+')'; ctx.beginPath(); for(let j=0;j<foam.length;j+=2) ctx.rect(foam[j]-2.6*s,foam[j+1]-0.6*s,5.2*s,1.2*s); ctx.fill();
+  if(glint.length){ ctx.fillStyle=day>0.3?'rgba(255,252,236,.8)':'rgba(206,220,255,.45)'; ctx.beginPath(); for(let j=0;j<glint.length;j+=3){ const k=glint[j+2]; ctx.rect(glint[j]-2.4*k*s,glint[j+1]-0.4*s,4.8*k*s,0.8*s); } ctx.fill(); } }
+
+// ---- 3) Einzelne Felder als Sprite: Hügel und Felsen (fest), Gebäude (reihum aufgefrischt) ----
+const _tiles=new Map(); let _tFrame=0,_tBudget=0,_tTime=0,_tOn=false;
+const _DIRECT=/^(arch|garden|statue|aqueduct|reservoir)$/;                          // haben eigene Sprites bzw. liegen in zwei Ebenen
+function tilesBegin(nBld){ _tFrame++; _tTime=0; const s=cam.scale; _tOn=s<0.7?nBld>6:s<1.4&&nBld>45;
+  _tBudget=QUALITY.eco?3:s<0.7?Math.min(10,Math.max(2,Math.ceil(nBld/20))):Math.min(14,Math.ceil(nBld/5));
+  if(_tFrame%600===0) for(const [k,o] of _tiles) if(_tFrame-o.used>600){ o.c.width=o.c.height=0; _tiles.delete(k); } }
+function _tile(id,x,y,box,sig,live,fn){
+  const s=cam.scale, lv=_level([0.5,0.75,1.1,1.6,2.2,2.8],s*DPR), k=id+x+','+y; let o=_tiles.get(k); const w=worldOf(x,y);
+  const must=!o||o.sig!==sig, want=must||o.lv!==lv||(live&&_tFrame-o.at>=o.next);
+  if(must||(want&&_tBudget>0)){ const t0=performance.now(); if(!must) _tBudget--;
+    if(!o){ o={c:document.createElement('canvas')}; _tiles.set(k,o); } const W=Math.ceil((box[2]-box[0])*lv), H=Math.ceil((box[3]-box[1])*lv); if(o.c.width!==W||o.c.height!==H){ o.c.width=W; o.c.height=H; }
+    _bake(o.c,lv,w.wx+box[0],w.wy+box[1],fn); o.lv=lv; o.sig=sig; o.at=_tFrame; o.next=7+((x*7+y*13)%6); o.box=box;
+    if(!must){ _tTime+=performance.now()-t0; if(_tTime>3) _tBudget=0; } }                     // höchstens rund 3 ms je Bild fürs Auffrischen
+  o.used=_tFrame; ctx.drawImage(o.c,cam.x+(w.wx+o.box[0])*s,cam.y+(w.wy+o.box[1])*s,o.c.width/o.lv*s,o.c.height/o.lv*s); }
+const _ROCKBOX=[-34,-24,34,44], _HILLBOX=[-36,-44,36,40];
+function drawRocksCached(x,y){ if(cam.scale>1.4) return drawRocksAt(x,y); _tile('r',x,y,_ROCKBOX,grid[y][x].terr,false,()=>drawRocksAt(x,y)); }
+function drawObjectsCached(x,y){ const c=grid[y][x], t=c.type;
+  if(!_tOn||SILH||_DIRECT.test(t)) return drawObjects(x,y);
+  const f=(BUILD[t]&&BUILD[t].foot)||[1,1], n=(a,b)=>inBounds(a,b)?grid[b][a].type:'', nb=t==='wall'||t==='tower'||t==='gate'?n(x-1,y)+n(x+1,y)+n(x,y-1)+n(x,y+1):'';
+  _tile('b',x,y,[-(f[1]*TW/2)-26,t==='column'||f[0]>2?-150:-112,f[0]*TW/2+34,(f[0]+f[1])*TH/2+16],t+(c.lvl|0)+(c.staffed?1:0)+(c.face||'')+(c.flowing?1:0)+(c.fireRisk?1:0)+(c.collapseRisk?1:0)+(c.plagueRisk?1:0)+nb,true,()=>drawObjects(x,y)); }

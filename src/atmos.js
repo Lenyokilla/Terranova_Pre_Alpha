@@ -243,7 +243,7 @@ function _opBox(op){
   return {x0:x0-6*s,y0:y0-22*s,x1:x1+6*s,y1:y1+4*s};
 }
 function drawLightMap(w,h,amb){
-  const K=QUALITY.eco?0.6:1;                                  // Auflösung der Lichtkarte (CSS-Pixel × K; sparsam: gröber)
+  const far=QUALITY.eco||cam.scale<0.45, K=far?0.6:1;                                  // Auflösung der Lichtkarte (CSS-Pixel × K; sparsam: gröber)
   const W=Math.ceil(w*K), H=Math.ceil(h*K);
   if(!_LM){ _LM=document.createElement('canvas'); _SC=document.createElement('canvas'); }
   if(_LM.width!==W||_LM.height!==H){ _LM.width=_SC.width=W; _LM.height=_SC.height=H; }
@@ -271,7 +271,7 @@ function drawLightMap(w,h,amb){
     if(op.t==='L'){ glowAt(op); lights.push(op); continue; }
     const bb=_opBox(op);
     const fires=lights.filter(L=>L.k==='fire'&&hit(bb,L.box));
-    if(!fires.length || QUALITY.eco){                          // kein Feuer in der Nähe (oder Sparmodus): grober Umriss reicht
+    if(!fires.length || far){                          // kein Feuer in der Nähe (oder Sparmodus): grober Umriss reicht
       if(!lights.some(L=>hit(bb,L.box))) continue;
       g.globalCompositeOperation='source-over'; g.globalAlpha=1; g.fillStyle=amb; g.beginPath();
       if(op.kind==='tree'){ const k=op.s; g.ellipse(op.x,op.y-20*k,12*k,12*k,0,0,7); } else for(const o of op.boxes) _occPoly(g,o);

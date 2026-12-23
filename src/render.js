@@ -724,7 +724,10 @@ function render(){
   const ground=[];
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ if(onScreen(x,y)) ground.push({d:x+y,x,y}); }
   ground.sort((a,b)=>a.d-b.d);
+  const decoOn=DecoLayer.draw();            // weit weg: aller Bodenschmuck liegt fertig in einer Fläche
+  if(decoOn) waterFar(ground.filter(g=>grid[g.y][g.x].terr==='water'));
   for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
+    if(decoOn){ if(c.terr==='water'){ if(c.school){ const p=project(g.x+0.5,g.y+0.5); drawFishSchool(p.x,p.y); } } else if(_isRoadLike(g.x,g.y)&&!(td.elev>0)) drawGround(g.x,g.y); continue; }
     if(c.terr==='water'){
       if(!groundTexOn){ waterDiamond(g.x,g.y,1.04,'#3f7d9c'); waterBlob(g.x,g.y,1.14,'#3f7d9c'); }   // ohne Textur: alte Rauten
       const t=project(g.x,g.y),b=project(g.x+1,g.y+1); waterDeco({cx:(t.x+b.x)/2,cy:(t.y+b.y)/2,gx:g.x,gy:g.y});
@@ -736,7 +739,7 @@ function render(){
   if(cam.scale>1.5 && !QUALITY.eco){ const a=Math.min(1,(cam.scale-1.5)/0.6);
     for(const g of ground){ const c=grid[g.y][g.x]; if(c.type==='empty'&&(c.terr==='grass'||c.terr==='meadow'||c.terr==='forest'||c.terr==='field')) groundDetail(g.x,g.y,c.terr,a); } }
   // Schilf an den Ufern (nur an flachem Boden gezeichnet -> an allen Ufern sichtbar)
-  for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
+  if(!decoOn) for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
     if(c.type==='empty'&&c.terr!=='water'&&c.terr!=='mountain'&&!(td.elev>0)) shoreReeds(g.x,g.y); }
   // Bau-Vorschau über dem Boden
   for(let pi=0;pi<previewCells.length;pi++){ const c=previewCells[pi]; if(!onScreen(c.x,c.y))continue;
@@ -806,6 +809,7 @@ function render(){
       }
     } }
   items.sort((a,b)=>a.d-b.d);
+  { let n=0; for(const o of items) if(o.k==='bld') n++; tilesBegin(n); }
   for(const o of items){
     if(o.k==='mtn')       drawMountain(o.x,o.y);
     else if(o.k==='hill') drawGround(o.x,o.y);
@@ -814,8 +818,8 @@ function render(){
     else if(o.k==='gateBack') drawGateBack(o.x,o.y,((TERR[grid[o.y][o.x].terr]||TERR.grass).elev||0)*STEP);
     else if(o.k==='archBack') drawArchBack(o.ax,o.ay,0,o.dir);
     else if(o.k==='tree'){ drawTreesAt(o.x,o.y); collectTreeOcc(o.x,o.y); }
-    else if(o.k==='rock') drawRocksAt(o.x,o.y);
-    else if(o.k==='bld'){ drawObjects(o.x,o.y); const bt=grid[o.y][o.x]; if(bt.burning>0||bt.charred>0) drawBurning(o.x,o.y); if(GODSTATE.fest&&bt.type.indexOf('temple_')===0) drawFestival(o.x,o.y); if(bt.sick>0){ drawPlague(o.x,o.y); _sickTiles.push([o.x,o.y]); } if(bt.collapseRisk&&!(bt.burning>0)) drawDecay(o.x,o.y); collectLights(o.x,o.y); }
+    else if(o.k==='rock') drawRocksCached(o.x,o.y);
+    else if(o.k==='bld'){ drawObjectsCached(o.x,o.y); const bt=grid[o.y][o.x]; if(bt.burning>0||bt.charred>0) drawBurning(o.x,o.y); if(GODSTATE.fest&&bt.type.indexOf('temple_')===0) drawFestival(o.x,o.y); if(bt.sick>0){ drawPlague(o.x,o.y); _sickTiles.push([o.x,o.y]); } if(bt.collapseRisk&&!(bt.burning>0)) drawDecay(o.x,o.y); collectLights(o.x,o.y); }
     else if(o.k==='sheep')drawSheepOne(o.s);
     else if(o.k==='barge')drawBargeOne(o.b);
     else if(o.k==='brazier')drawBrazier(o.b);

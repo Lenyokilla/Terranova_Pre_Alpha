@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.40.0 Tempo: Landschaftsschmuck, Felsen und Gebäude werden zwischengespeichert, Wasser aus der Ferne gebündelt gezeichnet (layers.js) – deutlich mehr Bilder/s beim Herauszoomen
 //  0.39.0 Leistungsanzeige oben links: Bilder pro Sekunde und Rechenzeit je Bild (Tippen auf den Titel blendet sie aus/ein)
 //  0.38.0 Theater: heller Travertin statt Gelb, Säulengang über den Rängen und Bühnenhaus mit roten Ziegeldächern
 //  0.37.0 Aquädukt neu: schmale zweigeschossige Arkade mit offenen Bögen, Quadern, Keilsteinen und Wasserrinne; quer über Straßen baubar (und Straßen darunter hindurch); Reservoir neu: Klärbecken, rundes Wasserschloss, drehendes Schöpfrad
@@ -67,7 +68,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.39.0';
+const GAME_VERSION='0.40.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
