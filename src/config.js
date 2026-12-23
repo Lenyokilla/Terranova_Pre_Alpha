@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.43.0 Schmalere Straßen (60 % der Feldbreite) mit Bordstein, sandigem Rand und Pfaden zu den Gebäuden; Brücken passend schmaler
 //  0.42.0 Bauen mit Vorschau (place.js): Gebäude erscheint halb durchsichtig auf der Karte, ziehen oder Feld antippen, grün/gelb/rot mit Grund, Reichweite und versorgte Häuser, Haken baut und springt zum nächsten freien Platz, Rückgängig mit voller Erstattung
 //  0.41.0 Tempo auf allen Zoomstufen: Landschaft auch im mittleren Zoom zwischengespeichert, Grashalme/Blüten erst ab Zoom 1,9 und gebündelt, große Städte auch aus der Nähe mit Gebäude-Sprites
 //  0.40.0 Tempo: Landschaftsschmuck, Felsen und Gebäude werden zwischengespeichert, Wasser aus der Ferne gebündelt gezeichnet (layers.js) – deutlich mehr Bilder/s beim Herauszoomen
@@ -70,7 +71,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.42.0';
+const GAME_VERSION='0.43.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;

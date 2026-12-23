@@ -222,7 +222,7 @@ function drawPuddle(x,y){
   if(ENV.wet<0.06) return;
   const h=((x*73856093)^(y*19349663))>>>0; if(h%3) return;
   const s=cam.scale, p=project(x+0.5,y+0.5), a=Math.min(1,ENV.wet*1.4);
-  const ox=((h>>3)%9-4)*1.2*s, oy=((h>>7)%5-2)*0.8*s, rw=(5+(h>>11)%5)*s*(0.5+0.5*a), rh=rw*0.42;
+  const ox=((h>>3)%9-4)*0.7*s, oy=((h>>7)%5-2)*0.5*s, rw=(4+(h>>11)%4)*s*(0.5+0.5*a), rh=rw*0.42;
   const sky = ENV.daylight>0.4 ? '170,188,206' : '70,82,110';
   const g=ctx.createLinearGradient(p.x+ox-rw,p.y+oy-rh,p.x+ox+rw,p.y+oy+rh);
   g.addColorStop(0,'rgba('+sky+','+(0.75*a).toFixed(3)+')'); g.addColorStop(1,'rgba(90,104,120,'+(0.65*a).toFixed(3)+')');

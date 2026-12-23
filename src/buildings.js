@@ -2228,7 +2228,7 @@ function drawRoadblock(gx, gy, baseLift) {
   const s = cam.scale;
   const c = isoCorners(gx, gy, baseLift, 0);
   const ctr = { x: c.bx, y: c.by };
-  const L = lerp(c.W, ctr, 0.20), R = lerp(c.E, ctr, 0.20);
+  const L = lerp(c.W, ctr, 0.38), R = lerp(c.E, ctr, 0.38);
   const postH = 12 * s;
   const Lt = { x: L.x, y: L.y - postH }, Rt = { x: R.x, y: R.y - postH };
   // Schatten der Pfosten

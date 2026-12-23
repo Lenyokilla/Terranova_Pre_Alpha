@@ -4,66 +4,81 @@
 // Vorgerenderte Kachel-Sprites je Nachbar-Maske (wo grenzt Straße an?) und Steinmuster-Variante:
 // unregelmäßige Basaltplatten mit Licht-/Schattenkante, Fahrspuren in Laufrichtung, Bordsteine NUR an
 // Außenkanten (Straßen verschmelzen nahtlos), Gras in den Randfugen, Schnee im Winter.
+const ROAD_M=0.2;            // freier Streifen links und rechts der Straße (Feldbreiten): Straße = 60 % des Feldes
 const RoadSprites=(function(){
   let RS=3; const PAD=4, W=TW+PAD*2, H=TH+PAD*2, cache=new Map();
   function rnd(seed){ let v=(seed*7919+1013)%2147483647; if(v<=0)v+=2147483646; return ()=>{ v=(v*16807)%2147483647; return v/2147483647; }; }
   // Diamant-Ecken im Sprite (Welt-px): oben, rechts, unten, links
   const T={x:W/2,y:PAD}, R={x:W/2+TW/2,y:PAD+TH/2}, B={x:W/2,y:PAD+TH}, L={x:W/2-TW/2,y:PAD+TH/2};
   const P=(u,v)=>{ const a=lerp(T,R,u), b=lerp(L,B,u); return lerp(a,b,v); };   // u: entlang +x, v: entlang +y
+  // Maske: 1=NO(y-1) 2=SO(x+1) 4=SW(y+1) 8=NW(x-1); 16/32/64/128 = Ecke N/O/S/W ausgefüllt (breite Straßen, Plätze)
   function build(mask,variant,snow){
-    const c=document.createElement('canvas'); c.width=W*RS; c.height=H*RS; const g=c.getContext('2d'); g.scale(RS,RS);
-    const r=rnd(variant*101+mask*7+3);
+    const c=document.createElement('canvas'); c.width=W*RS; c.height=H*RS; const g=c.getContext('2d'); g.scale(RS,RS); g.lineJoin='round';
+    const r=rnd(variant*101+(mask&15)*7+3), M=ROAD_M, D=[0,M,1-M,1];
+    const fill=[[mask&16,mask&1,mask&32],[mask&8,1,mask&2],[mask&128,mask&4,mask&64]], on=(a,b)=>a>=0&&b>=0&&a<3&&b<3&&!!fill[b][a];   // fill[v][u]
     const poly=(pts)=>{ g.beginPath(); g.moveTo(pts[0].x,pts[0].y); for(let i=1;i<pts.length;i++) g.lineTo(pts[i].x,pts[i].y); g.closePath(); };
+    const line=(p,q)=>{ g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(q.x,q.y); g.stroke(); };
+    // freie Außenkanten [Anfang, Ende, nach innen (du,dv)]
+    const edges=[]; for(let b=0;b<3;b++)for(let a=0;a<3;a++){ if(!on(a,b)) continue; const u0=D[a],u1=D[a+1],v0=D[b],v1=D[b+1];
+      if(b>0&&!on(a,b-1)) edges.push([[u0,v0],[u1,v0],[0,1]]); if(b<2&&!on(a,b+1)) edges.push([[u0,v1],[u1,v1],[0,-1]]);
+      if(a>0&&!on(a-1,b)) edges.push([[u0,v0],[u0,v1],[1,0]]); if(a<2&&!on(a+1,b)) edges.push([[u1,v0],[u1,v1],[-1,0]]); }
+    // ausgetretener, sandiger Rand
+    for(const [w,al] of [[6.5,.16],[4.2,.24],[2.4,.34]]){ g.strokeStyle='rgba(150,124,82,'+al+')'; g.lineWidth=w; for(const [A,C] of edges) line(P(...A),P(...C)); }
     // Fugen-/Kiesbett
-    g.fillStyle='#7d7262'; poly([T,R,B,L]); g.fill();
-    // Platten: 4×4 verzerrtes Raster, jeder Stein leicht eingerückt -> sichtbare Fugen
-    const n=4, node=[];
-    for(let j=0;j<=n;j++){ node[j]=[]; for(let i=0;i<=n;i++){ let u=i/n, v=j/n;
-      if(i>0&&i<n) u+=(r()-0.5)*0.11; if(j>0&&j<n) v+=(r()-0.5)*0.11; node[j][i]=[u,v]; } }
+    g.fillStyle=g.strokeStyle='#7d7262'; g.lineWidth=0.3; for(let b=0;b<3;b++)for(let a=0;a<3;a++) if(on(a,b)){ poly([P(D[a],D[b]),P(D[a+1],D[b]),P(D[a+1],D[b+1]),P(D[a],D[b+1])]); g.fill(); g.stroke(); }
+    // Platten: 5×5-Raster, dessen Linien auf den Straßenrändern liegen; innen verzerrt, jeder Stein eingerückt -> sichtbare Fugen
+    const n=5, w3=(1-2*M)/3, N=[0,M,M+w3,M+2*w3,1-M,1], reg=[0,1,1,1,2], node=[];
+    for(let j=0;j<=n;j++){ node[j]=[]; for(let i=0;i<=n;i++){ let u=N[i], v=N[j]; if(i===2||i===3) u+=(r()-0.5)*0.075; if(j===2||j===3) v+=(r()-0.5)*0.075; node[j][i]=[u,v]; } }
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-      const q=[node[j][i],node[j][i+1],node[j+1][i+1],node[j+1][i]].map(([u,v])=>P(u,v));
+      const q=[node[j][i],node[j][i+1],node[j+1][i+1],node[j+1][i]].map(([u,v])=>P(u,v)), t=0.80+r()*0.32, warm=r()<0.3, wear=r(), wx=r(), wy=r();
+      if(!on(reg[i],reg[j])) continue;
       const cx=(q[0].x+q[1].x+q[2].x+q[3].x)/4, cy=(q[0].y+q[1].y+q[2].y+q[3].y)/4;
       const ins=q.map(p=>({x:cx+(p.x-cx)*0.86, y:cy+(p.y-cy)*0.82}));
-      const t=0.80+r()*0.32, warm=r()<0.3;
       const base=[(warm?150:138)*t,(warm?138:134)*t,(warm?118:122)*t];
       g.fillStyle='rgb('+(base[0]|0)+','+(base[1]|0)+','+(base[2]|0)+')'; poly(ins); g.fill();
-      g.strokeStyle='rgba(255,250,235,.28)'; g.lineWidth=0.7;                         // Lichtkante oben links
+      g.strokeStyle='rgba(255,250,235,.28)'; g.lineWidth=0.55;                        // Lichtkante oben links
       g.beginPath(); g.moveTo(ins[3].x,ins[3].y); g.lineTo(ins[0].x,ins[0].y); g.lineTo(ins[1].x,ins[1].y); g.stroke();
       g.strokeStyle='rgba(30,24,16,.38)';                                              // Schattenkante unten rechts
       g.beginPath(); g.moveTo(ins[1].x,ins[1].y); g.lineTo(ins[2].x,ins[2].y); g.lineTo(ins[3].x,ins[3].y); g.stroke();
-      if(r()<0.35){ g.fillStyle='rgba(40,32,22,.18)'; g.beginPath(); g.ellipse(cx+(r()-0.5)*3,cy+(r()-0.5)*1.5,1.6,0.8,0,0,7); g.fill(); }   // Fleck/Abnutzung
+      if(wear<0.35){ g.fillStyle='rgba(40,32,22,.18)'; g.beginPath(); g.ellipse(cx+(wx-0.5)*2.4,cy+(wy-0.5)*1.2,1.3,0.65,0,0,7); g.fill(); }   // Fleck/Abnutzung
     }
     // Fahrspuren in Laufrichtung (Wagenrillen)
-    const ax=(mask&2)||(mask&8), ay=(mask&1)||(mask&4);
-    g.strokeStyle='rgba(40,32,22,.16)'; g.lineWidth=1.1;
-    if(ax||(!ax&&!ay)) for(const v of [0.38,0.62]){ const a=P(0,v), b=P(1,v); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); }
-    if(ay) for(const u of [0.38,0.62]){ const a=P(u,0), b=P(u,1); g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke(); }
-    // Bordsteine + Gras an Kanten ohne Nachbarstraße. Bits: 1=NO(y-1) 2=SO(x+1) 4=SW(y+1) 8=NW(x-1)
-    const edges=[[1,T,R],[2,R,B],[4,B,L],[8,L,T]];
-    for(const [bit,A,C] of edges){ if(mask&bit) continue;
-      const m={x:(T.x+B.x)/2,y:(T.y+B.y)/2}, inA=lerp(A,m,0.10), inC=lerp(C,m,0.10);
-      g.fillStyle='#b9ae96'; poly([A,C,inC,inA]); g.fill();                             // Bordstein-Band
-      g.strokeStyle='rgba(60,50,36,.45)'; g.lineWidth=0.6;
-      for(let k=1;k<6;k++){ const p=lerp(A,C,k/6), q=lerp(inA,inC,k/6); g.beginPath(); g.moveTo(p.x,p.y); g.lineTo(q.x,q.y); g.stroke(); }   // Stoßfugen
-      g.strokeStyle='rgba(255,250,235,.35)'; g.lineWidth=0.6; g.beginPath(); g.moveTo(inA.x,inA.y); g.lineTo(inC.x,inC.y); g.stroke();
-      g.strokeStyle='rgba(40,30,18,.40)'; g.lineWidth=0.9; g.beginPath(); g.moveTo(A.x,A.y); g.lineTo(C.x,C.y); g.stroke();   // Außenkante
-      for(let k=0;k<5;k++){ const p=lerp(A,C,0.1+r()*0.8);                             // Grasbüschel in der Randfuge
-        g.strokeStyle=r()<0.5?'rgba(84,116,48,.85)':'rgba(110,140,62,.85)'; g.lineWidth=0.6;
-        for(let t=0;t<3;t++){ g.beginPath(); g.moveTo(p.x+(t-1)*0.6,p.y); g.lineTo(p.x+(t-1)*1.0+(r()-0.5),p.y-1.6-r()*1.2); g.stroke(); } }
-    }
+    g.strokeStyle='rgba(40,32,22,.17)'; g.lineWidth=0.9; const ax=mask&10, ay=mask&5;
+    if(ax||!ay) for(const v of [0.41,0.59]) line(P(mask&8?0:M,v),P(mask&2?1:1-M,v));
+    if(ay) for(const u of [0.41,0.59]) line(P(u,mask&1?0:M),P(u,mask&4?1:1-M));
+    // Bordsteine und Gras an den freien Kanten
+    const K=0.045; for(const [A,C,[du,dv]] of edges){ const p=P(...A), q=P(...C), pi=P(A[0]+du*K,A[1]+dv*K), qi=P(C[0]+du*K,C[1]+dv*K), len=Math.abs(C[0]-A[0])+Math.abs(C[1]-A[1]), nS=Math.max(1,Math.round(len*7));
+      if(du<0||dv<0){ g.strokeStyle='rgba(58,46,28,.55)'; g.lineWidth=1.1; line({x:p.x,y:p.y+0.45},{x:q.x,y:q.y+0.45}); }       // vordere Kanten: kleine Stufe
+      g.fillStyle='#bdb29a'; poly([p,q,qi,pi]); g.fill();
+      g.strokeStyle='rgba(60,50,36,.45)'; g.lineWidth=0.45; for(let k=1;k<nS;k++) line(lerp(p,q,k/nS),lerp(pi,qi,k/nS));      // Stoßfugen
+      g.strokeStyle='rgba(255,250,235,.38)'; line(pi,qi); g.strokeStyle='rgba(40,30,18,.32)'; g.lineWidth=0.6; line(p,q);
+      for(let k=0;k<Math.round(len*7);k++){ const o=lerp(p,q,r()); o.y+=(du>0||dv>0?-0.2:0.9);                                  // Grasbüschel am Rand
+        g.strokeStyle=r()<0.5?'rgba(84,116,48,.85)':'rgba(110,140,62,.85)'; g.lineWidth=0.5;
+        for(let t=0;t<3;t++) line({x:o.x+(t-1)*0.6,y:o.y},{x:o.x+(t-1)*1.0+(r()-0.5),y:o.y-1.3-r()*1.1}); } }
     if(snow>0){ g.globalCompositeOperation='source-atop'; g.fillStyle='rgba(236,240,244,'+(0.55*snow/4).toFixed(2)+')'; poly([T,R,B,L]); g.fill();
       g.fillStyle='rgba(250,252,255,'+(0.5*snow/4).toFixed(2)+')'; for(let k=0;k<30;k++){ const p=P(r(),r()); g.beginPath(); g.ellipse(p.x,p.y,1.5+r()*2,0.8+r(),0,0,7); g.fill(); } }
     return c;
   }
   function get(mask,variant,snow){ const rs=spriteRS(), k=mask+'|'+variant+'|'+snow+'@'+rs; let c=cache.get(k);
-    if(!c){ if(cache.size>(rs>3?48:200)) cache.clear(); RS=rs; c=build(mask,variant,snow); cache.set(k,c); } return c; }
+    if(c){ cache.delete(k); cache.set(k,c); return c; }
+    while(cache.size>=(rs>6?40:rs>3?80:240)) cache.delete(cache.keys().next().value);          // am längsten nicht benutzte zuerst
+    RS=rs; c=build(mask,variant,snow); cache.set(k,c); return c; }
   return {get, W, H, PAD};
 })();
 function roadNbr(x,y){ if(!inBounds(x,y))return false; const t=grid[y][x].type; return t==='road'||t==='roadblock'||t==='gate'; }
+// Gebäude, zu dem ein Pfad führen soll (bei großen Bauten nur jedes zweite Feld)
+function doorAt(x,y){ if(!inBounds(x,y)) return false; const t=grid[y][x].type, d=BUILD[t]; if(t==='empty'||t==='ruin'||t==='arch'||t==='wall'||t==='tower'||t==='aqueduct'||t==='garden'||!d||d.util) return false; return !(d.foot||t==='warehouse')||(x+y)%2===0; }
 function drawRoad(x,y,g){
   const s=cam.scale;
-  const mask=(roadNbr(x,y-1)?1:0)|(roadNbr(x+1,y)?2:0)|(roadNbr(x,y+1)?4:0)|(roadNbr(x-1,y)?8:0);
+  const n=roadNbr(x,y-1), e=roadNbr(x+1,y), so=roadNbr(x,y+1), w=roadNbr(x-1,y);
+  const mask=(n?1:0)|(e?2:0)|(so?4:0)|(w?8:0)|(n&&w&&roadNbr(x-1,y-1)?16:0)|(n&&e&&roadNbr(x+1,y-1)?32:0)|(so&&e&&roadNbr(x+1,y+1)?64:0)|(so&&w&&roadNbr(x-1,y+1)?128:0);
   const win=(typeof winterAmount==='function')?winterAmount(tickCount):0;
+  // Trampelpfade zu angrenzenden Gebäuden (überbrücken den Grasstreifen)
+  if(!SILH&&s>0.35){ const P=(u,v)=>({x:g.tt.x+((u-v)*TW/2)*s,y:g.tt.y+((u+v)*TH/2)*s}), a=0.39, b=0.61, m=ROAD_M+0.02; let any=false; ctx.beginPath();
+    const stub=(p,q,c,d)=>{ any=true; [p,q,c,d].forEach((o,i)=>i?ctx.lineTo(o.x,o.y):ctx.moveTo(o.x,o.y)); ctx.closePath(); };
+    if(!n&&doorAt(x,y-1)) stub(P(a-0.03,-0.1),P(b+0.03,-0.1),P(b,m),P(a,m)); if(!e&&doorAt(x+1,y)) stub(P(1.1,a-0.03),P(1.1,b+0.03),P(1-m,b),P(1-m,a));
+    if(!so&&doorAt(x,y+1)) stub(P(a-0.03,1.1),P(b+0.03,1.1),P(b,1-m),P(a,1-m)); if(!w&&doorAt(x-1,y)) stub(P(-0.1,a-0.03),P(-0.1,b+0.03),P(m,b),P(m,a));
+    if(any){ ctx.fillStyle=ctx.strokeStyle=win>0?seasonMix('#b9a274','#e2e7ee',0.6*win):'#b9a274'; ctx.lineJoin='round'; ctx.lineWidth=1.6*s; ctx.globalAlpha=0.85; ctx.stroke(); ctx.fill(); ctx.globalAlpha=1; ctx.lineJoin='miter'; } }
   const sp=RoadSprites.get(mask,((x*7+y*13)%4+4)%4,Math.round(win*4));
   ctx.drawImage(sp, g.tt.x-(RoadSprites.W/2)*s, g.tt.y-RoadSprites.PAD*s, RoadSprites.W*s, RoadSprites.H*s);
   if(ENV.wet>0.06) drawPuddle(x,y);
@@ -86,6 +101,9 @@ function drawParapet(p1,p2,s){
 }
 function drawBridge(x,y,wg){
   const s=cam.scale, lift=6*s;
+  { const bx=bridgeNbr(x-1,y)||bridgeNbr(x+1,y), by=bridgeNbr(x,y-1)||bridgeNbr(x,y+1), m=ROAD_M-0.05, {tt,rt,bt,lt}=wg;    // Deck etwas breiter als die Straße
+    if(bx&&!by) wg={...wg,tt:lerp(tt,lt,m),lt:lerp(lt,tt,m),rt:lerp(rt,bt,m),bt:lerp(bt,rt,m)};
+    else if(by&&!bx) wg={...wg,tt:lerp(tt,rt,m),rt:lerp(rt,tt,m),lt:lerp(lt,bt,m),bt:lerp(bt,lt,m)}; }
   const T={x:wg.tt.x,y:wg.tt.y-lift},R={x:wg.rt.x,y:wg.rt.y-lift},
         B={x:wg.bt.x,y:wg.bt.y-lift},L={x:wg.lt.x,y:wg.lt.y-lift};
   // weicher Schatten auf dem Wasser unter dem Deck
@@ -286,15 +304,12 @@ function drawGround(x,y){
     drawBridge(x,y,g);
     return;
   }
-  let topCol = roadLike ? '#b9ad95' : td.top[0];
-  if(!roadLike) topCol = seasonGroundCol(topCol, c.terr);  // Jahreszeit einfärben
-  else { const win=(typeof winterAmount==='function')?winterAmount(tickCount):0;
-         if(win>0) topCol=seasonMix(topCol,'#e2e7ee',0.55*win); }  // Schnee auch auf Straßen
+  let topCol = seasonGroundCol(td.top[0], c.terr);         // Jahreszeit einfärben (auch unter der schmalen Straße)
   const sL = td.side? td.side[1] : shade(topCol,-0.10);   // SW (links) heller
   const sR = td.side? td.side[0] : shade(topCol,-0.26);   // SE (rechts) dunkler
-  const seam = roadLike ? null : topCol;                  // gleiche Farbe -> Kacheln verschmelzen zur Fläche
+  const seam = topCol;                                    // gleiche Farbe -> Kacheln verschmelzen zur Fläche
   let g;
-  if(groundTexOn && !roadLike && e===0){                    // Textur liegt schon: nur Geometrie für die Deko
+  if((groundTexOn||(SILH&&roadLike)) && e===0){                    // Textur liegt schon: nur Geometrie für die Deko
     const t=project(x,y),r=project(x+1,y),b=project(x+1,y+1),l=project(x,y+1);
     g={tt:t,rt:r,bt:b,lt:l, cx:(t.x+b.x)/2, cy:(t.y+b.y)/2, topY:t.y, lift:0};
   } else g=terrainBlock(x,y,e,topCol,sL,sR,seam);
