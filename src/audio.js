@@ -4,14 +4,7 @@ let _rainG=null, _waterG=null, _rainCur=0, _waterCur=0, _crowdG=null, _cheerG=nu
 let _amb={t:0, water:0, scanT:0, work:0, market:0, arena:0, fire:0, green:0, ham:0, chirp:0, cricket:0, crack:0};
 let _silent=null, _unlocked=false, _noiseBuf=null;
 // --- Hintergrundmusik (synthetisch) ---
-let _musGain=null, _musicOn=false, _musTimer=null, _musStep=0, _musNext=0;
-const _BEAT=0.75;                                   // ~80 BPM
-const _CHORDS=[                                     // ruhige a-moll-Folge: Am – F – C – G (Hz)
-  [110.00,220.00,261.63,329.63],
-  [ 87.31,174.61,220.00,261.63],
-  [130.81,261.63,329.63,392.00],
-  [ 98.00,196.00,246.94,293.66]
-];
+let _musGain=null, _musicOn=false, _musTimer=null,  _musNext=0;
 
 /* Ton auf dem iPhone braucht drei Dinge:
    1. Start in einer "echten" Geste: Loslassen oder Klick zählt, bloßes Berühren (pointerdown) nicht.
@@ -122,38 +115,16 @@ function sfxFanfare(){ audioInit(); [523,659,784,1047].forEach((f,i)=>setTimeout
 function sfxClick(){ audioInit(); _tone(620,0.07,'sine',0.16,520); }
 function sfxBuild(){ audioInit(); _tone(150,0.13,'square',0.16,90); _tone(440,0.10,'triangle',0.10,300); }
 
-// ---- Hintergrundmusik (synthetische Endlosschleife, keine Asset-Dateien) ----
-function _pad(freq,when,dur){                         // weicher, langer Akkordklang
-  if(!_ac||!_musGain)return; const o=_ac.createOscillator(), g=_ac.createGain();
-  o.type='triangle'; o.frequency.value=freq;
-  g.gain.setValueAtTime(0.0001,when);
-  g.gain.exponentialRampToValueAtTime(0.09,when+0.6);
-  g.gain.setValueAtTime(0.09,Math.max(when+0.61,when+dur-0.8));
-  g.gain.exponentialRampToValueAtTime(0.0001,when+dur);
-  o.connect(g); g.connect(_musGain); o.start(when); o.stop(when+dur+0.05);
-}
-function _pluck(freq,when){                            // sanftes Arpeggio
-  if(!_ac||!_musGain)return; const o=_ac.createOscillator(), g=_ac.createGain();
-  o.type='triangle'; o.frequency.value=freq;
-  g.gain.setValueAtTime(0.0001,when);
-  g.gain.exponentialRampToValueAtTime(0.17,when+0.015);
-  g.gain.exponentialRampToValueAtTime(0.0001,when+0.9);
-  o.connect(g); g.connect(_musGain); o.start(when); o.stop(when+0.95);
-}
-function _musStepPlay(step,when){
-  const ch=_CHORDS[Math.floor(step/4)%_CHORDS.length], beat=step%4;
-  if(beat===0) for(const f of ch) _pad(f,when,_BEAT*4);          // Pad-Akkord über 4 Schläge
-  _pluck(ch[(beat+1)%ch.length]*2, when);                        // Melodie eine Oktave höher
-}
+// ---- Hintergrundmusik: Ablaufsteuerung (Klänge und Noten in music.js) ----
 function _musSched(){                                  // Vorausplanung (Lookahead-Scheduler)
   if(!_ac||!_musicOn||_ac.state!=='running')return;
   if(_musNext<_ac.currentTime-1) _musNext=_ac.currentTime+0.08;  // nach Pause/Hintergrund neu ausrichten
-  const ahead=_ac.currentTime+0.30;
-  while(_musNext<ahead){ _musStepPlay(_musStep,_musNext); _musStep++; _musNext+=_BEAT; }
+  const ahead=_ac.currentTime+0.40;
+  while(_musNext<ahead){ _musNext+=_musBarPlay(_musNext); }
 }
 function startMusic(){
   if(!_ac||_musicOn)return;
-  _musFade(0.9); _musicOn=true; _musStep=0; _musNext=_ac.currentTime+0.08;
+  _musFade(0.9); _musicOn=true; _musBar=0; _musNext=_ac.currentTime+0.08;
   _musSched(); _musTimer=setInterval(_musSched,120);
 }
 function _musFade(v){ if(_ac&&_musGain) _musGain.gain.setTargetAtTime(v,_ac.currentTime,0.08); }   // blendet auch schon geplante Töne weg

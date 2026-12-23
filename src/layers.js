@@ -44,7 +44,7 @@ function chunksDraw(){ const s=cam.scale; if(!groundTexOn||s<=0.75||s>DECO_MAX) 
 // ---- 2) Wasser aus der Ferne: wenige, gebündelte Zeichenbefehle statt rund zwölf je Feld ----
 function waterFar(list){ const s=cam.scale, mid=s>0.6, nF=mid?4:2, day=ENV.daylight, B=[[],[],[]], foam=[], glint=[];
   for(const {x:gx,y:gy} of list){ const p=project(gx+0.5,gy+0.5), h=((gx*73856093)^(gy*19349663))>>>0;
-    { const ph=(animT*(0.12+0.18*ENV.wind)+(h%16)/16)%1; B[Math.min(2,Math.floor(Math.sin(ph*Math.PI)*3))].push(p.x+(ph-0.5)*22*s,p.y+(((h>>2)%9)-4)*1.4*s); }
+    { const ph=(animT*(0.12+0.18*ENV.wind)+(h%16)/16)%1; B[Math.max(0,Math.min(2,Math.floor(Math.sin(ph*Math.PI)*3)))].push(p.x+(ph-0.5)*22*s,p.y+(((h>>2)%9)-4)*1.4*s); }
     if(h%3===0){ const v=Math.sin(animT*1.7+(h&1023)); if(v>0.93) glint.push(p.x+((h%23)-11)*1.1*s,p.y+(((h>>4)%11)-5)*0.9*s,(v-0.93)/0.07); }
     for(let k=0;k<4;k++){ const dx=[0,1,0,-1][k], dy=[-1,0,1,0][k], r=grid[gy+dy], t=r&&r[gx+dx]; if(!t||t.terr==='water') continue;
       for(let i=0;i<nF;i++){ const u=(i+0.5)/nF-0.5+((h>>(i+k))%5-2)*0.05, q=0.5-(0.08+0.05*Math.sin((animT*0.5+i*0.4+k*0.31+(h%13)/13)*6.283)), f=project(gx+0.5+(dx?dx*q:u),gy+0.5+(dy?dy*q:u)); foam.push(f.x,f.y); } } }

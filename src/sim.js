@@ -496,7 +496,7 @@ function _viewSig(){
 }
 function loop(now){
   const _t0=performance.now();
-  const rawdt=Math.min((now-lastFrame)/1000,0.05); lastFrame=now;
+  const rawdt=Math.max(0,Math.min((now-lastFrame)/1000,0.05)); lastFrame=now;
   const k=speed>0?speed:0;                 // Pause friert ein, Zeitraffer beschleunigt
   const adt=rawdt*k;
   animT+=adt; updateClouds(adt); if(typeof updateDay==='function') updateDay(adt); updateAllWildlife(adt);
