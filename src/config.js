@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.38.0 Theater: heller Travertin statt Gelb, Säulengang über den Rängen und Bühnenhaus mit roten Ziegeldächern
 //  0.37.0 Aquädukt neu: schmale zweigeschossige Arkade mit offenen Bögen, Quadern, Keilsteinen und Wasserrinne; quer über Straßen baubar (und Straßen darunter hindurch); Reservoir neu: Klärbecken, rundes Wasserschloss, drehendes Schöpfrad
 //  0.36.0 Ziergärten und Skulpturen neu (gardens.js): Buchsbaumhecken, Kieswege, Beete, fünf Gartenarten (Brunnen, Zypressen, Weinlaube, Rosen mit Herme, Ölbaum), Rundtempel; modellierte Marmor- und Bronzefiguren, Marmorplatz, Inschriften; als Sprites zwischengespeichert
 //  0.35.0 Befestigung nach römischem Vorbild: schmale Mauern, die sich verbinden; schlanke Türme sitzen in der Mauer und lassen sich darauf setzen; Stadttore mit zwei Flankentürmen und echter Durchfahrt, baubar auf Straßen und Mauern; Träger und Dienstläufer gehen jetzt durch Tore
@@ -65,7 +66,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.37.0';
+const GAME_VERSION='0.38.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -319,7 +320,7 @@ ORDER.splice(ORDER.indexOf('raze'), 0, ...Object.keys(HEALTH));
 //  eine Zeile ergänzen — Menü, Arbeitskräfte, Reihenfolge folgen automatisch.
 // ============================================================
 const CULTURE = {
-  theater:      { label:'Theater',      glyph:'🎭', foot:[2,2], h:30, tiers:2, stage:true,  roof:'#caa24a', accent:'#f0dca0', cost:90,  up:3, every:14, jobs:3, life:30 },
+  theater:      { label:'Theater',      glyph:'🎭', foot:[2,2], h:30, tiers:2, stage:true,  roof:'#ddd2bb', accent:'#efe7d6', trim:'#a8452f', cost:90,  up:3, every:14, jobs:3, life:30 },
   amphitheater: { label:'Amphitheater', glyph:'🏟️', foot:[3,2], h:38, tiers:3, stage:false, arches:true, arcLevels:2, roof:'#d9c49b', accent:'#caa24a', trim:'#b23a2c', cost:170, up:4, every:13, jobs:4, life:42 },
   colosseum:    { label:'Kolosseum',    glyph:'🎪', foot:[4,4], h:52, tiers:5, stage:false, arcade2:true, arches:true, arcLevels:3, attic:true, velarium:true, roof:'#e7e2d6', accent:'#c9a24a', trim:'#b23a2c', cost:300, up:6, every:12, jobs:6, life:58 },
 };

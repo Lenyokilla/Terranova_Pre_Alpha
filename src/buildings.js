@@ -1243,6 +1243,16 @@ function drawVenue(gx, gy, baseLift, kind) {
       const p0 = P(0.5 + rOut * Math.cos(a),       0.5 + (rOut * 0.96) * Math.sin(a));
       const p1 = P(0.5 + (rOut + e) * Math.cos(a), 0.5 + (rOut * 0.96 + e) * Math.sin(a));
       return (p1.y - p0.y) > 0; };
+    arcStroke(rOut, seatTop, shade(stone, 0.16), Math.max(1.4, 1.7 * s));  // Gesims auf der Krone
+
+    // 2+3) feine Sitzränge, Treppengänge und seitliche Ausgänge über die gemeinsame Routine
+    paintCavea(arc, NPa, rOut, rIn, seatTop, Math.max(7, tiers * 4), 7,
+               [{ t: 0.30, w: 0.035 }, { t: 0.64, w: 0.035 }], false);
+    if (def.trim) arcStroke(rOut, seatTop, def.trim, Math.max(1.2, 1.3 * s)); // rote Brüstungszier
+    // Außenwand der zugewandten Seite erst NACH den Rängen: sonst scheinen Zuschauer durch die Fassade
+    for (let i = 0; i < NPa; i++) { const t0 = i / NPa, t1 = (i + 1) / NPa; if (!facing(aSc + (aEc - aSc) * (t0 + t1) / 2)) continue;
+      const q = [arc(rOut, t0, 0), arc(rOut, t1, 0), arc(rOut, t1, seatTop), arc(rOut, t0, seatTop)], wg1 = ctx.createLinearGradient(0, q[2].y, 0, q[1].y); wg1.addColorStop(0, shade(stone, -0.07)); wg1.addColorStop(1, shade(stone, -0.24));
+      ctx.fillStyle = ctx.strokeStyle = wg1; ctx.lineWidth = Math.max(0.5, 0.4 * s); poly(q); ctx.stroke(); }
     {
       const levels = 2, atticH = seatTop * 0.14, arcZone = seatTop - atticH, bandH = arcZone / levels;
       const nArch = Math.max(7, Math.round((w + h) * 2));
@@ -1301,12 +1311,6 @@ function drawVenue(gx, gy, baseLift, kind) {
           const p0 = wpt(a0, arcZone + atticH * 0.5), p1 = wpt(a1, arcZone + atticH * 0.5);
           ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke(); } }
     }
-    arcStroke(rOut, seatTop, shade(stone, 0.16), Math.max(1.4, 1.7 * s));  // Gesims auf der Krone
-
-    // 2+3) feine Sitzränge, Treppengänge und seitliche Ausgänge über die gemeinsame Routine
-    paintCavea(arc, NPa, rOut, rIn, seatTop, Math.max(7, tiers * 4), 7,
-               [{ t: 0.30, w: 0.035 }, { t: 0.64, w: 0.035 }], false);
-    if (def.trim) arcStroke(rOut, seatTop, def.trim, Math.max(1.2, 1.3 * s)); // rote Brüstungszier
     // Stirnmauern (analemmata): schließen das Halbrund an beiden Enden – getreppte Oberkante folgt den Rängen
     for (const tEnd of [0, 1]) {
       const nR = Math.max(7, tiers * 4), pts = [arc(rOut, tEnd, 0)];
@@ -1327,6 +1331,23 @@ function drawVenue(gx, gy, baseLift, kind) {
       ctx.strokeStyle = shade(stone, 0.16); ctx.lineWidth = Math.max(1.2, 1.4 * s);                        // Abdeckplatten (helle Kante)
       ctx.beginPath(); pts.slice(1, -1).forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
     }
+
+    // Säulengang über der obersten Sitzreihe (porticus in summa cavea) mit rotem Ziegeldach
+    { const TILE = '#b5573a', r0 = rOut + 0.014, rm = rOut - 0.022, r1 = rOut - 0.062, hE = seatTop + 6.5, hF = seatTop + 10, n = 54, seat = seatTop * 0.87;
+      const lim = v => Math.max(0, Math.min(1, v)), win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0, segs = [];
+      for (let i = 0; i < n; i++) segs.push([i / n, (i + 1) / n]);
+      const Y = q => arc(rm, (q[0] + q[1]) / 2, 0).y; segs.sort((a, b) => Y(a) - Y(b));                                  // von hinten nach vorn
+      for (const [t0, t1] of segs) { const front = facing(aSc + (aEc - aSc) * (t0 + t1) / 2), lit = arc(rm, t1, 0).x < g.bx ? 0.06 : -0.06, k = Math.round(t0 * n);
+        if (front) { ctx.fillStyle = shade(stone, -0.06 + lit); poly([arc(rOut, t0, seatTop), arc(rOut, t1, seatTop), arc(rOut, t1, hE), arc(rOut, t0, hE)]); }
+        else { ctx.fillStyle = shade(stone, -0.34); poly([arc(rOut, t0, seat), arc(rOut, t1, seat), arc(rOut, t1, hE + 1), arc(rOut, t0, hE + 1)]);     // schattige Rückwand
+          if (k % 3 === 0) { const a = arc(r1 + 0.006, (t0 + t1) / 2, seat), b = arc(r1 + 0.006, (t0 + t1) / 2, hE); ctx.fillStyle = shade(stone, 0.13); ctx.fillRect(a.x - 0.9 * s, b.y, 1.8 * s, a.y - b.y); ctx.fillStyle = shade(stone, -0.18); ctx.fillRect(a.x + 0.25 * s, b.y, 0.65 * s, a.y - b.y); } }
+        const slope = (rA, hA, col) => { const A = arc(rA, t0, hA), B = arc(rA, lim(t1 + 0.0015), hA), C = arc(rm, lim(t1 + 0.0015), hF), D = arc(rm, t0, hF);
+          ctx.fillStyle = shade(col, (k % 2 ? 0.05 : -0.03) + lit); poly([A, B, C, D]); if (win > 0) { ctx.fillStyle = 'rgba(240,244,250,' + (0.75 * win).toFixed(2) + ')'; poly([A, B, C, D]); }
+          ctx.strokeStyle = 'rgba(84,30,16,.5)'; ctx.lineWidth = Math.max(0.5, 0.45 * s); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(D.x, D.y); ctx.stroke();
+          ctx.strokeStyle = 'rgba(70,26,14,.6)'; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); };
+        if (front) slope(r0, hE - 0.6, TILE); else { slope(r0, hE - 0.6, '#8f4029'); slope(r1, hE - 0.6, TILE); }
+        const a = arc(rm, t0, hF), b = arc(rm, t1, hF); ctx.strokeStyle = '#d58862'; ctx.lineWidth = Math.max(1, 1.1 * s); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+      for (const t of [0, 1]) { ctx.fillStyle = shade(stone, t ? -0.2 : 0.02); poly([arc(rOut, t, seatTop - 1), arc(rOut, t, hE), arc(rm, t, hF), arc(r1, t, hE), arc(r1, t, seat)]); } }   // Giebelseiten an den Enden
 
     // 4) Orchestra: halbrunde Bodenfläche (Innenbogen, geschlossen über die Sehne)
     band(rIn, 0, 1.5, 1.5, shade(accent, -0.10));   // rI=0 → Sehne durch die Mitte
@@ -1379,8 +1400,17 @@ function drawVenue(gx, gy, baseLift, kind) {
       ctx.strokeStyle = shade(stone, 0.22); ctx.lineWidth = Math.max(1.4, 1.8 * s); ctx.beginPath(); ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.stroke();
     }
 
+    // Ziegeldach des Bühnenhauses: Pultdach, steigt von der Schauwand zur Bühne an
+    { const bk = 0.42, rL = raise(lerp(fLg, eLg, bk), stageH + scH + 5.5), rR = raise(lerp(fRg, eRg, bk), stageH + scH + 5.5), over = (a, b, k) => lerp(a, b, -k), wB = raise(lerp(fRg, eRg, bk), stageH);
+      ctx.fillStyle = shade(stone, -0.22); poly([fRt, wB, rR, wR]);                                                   // rechte Seitenwand
+      const A = over(over(wL, rL, 0.14), over(wR, rR, 0.14), 0.02), B = over(over(wR, rR, 0.14), over(wL, rL, 0.14), 0.02), C = over(rR, rL, 0.02), D = over(rL, rR, 0.02);
+      ctx.fillStyle = '#b5573a'; poly([A, B, C, D]); if (typeof tiledQuad === 'function') tiledQuad(A, B, C, D);
+      const win = (typeof winterAmount === 'function') ? winterAmount(tickCount) : 0; if (win > 0) { ctx.fillStyle = 'rgba(240,244,250,' + (0.75 * win).toFixed(2) + ')'; poly([A, B, C, D]); }
+      ctx.strokeStyle = '#d58862'; ctx.lineWidth = Math.max(1.2, 1.5 * s); ctx.beginPath(); ctx.moveTo(D.x, D.y); ctx.lineTo(C.x, C.y); ctx.stroke();
+      ctx.strokeStyle = shade(stone, 0.12); ctx.lineWidth = Math.max(1, 1 * s); ctx.beginPath(); ctx.moveTo(A.x, A.y + 0.8 * s); ctx.lineTo(B.x, B.y + 0.8 * s); ctx.stroke(); }
+
     venueVisitors(P, s, gx, gy);
-    let topYt = Math.min(arc(rOut, 0.5, seatTop).y, wL.y, wR.y);
+    let topYt = Math.min(arc(rOut, 0.5, seatTop + 10).y, wL.y, wR.y);
     return { cx: g.bx, topY: topYt };
   }
 
