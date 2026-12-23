@@ -1,7 +1,7 @@
 /* TERRA · audio.js — synthetischer Sound (Web Audio API, keine Asset-Dateien) */
 let _ac=null, _master=null, _soundOn=true;
 let _rainG=null, _waterG=null, _rainCur=0, _waterCur=0, _crowdG=null, _cheerG=null, _crowdCur=0, _cheerCur=0;
-let _amb={t:0, scanT:0, work:0, market:0, arena:0, fire:0, green:0, ham:0, chirp:0, cricket:0, crack:0};
+let _amb={t:0, water:0, scanT:0, work:0, market:0, arena:0, fire:0, green:0, ham:0, chirp:0, cricket:0, crack:0};
 let _silent=null, _unlocked=false, _noiseBuf=null;
 // --- Hintergrundmusik (synthetisch) ---
 let _musGain=null, _musicOn=false, _musTimer=null, _musStep=0, _musNext=0;
@@ -13,29 +13,58 @@ const _CHORDS=[                                     // ruhige a-moll-Folge: Am �
   [ 98.00,196.00,246.94,293.66]
 ];
 
-/* iOS-Trick: WebAudio wird auf dem iPhone vom seitlichen Stumm-Schalter
-   stummgeschaltet, solange keine HTML-Media-Wiedergabe lief. Ein kurz
-   abgespieltes, lautloses <audio>-Element hebt die Audio-Session auf
-   "playback" — danach klingt auch der synthetische Sound. */
-function _unlockHTMLAudio(){
-  if(_unlocked)return;
+/* Ton auf dem iPhone braucht drei Dinge:
+   1. Start in einer "echten" Geste: Loslassen oder Klick zählt, bloßes Berühren (pointerdown) nicht.
+   2. Audio-Session "playback", sonst schweigt WebAudio bei aktivem Stummschalter
+      (neu: navigator.audioSession, ältere iOS: ein laufendes, lautloses <audio>-Element).
+   3. Neuer Anlauf nach Unterbrechungen (Anruf, Sperren, App-Wechsel).
+   audioWake() erledigt das bei JEDER Geste, bis alles läuft. */
+const AUDIO_KEY='terra-audio';
+let _wantMusic=true, _acStale=false, _acErr='';
+try{ const o=JSON.parse(localStorage.getItem(AUDIO_KEY)||'{}'); if(o.sound===false)_soundOn=false; if(o.music===false)_wantMusic=false; }catch(e){}
+function _audioSave(){ try{ localStorage.setItem(AUDIO_KEY,JSON.stringify({sound:_soundOn,music:_wantMusic})); }catch(e){} }
+function _silentUrl(){                                 // 1 s Stille als gültige WAV-Datei (8 kHz, 16 Bit, mono)
+  const n=8000, b=new DataView(new ArrayBuffer(44+n*2)), w=(o,t)=>{ for(let i=0;i<t.length;i++) b.setUint8(o+i,t.charCodeAt(i)); };
+  w(0,'RIFF'); b.setUint32(4,36+n*2,true); w(8,'WAVEfmt '); b.setUint32(16,16,true); b.setUint16(20,1,true); b.setUint16(22,1,true);
+  b.setUint32(24,8000,true); b.setUint32(28,16000,true); b.setUint16(32,2,true); b.setUint16(34,16,true); w(36,'data'); b.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b.buffer],{type:'audio/wav'}));
+}
+function _session(on){                                 // on: Ton trotz Stummschalter; aus: andere Apps nicht stören
+  try{ if(navigator.audioSession) navigator.audioSession.type=on?'playback':'auto'; }catch(e){}
   try{
-    if(!_silent){
-      _silent=new Audio('data:audio/wav;base64,UklGRuQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YcADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIA==');
-      _silent.loop=true; _silent.volume=0; _silent.setAttribute('playsinline','');
-    }
-    const p=_silent.play(); if(p&&p.catch)p.catch(()=>{});
-    _unlocked=true;
+    if(!on){ if(_silent) _silent.pause(); _unlocked=false; return; }
+    if(_unlocked&&_silent&&!_silent.paused) return;
+    if(!_silent){ _silent=new Audio(_silentUrl()); _silent.loop=true; _silent.setAttribute('playsinline',''); }
+    const p=_silent.play(); if(p&&p.then) p.then(()=>{ _unlocked=true; if(!_soundOn||document.hidden) _silent.pause(); },()=>{ _unlocked=false; });   // abgelehnt -> nächste Geste versucht es wieder
   }catch(e){}
 }
+const _live=()=>!!_ac&&_ac.state==='running'&&_soundOn;
+function _resume(){ if(_ac&&_ac.state!=='running'){ try{ const p=_ac.resume(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} } }
+function audioWake(){
+  if(!_soundOn||document.hidden) return;
+  _session(true);
+  if(_ac&&(_acStale||_ac.state==='closed')) _audioDrop();   // Kontext hängt nach Unterbrechung -> neu aufbauen
+  if(!_ac) _audioBuild();
+  _resume(); if(_wantMusic) startMusic();
+  const ac=_ac, t0=ac?ac.currentTime:0;                    // iOS meldet manchmal "running", obwohl die Uhr steht
+  if(ac) setTimeout(()=>{ if(ac===_ac&&ac.state==='running'&&!document.hidden&&ac.currentTime===t0) _acStale=true; },900);
+}
+function _audioDrop(){ const ac=_ac; stopMusic(); _ac=null; _acStale=false; _master=_musGain=_rainG=_waterG=_crowdG=_cheerG=null; try{ const p=ac.close(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+for(const ev of ['pointerup','touchend','click','keydown']) window.addEventListener(ev,audioWake,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{     // im Hintergrund still, danach weiter
+  if(document.hidden){ if(_silent) _silent.pause(); _unlocked=false; if(_ac&&_ac.state==='running'){ try{ _ac.suspend().catch(()=>{}); }catch(e){} } }
+  else if(_ac&&_soundOn){ _session(true); _resume(); } });
+function audioStatus(){ if(!_soundOn) return 'Ton aus'; if(_acErr) return 'Ton nicht verfügbar'; if(!_ac) return 'Ton startet beim nächsten Tippen';
+  return _ac.state==='running'&&!_acStale?'Ton läuft':'Ton wartet auf Tippen'; }
 
-// Lazy-Init bei der ersten Nutzergeste (Autoplay-Policy)
-function audioInit(){
-  _unlockHTMLAudio();                                  // iOS Stumm-Schalter umgehen
-  if(_ac){ if(_ac.state!=='running'){ try{_ac.resume();}catch(e){} } return; }
-  try{ _ac=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ _ac=null; return; }
-  _master=_ac.createGain(); _master.gain.value=_soundOn?0.85:0; _master.connect(_ac.destination);
-  _musGain=_ac.createGain(); _musGain.gain.value=0.55; _musGain.connect(_master);   // Musik-Submix
+// Aus Spielereignissen aufrufbar: weckt nur, was schon besteht (angelegt wird der Kontext in audioWake)
+function audioInit(){ if(_soundOn&&!document.hidden) _resume(); }
+function _audioBuild(){
+  try{ _ac=new (window.AudioContext||window.webkitAudioContext)(); _acErr=''; }catch(e){ _ac=null; _acErr=String(e); return; }
+  _master=_ac.createGain(); _master.gain.value=_soundOn?0.85:0;
+  const lim=_ac.createDynamicsCompressor(); lim.threshold.value=-10; lim.knee.value=6; lim.ratio.value=14; lim.attack.value=0.003; lim.release.value=0.2;   // fängt Spitzen ab
+  _master.connect(lim); lim.connect(_ac.destination);
+  _musGain=_ac.createGain(); _musGain.gain.value=0.9; _musGain.connect(_master);   // Musik-Submix
   // gemeinsames Rausch-Puffer (2 s)
   const sr=_ac.sampleRate, buf=_ac.createBuffer(1,sr*2,sr), d=buf.getChannelData(0);
   for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
@@ -54,23 +83,18 @@ function audioInit(){
   const band=(f,q)=>{ const g=_ac.createGain(); g.gain.value=0; const n=_ac.createBufferSource(); n.buffer=buf; n.loop=true;
     const bp=_ac.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=f; bp.Q.value=q; n.connect(bp); bp.connect(g); g.connect(_master); try{n.start(0,Math.random()*1.5);}catch(e){} return g; };
   _crowdG=band(480,1.4); _cheerG=band(950,0.9);
-  // direkt aufwecken (iOS startet den Kontext oft "suspended", auch in einer Geste)
-  if(_ac.state!=='running'){ try{_ac.resume();}catch(e){} }
-  startMusic();                                        // Hintergrundmusik bei der ersten Geste starten
 }
 function toggleSound(){
-  _soundOn=!_soundOn;
-  audioInit();                                         // sicherstellen, dass Audio entsperrt ist
-  if(_master)_master.gain.value=_soundOn?0.85:0;
-  if(_silent){ try{ if(_soundOn)_silent.play().catch(()=>{}); else _silent.pause(); }catch(e){} }
-  if(_soundOn) _tone(660,0.09,'sine',0.18,560);        // kleines Feedback beim Einschalten
+  _soundOn=!_soundOn; _audioSave();
+  if(_soundOn){ audioWake(); if(_master) _master.gain.value=0.85; setTimeout(()=>_tone(660,0.12,'sine',0.25,560),120); }   // hörbare Bestätigung
+  else { if(_master) _master.gain.value=0; stopMusic(); _session(false); }
   return _soundOn;
 }
 function soundIsOn(){ return _soundOn; }
 
 // kurzer Ton
 function _tone(freq,dur,type,vol,slideTo){
-  if(!_ac||!_soundOn)return; const t=_ac.currentTime;
+  if(!_live())return; const t=_ac.currentTime;
   const o=_ac.createOscillator(), g=_ac.createGain();
   o.type=type||'sine'; o.frequency.setValueAtTime(freq,t);
   if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(40,slideTo),t+dur);
@@ -81,7 +105,7 @@ function _tone(freq,dur,type,vol,slideTo){
 }
 // Donner: tiefes, rollendes Rauschen mit Knall am Anfang, verzögert je nach Entfernung des Blitzes
 function sfxThunder(delay,vol){
-  if(!_ac||!_noiseBuf||!_soundOn) return;
+  if(!_live()||!_noiseBuf) return;
   const t0=_ac.currentTime+delay, dur=2.6+Math.random()*1.4;
   const src=_ac.createBufferSource(); src.buffer=_noiseBuf; src.loop=true;
   const lp=_ac.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(900,t0); lp.frequency.exponentialRampToValueAtTime(120,t0+dur);
@@ -110,11 +134,11 @@ function _pad(freq,when,dur){                         // weicher, langer Akkordk
 }
 function _pluck(freq,when){                            // sanftes Arpeggio
   if(!_ac||!_musGain)return; const o=_ac.createOscillator(), g=_ac.createGain();
-  o.type='sine'; o.frequency.value=freq;
+  o.type='triangle'; o.frequency.value=freq;
   g.gain.setValueAtTime(0.0001,when);
-  g.gain.exponentialRampToValueAtTime(0.06,when+0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001,when+0.5);
-  o.connect(g); g.connect(_musGain); o.start(when); o.stop(when+0.55);
+  g.gain.exponentialRampToValueAtTime(0.17,when+0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001,when+0.9);
+  o.connect(g); g.connect(_musGain); o.start(when); o.stop(when+0.95);
 }
 function _musStepPlay(step,when){
   const ch=_CHORDS[Math.floor(step/4)%_CHORDS.length], beat=step%4;
@@ -122,32 +146,31 @@ function _musStepPlay(step,when){
   _pluck(ch[(beat+1)%ch.length]*2, when);                        // Melodie eine Oktave höher
 }
 function _musSched(){                                  // Vorausplanung (Lookahead-Scheduler)
-  if(!_ac||!_musicOn)return;
+  if(!_ac||!_musicOn||_ac.state!=='running')return;
   if(_musNext<_ac.currentTime-1) _musNext=_ac.currentTime+0.08;  // nach Pause/Hintergrund neu ausrichten
   const ahead=_ac.currentTime+0.30;
   while(_musNext<ahead){ _musStepPlay(_musStep,_musNext); _musStep++; _musNext+=_BEAT; }
 }
 function startMusic(){
   if(!_ac||_musicOn)return;
-  _musicOn=true; _musStep=0; _musNext=_ac.currentTime+0.08;
+  _musFade(0.9); _musicOn=true; _musStep=0; _musNext=_ac.currentTime+0.08;
   _musSched(); _musTimer=setInterval(_musSched,120);
 }
-function stopMusic(){ _musicOn=false; if(_musTimer){clearInterval(_musTimer);_musTimer=null;} }
-function musicIsOn(){ return _musicOn; }
-function toggleMusic(){
-  audioInit();                                         // entsperrt Audio (iOS) und legt den Kontext an
-  if(_musicOn){ stopMusic(); return false; }
-  _soundOn=true; if(_master)_master.gain.value=0.85;   // sicherstellen, dass nichts stummgeschaltet ist
-  if(_silent){ try{_silent.play().catch(()=>{});}catch(e){} }
-  startMusic(); return true;
+function _musFade(v){ if(_ac&&_musGain) _musGain.gain.setTargetAtTime(v,_ac.currentTime,0.08); }   // blendet auch schon geplante Töne weg
+function stopMusic(){ _musFade(0); _musicOn=false; if(_musTimer){clearInterval(_musTimer);_musTimer=null;} }
+function musicIsOn(){ return _wantMusic&&_soundOn; }
+function toggleMusic(){                                // Musik an schaltet auch den Ton wieder an
+  _wantMusic=!musicIsOn(); if(_wantMusic&&!_soundOn) toggleSound(); _audioSave();
+  if(_wantMusic) audioWake(); else stopMusic();
+  return _wantMusic;
 }
 // kleiner Musik-Knopf in der System-Leiste (#sys); kein index.html-Eingriff nötig
 function _installMusicButton(){
   if(document.getElementById('bMusic'))return;
   const host=document.getElementById('sys')||document.body;
   const b=document.createElement('button');
-  b.id='bMusic'; b.title='Musik an/aus'; b.textContent='🎵';
-  b.addEventListener('click',function(){ const on=toggleMusic(); b.textContent=on?'🎵':'🔇'; });
+  b.id='bMusic'; b.title='Musik an/aus'; b.textContent=musicIsOn()?'🎵':'🔇';
+  b.addEventListener('click',toggleMusic);
   host.appendChild(b);
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',_installMusicButton);
@@ -156,9 +179,10 @@ else _installMusicButton();
 // Ambient an Zoom & Nähe koppeln (jede Frame aus loop aufgerufen)
 // Szene in Bildmitte abtasten (2×/s): Werkstätten, Märkte, laufende Spiele, Brände, Grünflächen
 function _ambScan(W,H,ccx,ccy){
-  const A={work:0,market:0,arena:0,fire:0,green:0};
+  const A={water:0,work:0,market:0,arena:0,fire:0,green:0};
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ const t=grid[y][x]; const p=project(x+0.5,y+0.5);
     if(p.x<-60||p.x>W+60||p.y<-60||p.y>H+60) continue; const k=Math.max(0,1-Math.hypot(p.x-ccx,p.y-ccy)/280); if(k<=0) continue;
+    if(t.terr==='water') A.water+=k;
     if(/smithy|workshop|pottery|quarry|marblequarry|woodcutter|weavery|ironmine/.test(t.type)&&t.staffed) A.work+=k;
     else if(t.type==='market'&&t.staffed) A.market+=k;
     else if((t.type==='amphitheater'||t.type==='colosseum'||t.type==='theater')&&t.staffed&&t.master) A.arena+=k*2;
@@ -166,13 +190,13 @@ function _ambScan(W,H,ccx,ccy){
     if(t.type==='empty'&&(t.terr==='grass'||t.terr==='meadow'||t.terr==='forest')) A.green+=k*0.05; }
   return A;
 }
-function _chirp(f0,f1,dur,vol){ if(!_ac||!_soundOn) return; const t=_ac.currentTime, o=_ac.createOscillator(), g=_ac.createGain();
+function _chirp(f0,f1,dur,vol){ if(!_live()) return; const t=_ac.currentTime, o=_ac.createOscillator(), g=_ac.createGain();
   o.type='sine'; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(f1,t+dur); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   o.connect(g); g.connect(_master); o.start(t); o.stop(t+dur+0.02); }
-function _clink(vol){ if(!_ac||!_soundOn) return; const t=_ac.currentTime; for(const [f,v] of [[1850,1],[2780,0.5],[4100,0.25]]){ const o=_ac.createOscillator(), g=_ac.createGain();
+function _clink(vol){ if(!_live()) return; const t=_ac.currentTime; for(const [f,v] of [[1850,1],[2780,0.5],[4100,0.25]]){ const o=_ac.createOscillator(), g=_ac.createGain();
   o.type='triangle'; o.frequency.value=f*(0.97+Math.random()*0.06); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol*v,t+0.004); g.gain.exponentialRampToValueAtTime(0.0001,t+0.22);
   o.connect(g); g.connect(_master); o.start(t); o.stop(t+0.25); } }
-function _crackle(vol){ if(!_ac||!_soundOn||!_noiseBuf) return; const t=_ac.currentTime, n=_ac.createBufferSource(), g=_ac.createGain(), hp=_ac.createBiquadFilter();
+function _crackle(vol){ if(!_live()||!_noiseBuf) return; const t=_ac.currentTime, n=_ac.createBufferSource(), g=_ac.createGain(), hp=_ac.createBiquadFilter();
   n.buffer=_noiseBuf; hp.type='highpass'; hp.frequency.value=2200; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.05); n.connect(hp); hp.connect(g); g.connect(_master); n.start(t,Math.random()); n.stop(t+0.06); }
 function _ambEvents(rdt,zoom){
   const A=_amb, run=(typeof speed!=='undefined'&&speed>0), act=(k)=>(typeof activity==='function'?activity(k):1);
@@ -187,18 +211,14 @@ function _ambEvents(rdt,zoom){
   A.crack-=rdt; if(A.fire>0.05&&A.crack<=0){ _crackle(Math.min(0.12,0.04+A.fire*0.05)*zoom); A.crack=0.03+Math.random()*0.18; }
 }
 function updateAmbient(rdt){
-  if(!_ac)return;
+  if(!_live())return;
   const W=(cv&&cv.clientWidth)||800, Hh=(cv&&cv.clientHeight)||600, ccx=W/2, ccy=Hh/2;
-  const zoom=Math.max(0,Math.min(1,(cam.scale-0.6)/0.9));   // 0 weit weg .. 1 nah dran
+  const zoom=Math.max(0,Math.min(1,(cam.scale-0.25)/0.95));   // 0 weit weg .. 1 nah dran
   // Regen: regnende Wolken nahe der Bildmitte?
   let rainScore=0;
   for(const c of clouds){ if(!c.raining)continue; const p=project(c.gx,c.gy);
     const dx=p.x-ccx, dy=p.y-ccy, dd=Math.hypot(dx,dy); if(dd<260) rainScore+=1-dd/260; }
-  // Wasser: sichtbare Wasserfelder nahe der Bildmitte?
-  let waterScore=0;
-  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ if(grid[y][x].terr!=='water')continue;
-    const p=project(x+0.5,y+0.5); if(p.x<-40||p.x>W+40||p.y<-40||p.y>Hh+40)continue;
-    const dd=Math.hypot(p.x-ccx,p.y-ccy); if(dd<240) waterScore+=1-dd/240; }
+  const waterScore=_amb.water;                         // aus _ambScan (2×/s)
   const rainTarget =Math.min(1,rainScore*0.6)*zoom*0.5;
   const waterTarget=Math.min(1,waterScore*0.25)*zoom*0.4;
   _rainCur +=(rainTarget -_rainCur )*0.05; _waterCur+=(waterTarget-_waterCur)*0.05;

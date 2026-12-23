@@ -156,11 +156,14 @@ toggleAdvisor=_wrapWin(toggleAdvisor,'advBox'); toggleSlots=_wrapWin(toggleSlots
 const MENU=[
   ['Stadt',{bAdv:'Berater',bGoals:'Aufgaben',bGods:'Götter',bTrade:'Handel',btnReport:'Statistik'}],
   ['Spielstand',{bSave:'Speichern',bLoad:'Laden',bNew:'Neue Karte',bExport:'Exportieren',bImport:'Importieren'}],
-  ['Einstellungen',{btnSound:()=>'Ton '+(soundIsOn()?'an':'aus'),bMusic:b=>'Musik '+(b.textContent==='🎵'?'an':'aus'),
+  ['Einstellungen',{btnSound:()=>'Ton '+(soundIsOn()?'an':'aus'),bMusic:()=>'Musik '+(musicIsOn()?'an':'aus'),
     bDay:()=>ENV.dayOn?'Tag & Nacht':'Immer Tag',bQual:()=>({auto:'Grafik auto',high:'Grafik hoch',eco:'Sparsam'})[QUALITY.mode]}],
 ];
 const sysEl=document.getElementById('sys');
-function _menuLabels(){ for(const [,g] of MENU) for(const id in g){ const b=document.getElementById(id); if(b) b.dataset.label=typeof g[id]==='function'?g[id](b):g[id]; } }
+function _menuLabels(){ for(const [,g] of MENU) for(const id in g){ const b=document.getElementById(id); if(b) b.dataset.label=typeof g[id]==='function'?g[id](b):g[id]; }
+  const m=document.getElementById('bMusic'), s=document.getElementById('btnSound'), v=sysEl.querySelector('.mver');
+  if(m) m.textContent=musicIsOn()?'🎵':'🔇'; if(s){ s.textContent=soundIsOn()?'🔊':'🔇'; s.classList.toggle('off',!soundIsOn()); }
+  if(v) v.textContent='TERRANOVA Pre-Alpha '+GAME_VERSION+' · '+audioStatus(); }
 function _menuBuild(){
   const own=[...sysEl.querySelectorAll('button')]; sysEl.classList.add('win');
   const head=document.createElement('div'); head.className='winHead'; head.innerHTML='<div class="winT">Menü</div><button class="winX" aria-label="Schließen">'+icon('close')+'</button>';
@@ -168,13 +171,13 @@ function _menuBuild(){
   const known=new Set();
   MENU.forEach(([name,g],i)=>{ const h=document.createElement('div'); h.className='mg'; h.textContent=name; const t=document.createElement('div'); t.className='mtiles'; sysEl.append(h,t);
     for(const id in g){ const b=document.getElementById(id); if(b){ t.appendChild(b); known.add(b);
-      b.addEventListener('click',()=>{ if(i<2) toggleMenu(false); else setTimeout(_menuLabels,0); }); } } });
+      b.addEventListener('click',()=>{ if(i<2) toggleMenu(false); else { setTimeout(_menuLabels,0); setTimeout(_menuLabels,700); } }); } } });
   const rest=own.filter(b=>!known.has(b)); for(const b of rest){ b.dataset.label=b.title; sysEl.lastChild.appendChild(b); }   // neue Module tauchen von selbst auf
   const v=document.createElement('div'); v.className='mver'; v.textContent='TERRANOVA Pre-Alpha '+GAME_VERSION; sysEl.appendChild(v);
   _menuBuilt=true; }
 let _menuBuilt=false;
 function toggleMenu(on){ if(on===undefined) on=sysEl.hidden; if(on&&!_menuBuilt) _menuBuild();
-  if(on){ closeWins('sys'); toggleBuild(false); closePanel(); _menuLabels(); } sysEl.hidden=!on; syncScrim(); }
+  if(on){ closeWins('sys'); toggleBuild(false); closePanel(); _menuLabels(); setTimeout(_menuLabels,700); } sysEl.hidden=!on; syncScrim(); }
 
 // ---- Anzeigen auf der Karte: nächstes Ziel und dringendste Meldung ----
 const chips=document.createElement('div'); chips.id='chips';
