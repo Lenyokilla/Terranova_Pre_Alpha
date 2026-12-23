@@ -827,6 +827,7 @@ function render(){
   items.sort((a,b)=>a.d-b.d);
   { let n=0; for(const o of items) if(o.k==='bld') n++; tilesBegin(n); }
   for(const o of items){
+    if(o.k==='bld'||o.k==='tree') _shOrder.push([o.x,o.y]);
     if(o.k==='mtn')       drawMountain(o.x,o.y);
     else if(o.k==='hill') drawGround(o.x,o.y);
     else if(o.k==='bridge')drawBridgeAt(o.x,o.y);
@@ -843,6 +844,7 @@ function render(){
     else if(o.k==='unit') drawUnit(o.u);
     else                { drawWalker(o.w,o.gx,o.gy); collectWalkerLight(o.w,o.gx,o.gy); }
   }
+  drawWallLight(r.width,r.height);          // Wände und Dächer folgen dem Sonnenstand (shadows.js)
   for(const [sx,sy] of _sickTiles) drawMiasma(sx,sy); _sickTiles.length=0;
   if(typeof drawRaidFx==='function') drawRaidFx();
   drawAllWildlife();

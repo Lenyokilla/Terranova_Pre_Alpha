@@ -10,18 +10,22 @@ let SHREC=null, THUMB=false;                                   // THUMB: Menübi
 // Tags wandert der Schatten von links vorn nach rechts, mittags kurz, im Winter länger; nachts folgt er dem Mond.
 function castLight(){
   const cloud=1-0.7*ENV.rainAmt;
-  if(ENV.dayOn&&ENV.night>0.45){ const M=moonState(); return {k:0.5*M.k,vx:M.vx,vy:M.vy,col:'#0a1026'}; }
-  const t=ENV.dayOn?Math.max(0,Math.min(1,(ENV.day-0.25)/0.5)):0.62, up=Math.sin(t*Math.PI);
+  if(ENV.dayOn&&ENV.night>0.45){ const M=moonState(); return {k:0.5*M.k,w:0.6*M.k,vx:M.vx,vy:M.vy,col:'#0a1026'}; }
+  const t=ENV.dayOn?Math.max(0,Math.min(1,(ENV.day-0.25)/0.5)):0.76, up=Math.sin(t*Math.PI);
   const sp=seasonPhase(tickCount), i=Math.floor(sp)%4, f=sp-Math.floor(sp), A=[52,64,50,36], top=A[i]*(1-f)+A[(i+1)%4]*f;
-  const az=Math.PI*(0.74-0.70*t), len=Math.min(2.3,1/Math.tan((9+(top-9)*up)*Math.PI/180))*0.84;
+  const az=Math.PI*(0.92-0.88*t), len=Math.min(2.3,1/Math.tan((9+(top-9)*up)*Math.PI/180))*0.84;
   const k=ENV.dayOn?_smooth(0.05,0.24,up)*_smooth(0.45,0.95,ENV.daylight):1;
-  return {k:0.36*k*cloud,vx:Math.cos(az)*len,vy:Math.sin(az)*len*0.5,col:'#141228'};
+  return {k:0.36*k*cloud,w:k*cloud,vx:Math.cos(az)*len,vy:Math.sin(az)*len*0.5,col:'#141228'};
 }
 
 // ---- Körper mitschreiben ----
 const _SHR=TW*Math.SQRT1_2;                                    // Kreis r (Felder) -> Ellipse in Welt-px
 function _shAdd(gx,gy,list){ SHREC.push(list.map(([u,v,h])=>{ const w=worldOf(gx+u,gy+v); return [w.wx,w.wy,h]; })); }
-function _shBox(gx,gy,u0,v0,u1,v1,h0,h1){ if(h1<2) return; const L=[]; for(const h of [h0,h1]) L.push([u0,v0,h],[u1,v0,h],[u1,v1,h],[u0,v1,h]); _shAdd(gx,gy,L); }
+function _shBox(gx,gy,u0,v0,u1,v1,h0,h1){ if(h1<2) return; const L=[]; for(const h of [h0,h1]) L.push([u0,v0,h],[u1,v0,h],[u1,v1,h],[u0,v1,h]); _shAdd(gx,gy,L);
+  if((u1-u0)*(v1-v0)<0.03||h1-h0<4) return;                   // Sichtflächen für das Wandlicht: SW-Wand, SE-Wand, Deckel
+  _shFace(gx,gy,[[u0,v1,h0],[u1,v1,h0],[u1,v1,h1],[u0,v1,h1]],[0,1,0]); _shFace(gx,gy,[[u1,v1,h0],[u1,v0,h0],[u1,v0,h1],[u1,v1,h1]],[1,0,0]); _shFace(gx,gy,[[u0,v0,h1],[u1,v0,h1],[u1,v1,h1],[u0,v1,h1]],[0,0,1]); }
+// ebene Sichtfläche (Feldkoordinaten, Höhe in px) am zuletzt gemeldeten Körper; n = Außenrichtung [u,v,hoch]
+function _shFace(gx,gy,q,n){ const S=SHREC[SHREC.length-1], l=Math.hypot(...n); (S.f=S.f||[]).push({q:q.map(([u,v,h])=>[gx+u,gy+v,h]),n:n.map(a=>a/l)}); }
 function _shRing(L,x,y,r,h,n){ n=n||10; for(let i=0;i<n;i++){ const a=i/n*Math.PI*2; L.push([x+Math.cos(a)*r,y+Math.sin(a)*r/2,h]); } return L; }
 function _shRound(gx,gy,u,v,rings){ const w=worldOf(gx+u,gy+v), L=[]; for(const [r,h] of rings) if(r>0) _shRing(L,w.wx,w.wy,r*_SHR,h); else L.push([w.wx,w.wy,h]); SHREC.push(L); }
 function _shStick(x,y,w,h0,h1){ const L=[]; for(const h of [h0,h1]) L.push([x-w/2,y,h],[x+w/2,y,h],[x,y-w*0.4,h],[x,y+w*0.4,h]); SHREC.push(L); }
@@ -29,11 +33,16 @@ function _shPole(gx,gy,u,v,w,h0,h1){ const p=worldOf(gx+u,gy+v); _shStick(p.wx,p
 function _shCrown(x,y,k,trunk,rings){ if(trunk) _shStick(x,y,trunk*k,0,rings[1][1]*k); const L=[]; for(const [r,h] of rings) r?_shRing(L,x,y,r*k,h*k,8):L.push([x,y,h*k]); SHREC.push(L); }
 // Baukasten-Teile (aus _arch aufgerufen, nur beim Mitschreiben)
 const _shPart={
-  gable:(gx,gy,u0,v0,u1,v1,h,rise,axis)=>_shAdd(gx,gy,[[u0,v0,h],[u1,v0,h],[u1,v1,h],[u0,v1,h]].concat(axis==='u'?[[u0,(v0+v1)/2,h+rise],[u1,(v0+v1)/2,h+rise]]:[[(u0+u1)/2,v0,h+rise],[(u0+u1)/2,v1,h+rise]])),
-  shed:(gx,gy,u0,v0,u1,v1,lo,hi,dir)=>_shAdd(gx,gy,[[u0,v0,lo],[u1,v0,lo],[u1,v1,lo],[u0,v1,lo]].concat(dir==='sw'?[[u0,v0,hi],[u1,v0,hi]]:[[u0,v0,hi],[u0,v1,hi]])),
-  drum:(gx,gy,u,v,r,h0,h1,col,r1)=>_shRound(gx,gy,u,v,[[r,h0],[r1==null?r:r1,h1]]),
-  cone:(gx,gy,u,v,r,h,rise)=>_shRound(gx,gy,u,v,[[r,h],[0,h+rise]]),
-  dome:(gx,gy,u,v,r,h,hgt)=>_shRound(gx,gy,u,v,[[r,h],[r*0.87,h+hgt*0.5],[r*0.5,h+hgt*0.87],[0,h+hgt]]),
+  gable:(gx,gy,u0,v0,u1,v1,h,rise,axis)=>{ _shAdd(gx,gy,[[u0,v0,h],[u1,v0,h],[u1,v1,h],[u0,v1,h]].concat(axis==='u'?[[u0,(v0+v1)/2,h+rise],[u1,(v0+v1)/2,h+rise]]:[[(u0+u1)/2,v0,h+rise],[(u0+u1)/2,v1,h+rise]]));
+    const F=(q,n)=>_shFace(gx,gy,q,n), z=h+rise, o=0.04;
+    if(axis==='u'){ const m=(v0+v1)/2, k=(v1-v0)/2*45; F([[u0,v0-o,h],[u1,v0-o,h],[u1,m,z],[u0,m,z]],[0,-rise,k]); F([[u1,v1,h],[u1,v0,h],[u1,m,z]],[1,0,0]); F([[u0,v1+o,h-1],[u1,v1+o,h-1],[u1,m,z],[u0,m,z]],[0,rise,k]); }
+    else { const m=(u0+u1)/2, k=(u1-u0)/2*45; F([[u0-o,v0,h],[u0-o,v1,h],[m,v1,z],[m,v0,z]],[-rise,0,k]); F([[u0,v1,h],[u1,v1,h],[m,v1,z]],[0,1,0]); F([[u1+o,v0,h-1],[u1+o,v1,h-1],[m,v1,z],[m,v0,z]],[rise,0,k]); } },
+  shed:(gx,gy,u0,v0,u1,v1,lo,hi,dir)=>{ _shAdd(gx,gy,[[u0,v0,lo],[u1,v0,lo],[u1,v1,lo],[u0,v1,lo]].concat(dir==='sw'?[[u0,v0,hi],[u1,v0,hi]]:[[u0,v0,hi],[u0,v1,hi]]));
+    if(dir==='sw'){ _shFace(gx,gy,[[u1,v1,lo],[u1,v0,lo],[u1,v0,hi]],[1,0,0]); _shFace(gx,gy,[[u0,v1,lo],[u1,v1,lo],[u1,v0,hi],[u0,v0,hi]],[0,hi-lo,(v1-v0)*45]); }
+    else { _shFace(gx,gy,[[u0,v1,lo],[u1,v1,lo],[u0,v1,hi]],[0,1,0]); _shFace(gx,gy,[[u1,v1,lo],[u1,v0,lo],[u0,v0,hi],[u0,v1,hi]],[hi-lo,0,(u1-u0)*45]); } },
+  drum:(gx,gy,u,v,r,h0,h1,col,r1)=>{ _shRound(gx,gy,u,v,[[r,h0],[r1==null?r:r1,h1]]); if(r>0.09) SHREC[SHREC.length-1].round=1; },
+  cone:(gx,gy,u,v,r,h,rise)=>{ _shRound(gx,gy,u,v,[[r,h],[0,h+rise]]); SHREC[SHREC.length-1].round=1; },
+  dome:(gx,gy,u,v,r,h,hgt)=>{ _shRound(gx,gy,u,v,[[r,h],[r*0.87,h+hgt*0.5],[r*0.5,h+hgt*0.87],[0,h+hgt]]); SHREC[SHREC.length-1].round=1; },
   vault:(gx,gy,u0,v0,u1,v1,h,rise,axis)=>{ const L=[], au=axis==='u', m=au?(v0+v1)/2:(u0+u1)/2, r=au?(v1-v0)/2:(u1-u0)/2;
     for(let i=0;i<=6;i++){ const a=Math.PI*i/6, d=m-Math.cos(a)*r, z=h+Math.sin(a)*rise; for(const e of au?[u0,u1]:[v0,v1]) L.push(au?[e,d,z]:[d,e,z]); } _shAdd(gx,gy,L); },
   col:(gx,gy,u,v,h0,h1,c,w)=>_shPole(gx,gy,u,v,(w||2.4)*1.1,h0,h1),
@@ -62,6 +71,14 @@ const _SHX={
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]) _shPole(x,y,u*w,v*h,4.8,0,21);
     _shAdd(x,y,[[0.3*w,0.3*h,0],[0.7*w,0.3*h,0],[0.7*w,0.7*h,0],[0.3*w,0.7*h,0],[0.3*w,0.3*h,26],[0.7*w,0.3*h,26],[0.7*w,0.7*h,26],[0.3*w,0.7*h,26],[0.5*w,0.5*h,39]]); },
   reservoir:(x,y)=>{ _shBox(x,y,0.05,0.05,0.95,0.95,0,9); _shRound(x,y,0.5,0.5,[[0.215,6],[0.215,34],[0,44]]); },
+  garden:(x,y)=>{ const nb=[isGarden(x,y-1),isGarden(x+1,y),isGarden(x,y+1),isGarden(x-1,y)], b=_B(x,y), W=(u,v)=>{ const p=worldOf(x+u,y+v); return [p.wx,p.wy]; };
+    if(!nb[0]) b(0.03,0.035,0.97,0.135,0,4.6); if(!nb[3]) b(0.035,0.03,0.135,0.97,0,4.6); if(!nb[1]) b(0.865,0.03,0.965,0.97,0,4.6); if(!nb[2]) b(0.03,0.865,0.97,0.965,0,4.6);
+    if(_gardenPav(x,y)){ for(let i=0;i<8;i++) _shPole(x,y,0.24*Math.cos(i*0.785),0.24*Math.sin(i*0.785),2,0,19); _shRound(x,y,0,0,[[0.3,19],[0.27,25],[0.15,31],[0,33]]); return; }
+    if(_gardenPav(x+1,y)||_gardenPav(x+1,y+1)||_gardenPav(x,y+1)) return;
+    const k=Math.floor(hash01(x*3+11,y*5+7)*5), c=W(0.5,0.5);
+    if(k===0) _shRound(x,y,0.5,0.5,[[0.16,0],[0.16,4],[0.05,15]]); else if(k===1) for(const [u,v] of [[0.3,0.3],[0.7,0.3],[0.7,0.7],[0.3,0.7]]) _shCrown(...W(u,v),0.8,1.2,[[2.6,2],[3.6,8],[0,22]]);
+    else if(k===2){ for(const [u,v] of [[0.34,0.34],[0.66,0.34],[0.66,0.66],[0.34,0.66]]) _shPole(x,y,u,v,1.4,0,13); _shAdd(x,y,[[0.32,0.32,12],[0.68,0.32,12],[0.68,0.68,12],[0.32,0.68,12],[0.32,0.32,14],[0.68,0.68,14]]); }
+    else if(k===3) _shPole(x,y,0.5,0.5,3,0,13); else _shCrown(...c,1,1.8,[[5,8],[8,13],[4,19]]); },
   fountain:(x,y)=>{ _shRound(x,y,0.5,0.5,[[0.36,0],[0.36,6]]); _shRound(x,y,0.5,0.5,[[0.06,6],[0.16,20],[0.05,30]]); },
   statue:(x,y)=>{ const v=statueVariant(x,y), R=(...r)=>_shRound(x,y,0.5,0.5,r), b=_B(x,y);
     if(v===0){ b(0.33,0.33,0.67,0.67,0,16); R([0.05,16],[0.09,26],[0.09,34],[0.03,42]); }
@@ -70,7 +87,8 @@ const _SHX={
     else if(v===3){ b(0.3,0.3,0.7,0.7,0,5); b(0.38,0.38,0.62,0.62,0,13); _shAdd(x,y,[[0.4,0.4,13],[0.6,0.4,13],[0.6,0.6,13],[0.4,0.6,13],[0.44,0.44,50],[0.56,0.44,50],[0.56,0.56,50],[0.44,0.56,50],[0.5,0.5,56]]); }
     else { b(0.37,0.37,0.63,0.63,0,18); R([0.07,18],[0.08,24],[0.04,33]); } }
 };
-function _shOval(x,y,kind){ const [w,h]=BUILD[kind].foot, H=CULTURE[kind].h, L=[]; for(let i=0;i<20;i++){ const a=i/20*Math.PI*2, u=(0.5+0.47*Math.cos(a))*w, v=(0.5+0.47*Math.sin(a))*h; L.push([u,v,0],[u,v,H]); } _shAdd(x,y,L); }
+function _shOval(x,y,kind){ const [w,h]=BUILD[kind].foot, H=CULTURE[kind].h, L=[]; for(let i=0;i<20;i++){ const a=i/20*Math.PI*2, u=(0.5+0.47*Math.cos(a))*w, v=(0.5+0.47*Math.sin(a))*h; L.push([u,v,0],[u,v,H]); } _shAdd(x,y,L);
+  const lo=[], hi=[]; for(let i=0;i<=16;i++){ const a=-Math.PI*0.25+Math.PI*i/16, q=worldOf(x+(0.47*Math.cos(a)+0.5)*w,y+(0.47*Math.sin(a)+0.5)*h); lo.push([q.wx,q.wy]); hi.unshift([q.wx,q.wy-H]); } SHREC[SHREC.length-1].band=lo.concat(hi); }
 function _shKinds(t){ return ['bread','fish','fruit','veg','meat','cer','oil','wine','cloth','furn'].reduce((n,k)=>n+((t[k]||0)>0?1:0),0); }
 
 // ---- Körperliste je Feld ----
@@ -106,8 +124,8 @@ const _shT=new Map(); let _shL=null, _shDirty=true, _shFrame=0;
 function _shSig(x,y,t){ const n=(a,b)=>inBounds(a,b)?grid[b][a].type+(grid[b][a].aq?1:0):'';
   return t.type==='empty'?t.terr+(t.forest||'')+(t.mh||0):[t.type,t.lvl|0,t.face||'',t.bay,t.archDir||'',t.aq?1:0,t.type==='market'?_shKinds(t):0,n(x-1,y),n(x+1,y),n(x,y-1),n(x,y+1)].join('|'); }
 // Pfad eines Feldes zum aktuellen Licht (Körper nur neu, wenn sich das Feld geändert hat)
-function _shBuild(o,x,y,t){ const L=_shL, sig=_shSig(x,y,t); if(o.sig!==sig){ o.sig=sig; o.shapes=_shShapes(x,y); }
-  o.type=t.type; o.lvl=t.lvl; o.terr=t.terr; o.id=L.id; o.vx=L.vx; o.vy=L.vy; o.at=_shFrame; o.path=null; if(!o.shapes.length) return;
+function _shBuild(o,x,y,t){ const L=_shL, sig=_shSig(x,y,t); if(o.sig!==sig){ o.sig=sig; o.shapes=_shShapes(x,y); o.lit=null; }
+  o.type=t.type; o.lvl=t.lvl; o.terr=t.terr; o.id=L.id; o.vx=L.vx; o.vy=L.vy; o.at=_shFrame; o.path=null; o.top=0; for(const S of o.shapes) for(const p of S) if(p[2]>o.top) o.top=p[2]; if(!o.shapes.length) return;
   const g=new Path2D(); let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(const S of o.shapes){ const P=S.map(([a,b,h])=>{ const X=a+L.vx*h, Y=b+L.vy*h; if(X<x0)x0=X; if(X>x1)x1=X; if(Y<y0)y0=Y; if(Y>y1)y1=Y; return [X,Y]; }); _hullPath(g,P); }
   o.path=g; o.box=[x0,y0,x1,y1]; }
@@ -137,7 +155,12 @@ function drawCastShadows(w,h){
     _msKey=key; if(!left) _shDirty=false; }
   ctx.save(); ctx.globalAlpha=L.k; ctx.drawImage(_MS,0,0,W,H,0,0,w,h);
   if(s>0.5){ ctx.strokeStyle=L.col; ctx.lineCap='round'; ctx.lineWidth=3.4*s; ctx.beginPath();     // Läufer: schmaler Streifen
-    for(const o of walkers){ const p=project(o.x+(o.dx||0)*o.prog+0.5,o.y+(o.dy||0)*o.prog+0.5); if(p.x<-40||p.x>w+40||p.y<-40||p.y>h+40) continue; ctx.moveTo(p.x,p.y); ctx.lineTo(p.x+L.vx*13*s,p.y+L.vy*13*s); } ctx.stroke(); }
+    const fig=(gx,gy,hgt,wd)=>{ const p=project(gx,gy); if(p.x<-40||p.x>w+40||p.y<-40||p.y>h+40) return; ctx.moveTo(p.x-(wd||0)*s,p.y); if(wd) ctx.lineTo(p.x+wd*s,p.y); ctx.lineTo(p.x+L.vx*hgt*s,p.y+L.vy*hgt*s); };
+    for(const o of walkers) fig(o.x+(o.dx||0)*o.prog+0.5,o.y+(o.dy||0)*o.prog+0.5,13);
+    if(typeof getUnits==='function') for(const u of getUnits()) for(const f of u.form||milFormation(u.n||MIL_UNIT_N)) fig(u.x+(u.dx||0)*(u.prog||0)+0.5+f.ox,u.y+(u.dy||0)*(u.prog||0)+0.5+f.oy,14);
+    if(typeof getBands==='function') for(const b of getBands()) for(const f of milFormation(Math.min(b.n,12))) fig(b.x+(b.dx||0)*(b.prog||0)+0.5+f.ox*1.2,b.y+(b.dy||0)*(b.prog||0)+0.5+f.oy*1.2,14);
+    if(typeof getCritters==='function') for(const c of getCritters()) fig(c.gx,c.gy,6,2);
+    ctx.stroke(); }
   ctx.restore();
 }
 // Schatten auf Höfen, Plätzen und Feldern, die erst mit dem Gebäude gezeichnet werden: eigener und der der Nachbarn.
@@ -154,6 +177,60 @@ function shFloor(gx,gy,pts,self){
   ctx.translate(cam.x,cam.y); ctx.scale(cam.scale,cam.scale); ctx.globalAlpha=L.k; ctx.fillStyle=L.col; ctx.fill(all); ctx.restore();
 }
 // flache Felder und Gruben: Schatten der Nachbarn liegt obenauf
-const _SHFLAT=/^(grainfield|vegfarm|pasture|vineyard|claypit)$/;
+const _SHFLAT=/^(grainfield|vegfarm|pasture|vineyard|claypit|garden)$/;
 { const base=drawObjects; drawObjects=function(x,y){ const r=base(x,y), t=grid[y][x].type;
-    if(!SHREC&&_SHFLAT.test(t)){ const c=isoCorners(x,y,0,0); shFloor(x,y,[c.N,c.E,c.S,c.W],false); } return r; }; }
+    if(!SHREC&&_SHFLAT.test(t)){ const c=isoCorners(x,y,0,0); shFloor(x,y,[c.N,c.E,c.S,c.W],t==='garden'); } return r; }; }
+
+// ============================================================
+//  WAND- UND DACHLICHT: Hausseiten hellen auf und dunkeln ab, Schatten steigen an Nachbarhäusern hoch
+// ============================================================
+// Die Bilder der Häuser sind fest „von links“ beleuchtet. Darüber kommt eine Lichtkarte aus den Körpern der Gebäude:
+// mittleres Grau = unverändert, heller/dunkler = Abweichung vom eingemalten Licht (Mischmodus soft-light).
+const _litDir=X=>{ const f=0.45,z=0.8,a=[X*0.707+f*0.707,-X*0.707+f*0.707,z], l=Math.hypot(...a); return a.map(v=>v/l); };   // X: -1 Licht von links … 1 von rechts
+const _LIT0=_litDir(-0.75), _dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const _grey=v=>{ const g=Math.round(255*Math.max(0.12,Math.min(0.86,v))); return 'rgb('+g+','+g+','+g+')'; };
+let _LT=null, _ltKey='', _ltId='', _shOrder=[];
+function _litTone(n,L){ return 0.5+(Math.max(0,_dot(n,L.dir))-Math.max(0,_dot(n,_LIT0)))*0.62*L.w; }
+// Schatten eines Körpers auf die Ebene n·q=c; Punkte hinter der Ebene werden auf sie zurückgesetzt
+function _castOn(g,S,n,c,L){
+  const nd=(n[0]*L.sx+n[1]*L.sy)*45-n[2]; if(nd>-0.02) return false;                       // Fläche liegt selbst im Schatten
+  const P=[]; let front=false;
+  for(const [wx,wy,h] of S){ let x=(wx/32+wy/16)/2, y=(wy/16-wx/32)/2, z=h; const d=n[0]*x*45+n[1]*y*45+n[2]*z-c;
+    if(d>0.5){ front=true; const t=d/-nd; x+=L.sx*t; y+=L.sy*t; z-=t; } else if(n[2]>0.4) z-=d/n[2]; else { x-=n[0]*d/45; y-=n[1]*d/45; }
+    P.push([(x-y)*32,(x+y)*16-z]); }
+  if(front) _hullPath(g,P); return front; }
+function _litBuild(o,x,y,L){
+  const out=[], near=[], me=y*GRID+x, tall=o.shapes.reduce((m,S)=>S.f?Math.max(m,1):m,0);
+  if(tall) for(let b=Math.max(0,y-4);b<=Math.min(GRID-1,y+4);b++)for(let a=Math.max(0,x-4);a<=Math.min(GRID-1,x+4);a++){ if(b*GRID+a===me) continue;
+    const q=_shT.get(b*GRID+a); if(!q||!q.shapes||!q.shapes.length) continue; const dx=x-a, dy=y-b, len=Math.hypot(L.sx,L.sy)||1e-6, al=(dx*L.sx+dy*L.sy)/len, off=Math.abs(dx*L.sy-dy*L.sx)/len;
+    const rch=q.type==='empty'?1.4:1.3+(BUILD[q.type]&&BUILD[q.type].foot?2:0); if(al>-0.2&&al<len*(q.top||0)+rch&&off<rch) near.push(q); }
+  for(const S of o.shapes){
+    if(S.f) for(const F of S.f){ const n=F.n, pa=new Path2D(); F.q.forEach(([u,v,h],i)=>{ const X=(u-v)*32, Y=(u+v)*16-h; i?pa.lineTo(X,Y):pa.moveTo(X,Y); }); pa.closePath();
+      const q=F.q[0], c=n[0]*q[0]*45+n[1]*q[1]*45+n[2]*q[2], tone=_litTone(n,L); let sh=null;
+      if(near.length){ const g=new Path2D(); let any=false; for(const N of near) for(const T of N.shapes) if(_castOn(g,T,n,c,L)) any=true; if(any) sh=g; }
+      out.push({p:pa,c:_grey(tone),sh,sc:sh&&_grey(tone-0.36*L.w)}); }
+    else if(S.round||S.band){ const pa=new Path2D(); let x0=1e9,x1=-1e9; const P=S.band?S.band.map(p=>p.slice()):S.map(([a,b,h])=>[a,b-h]); for(const p of P){ x0=Math.min(x0,p[0]); x1=Math.max(x1,p[0]); }
+      if(S.band){ P.forEach((p,i)=>i?pa.lineTo(p[0],p[1]):pa.moveTo(p[0],p[1])); pa.closePath(); } else _hullPath(pa,P);
+      out.push({p:pa,x0,x1,g:[[-0.7,0.7,0.1],[0,1,0.1],[0.7,0.7,0.1],[1,0,0.1],[0.7,-0.7,0.1]].map(n=>_grey(_litTone(n,L)))}); } }
+  o.lit=out; }
+function drawWallLight(w,h){
+  const L=_shL, list=_shOrder; _shOrder=[]; if(!L||L.w<0.04||QUALITY.eco) return;                       // im Sparmodus bleibt das eingemalte Licht
+  const s=cam.scale, K=QUALITY.eco||s<0.45?0.6:1, W=Math.ceil(w*K), H=Math.ceil(h*K), key=[cam.x,cam.y,s,W,H,list.length].join();
+  L.dir=_litDir(-L.vx/(Math.hypot(L.vx,2*L.vy)||1)); L.sx=(L.vx/32+L.vy/16)/2; L.sy=(L.vy/16-L.vx/32)/2;
+  const t0=performance.now(), lid=Math.round(L.vx*30)+','+Math.round(L.vy*30)+','+Math.round(L.w*12)+L.col; let budget=16, left=false, dirty=false;   // gröbere Lichtschritte, wenige Häuser je Bild
+  for(const [x,y] of list){ const o=_shT.get(y*GRID+x); if(!o||!o.shapes||grid[y][x].type==='empty') continue;
+    if(!o.lit||o.litId!==lid){ if(budget<=0||performance.now()-t0>4){ left=true; continue; } budget--; _litBuild(o,x,y,L); o.litId=lid; dirty=true; } }
+  if(dirty) _ltId='';
+  if(left) _softLeft=true;
+  if(!_LT) _LT=document.createElement('canvas');
+  if(key!==_ltKey||(_ltId===''&&!left)){
+    if(_LT.width!==W||_LT.height!==H){ _LT.width=W; _LT.height=H; }
+    const g=_LT.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(K*s,0,0,K*s,K*cam.x,K*cam.y);
+    for(const [x,y] of list){ const t=grid[y][x], o=_shT.get(y*GRID+x); if(!o||!o.shapes) continue;
+      if(t.type==='empty'){ g.fillStyle='rgb(128,128,128)'; for(const S of o.shapes){ if(!S.sil){ S.sil=new Path2D(); _hullPath(S.sil,S.map(([a,b,z])=>[a,b-z])); } g.fill(S.sil); } continue; }   // Baum vor der Wand: neutral
+      for(const F of o.lit||[]){
+        if(F.g){ const q=g.createLinearGradient(F.x0,0,F.x1,0); F.g.forEach((c,i)=>q.addColorStop(i/4,c)); g.fillStyle=q; g.fill(F.p); continue; }
+        g.fillStyle=F.c; g.fill(F.p); if(F.sh){ g.save(); g.clip(F.p); g.fillStyle=F.sc; g.fill(F.sh); g.restore(); } } }
+    _ltKey=key; if(!left) _ltId=lid; }
+  ctx.save(); ctx.globalCompositeOperation='soft-light'; ctx.drawImage(_LT,0,0,W,H,0,0,w,h); ctx.restore();
+}
