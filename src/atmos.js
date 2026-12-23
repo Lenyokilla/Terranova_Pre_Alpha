@@ -142,7 +142,7 @@ function drawLighting(w,h){
   if(sa>0.01){ const gr=ctx.createLinearGradient(0,0,w,h);
     gr.addColorStop(0,'rgba('+(mix(0)|0)+','+(mix(1)|0)+','+(mix(2)|0)+','+(sa*1.3).toFixed(3)+')');
     gr.addColorStop(1,'rgba('+(mix(0)|0)+','+(mix(1)|0)+','+(mix(2)|0)+','+(sa*0.6).toFixed(3)+')');
-    ctx.save(); ctx.globalCompositeOperation='soft-light'; ctx.fillStyle=gr; ctx.fillRect(0,0,w,h); ctx.restore(); }
+    _seasonGrad=gr; }                                                // wird in drawAtmosphere() mitgemischt
   // 3) Sommer-Mittagshitze: leichtes Flimmern/Aufhellen
   if(i===1 && ENV.daylight>0.9 && ENV.rainAmt<0.2){ ctx.save(); ctx.globalCompositeOperation='screen';
     ctx.fillStyle='rgba(255,244,214,'+(0.05+0.015*Math.sin(animT*3)).toFixed(3)+')'; ctx.fillRect(0,0,w,h); ctx.restore(); }
@@ -246,7 +246,7 @@ function _occPoly(g,o){
   const W=P(o.x0,o.y1,0), S=P(o.x1,o.y1,0), E=P(o.x1,o.y0,0), Et=P(o.x1,o.y0,h), Nt=P(o.x0,o.y0,h), Wt=P(o.x0,o.y1,h);
   g.moveTo(W[0],W[1]); g.lineTo(S[0],S[1]); g.lineTo(E[0],E[1]); g.lineTo(Et[0],Et[1]); g.lineTo(Nt[0],Nt[1]); g.lineTo(Wt[0],Wt[1]); g.closePath();
 }
-let _LM=null, _SC=null;
+let _LM=null, _SC=null; const _lmAt={n:9};
 // Bildschirm-Rechteck eines Verdeckers (großzügig, inkl. Dach/Statuen)
 function _opBox(op){
   const s=cam.scale;
@@ -257,6 +257,11 @@ function _opBox(op){
   return {x0:x0-6*s,y0:y0-22*s,x1:x1+6*s,y1:y1+4*s};
 }
 function drawLightMap(w,h,amb){
+  // Die Karte wird nur jedes vierte Bild neu aufgebaut und dazwischen verschoben; das Flackern der Feuer wirkt trotzdem lebendig
+  { const q=_lmAt, dx=cam.x-q.x, dy=cam.y-q.y; if(_LM&&q.n<3&&q.s===cam.scale&&q.w===w&&q.h===h&&Math.abs(dx)<60&&Math.abs(dy)<60){ q.n++;
+      ctx.save(); ctx.globalCompositeOperation='multiply'; ctx.drawImage(_LM,0,0,_LM.width,_LM.height,dx,dy,w,h); ctx.fillStyle=amb;
+      if(dx) ctx.fillRect(dx>0?0:w+dx,0,Math.abs(dx),h); if(dy) ctx.fillRect(Math.max(0,dx),dy>0?0:h+dy,w-Math.abs(dx),Math.abs(dy)); ctx.restore(); return; }
+    Object.assign(q,{x:cam.x,y:cam.y,s:cam.scale,w,h,n:0}); }
   const far=QUALITY.eco||cam.scale<0.45, K=far?0.6:1;                                  // Auflösung der Lichtkarte (CSS-Pixel × K; sparsam: gröber)
   const W=Math.ceil(w*K), H=Math.ceil(h*K);
   if(!_LM){ _LM=document.createElement('canvas'); _SC=document.createElement('canvas'); }

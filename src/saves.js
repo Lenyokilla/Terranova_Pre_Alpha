@@ -55,6 +55,16 @@ function qualityMeasure(ms){
 }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>setTimeout(_installSlotButtons,50)); else setTimeout(_installSlotButtons,50);
 
+// ---- Auflösung nach gemessener Bildrate ----
+// Die Rechenzeit in JavaScript sagt nichts darüber, ob der Grafikchip mitkommt. Bleibt die Bildrate 4 s lang unter 40, wird
+// mit etwas weniger Bildpunkten gezeichnet. Bringt das nichts (z. B. Stromsparmodus: feste 30 Bilder), geht es zurück auf scharf.
+const RES={ full:DPR, low:0, base:0, tries:0, wait:0 };
+function resAuto(fps){
+  if(QUALITY.mode!=='auto'||RES.tries>1||RES.full<=1.5) return; if(RES.wait>0){ RES.wait--; return; }
+  if(DPR===RES.full){ RES.low=fps<40?RES.low+1:0; RES.sum=(RES.low>1?RES.sum:0)+fps; if(RES.low>=4){ RES.base=RES.sum/RES.low; RES.low=0; RES.tries++; DPR=1.5; resize(); RES.wait=3; RES.chk=[]; } }
+  else if(RES.chk){ RES.chk.push(fps); if(RES.chk.length>=4){ const a=RES.chk.reduce((x,y)=>x+y)/RES.chk.length; RES.chk=null; if(a<RES.base*1.15){ DPR=RES.full; resize(); RES.tries=9; } } }
+}
+
 // ---- Leistungsanzeige oben links: gezeichnete Bilder pro Sekunde und Rechenzeit je Bild ----
 // RAM und CPU-Auslastung gibt Safari Web-Apps nicht preis. Die Rechenzeit ersetzt sie: bei 60 Bildern/s stehen 16,7 ms je Bild zur Verfügung.
 const PERF={ on:true, n:0, ms:0, t:0, el:null };
@@ -63,6 +73,7 @@ function perfFrame(ms){ PERF.n++; PERF.ms+=ms; }
 function perfShow(now){
   const dt=now-PERF.t; if(dt<1000) return;
   const fps=Math.round(PERF.n*1000/dt), ms=PERF.n?PERF.ms/PERF.n:0, fresh=dt<1600; PERF.n=0; PERF.ms=0; PERF.t=now;
+  if(fresh&&speed>0&&!document.hidden) resAuto(fps);
   if(!PERF.on||!PERF.el||!fresh) return;                         // nach App-Wechsel erst neu messen
   if(speed===0){ PERF.el.textContent='Pause'; PERF.el.className=''; return; }
   const soll=QUALITY.eco?30:60; PERF.el.textContent=fps+' fps · '+(ms<10?ms.toFixed(1).replace('.',','):Math.round(ms))+' ms';

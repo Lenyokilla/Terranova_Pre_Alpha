@@ -131,10 +131,12 @@ function _shBuild(o,x,y,t){ const L=_shL, sig=_shSig(x,y,t); if(o.sig!==sig){ o.
   o.path=g; o.box=[x0,y0,x1,y1]; }
 
 // ---- Zeichnen ----
-let _MS=null, _msKey='';
+const _shLayer=new CamLayer(80); let _msVer=0;
 function drawCastShadows(w,h){
   const L=castLight(); _shFrame++; if(L.k<0.012){ _shL=null; return; }
-  L.id=Math.round(L.vx*90)+','+Math.round(L.vy*90)+L.col; _shL=L;
+  { const q=cam.scale<0.7?30:64; L.id=Math.round(L.vx*q)+','+Math.round(L.vy*q)+L.col; } _shL=L;
+  L.dir=_litDir(-L.vx/(Math.hypot(L.vx,2*L.vy)||1)); L.sx=(L.vx/32+L.vy/16)/2; L.sy=(L.vy/16-L.vx/32)/2;
+  L.lid=Math.round(L.vx*30)+','+Math.round(L.vy*30)+','+Math.round(L.w*12)+L.col;                    // gröbere Lichtschritte für Wände
   const s=cam.scale, m=200*s+60; let budget=45, left=false; const vis=[];
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){
     const t=grid[y][x], p=project(x+0.5,y+0.5); if(p.x<-m||p.x>w+m||p.y<-m||p.y>h+m) continue;
@@ -145,15 +147,11 @@ function drawCastShadows(w,h){
     if(o.path) vis.push(o);
   }
   if(left) _softLeft=true;
-  const K=QUALITY.eco||s<0.45?0.6:0.8, W=Math.ceil(w*K), H=Math.ceil(h*K), key=[cam.x,cam.y,s,W,H].join();
-  if(!_MS) _MS=document.createElement('canvas');
-  if(key!==_msKey||(_shDirty&&!left)){                         // Maske nur neu, wenn sich Kamera, Licht oder Stadt geändert haben
-    if(_MS.width!==W||_MS.height!==H){ _MS.width=W; _MS.height=H; }
-    const g=_MS.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(K*s,0,0,K*s,K*cam.x,K*cam.y); g.fillStyle=L.col;
-    const X0=-cam.x/s, Y0=-cam.y/s, X1=(w-cam.x)/s, Y1=(h-cam.y)/s;
-    for(const o of vis){ const b=o.box; if(b[2]>X0&&b[0]<X1&&b[3]>Y0&&b[1]<Y1) g.fill(o.path); }
-    _msKey=key; if(!left) _shDirty=false; }
-  ctx.save(); ctx.globalAlpha=L.k; ctx.drawImage(_MS,0,0,W,H,0,0,w,h);
+  if(_shDirty&&!left){ _msVer++; _shDirty=false; }              // Maske nur neu, wenn sich Licht oder Stadt geändert haben (oder der Rand aufgebraucht ist)
+  ctx.save(); ctx.globalAlpha=L.k;
+  _shLayer.use(w,h,QUALITY.eco||s<0.45?0.6:0.8,_msVer+L.col,g=>{ const q=cam.scale; g.translate(cam.x,cam.y); g.scale(q,q); g.fillStyle=L.col;
+    const X0=-cam.x/q, Y0=-cam.y/q, X1=(_viewRect.width-cam.x)/q, Y1=(_viewRect.height-cam.y)/q;
+    for(const o of vis){ const b=o.box; if(b[2]>X0&&b[0]<X1&&b[3]>Y0&&b[1]<Y1) g.fill(o.path); } });
   if(s>0.5){ ctx.strokeStyle=L.col; ctx.lineCap='round'; ctx.lineWidth=3.4*s; ctx.beginPath();     // Läufer: schmaler Streifen
     const fig=(gx,gy,hgt,wd)=>{ const p=project(gx,gy); if(p.x<-40||p.x>w+40||p.y<-40||p.y>h+40) return; ctx.moveTo(p.x-(wd||0)*s,p.y); if(wd) ctx.lineTo(p.x+wd*s,p.y); ctx.lineTo(p.x+L.vx*hgt*s,p.y+L.vy*hgt*s); };
     for(const o of walkers) fig(o.x+(o.dx||0)*o.prog+0.5,o.y+(o.dy||0)*o.prog+0.5,13);
@@ -167,12 +165,15 @@ function drawCastShadows(w,h){
 // pts = Umriss der Fläche in Bildkoordinaten; self=false lässt den eigenen Schatten weg.
 function shFloor(gx,gy,pts,self){
   const L=_shL; if(!L||SHREC||SILH||THUMB) return;
+  const me=_shT.get(gy*GRID+gx), fk=L.id+(self===false?0:1); let all=me&&me.floId===fk&&_shFrame-me.floAt<90?me.flo:undefined;
+  if(all===undefined){ all=null;
   const B=[1e9,1e9,-1e9,-1e9]; for(const p of pts){ const X=(p.x-cam.x)/cam.scale, Y=(p.y-cam.y)/cam.scale; B[0]=Math.min(B[0],X); B[1]=Math.min(B[1],Y); B[2]=Math.max(B[2],X); B[3]=Math.max(B[3],Y); }
-  const all=new Path2D(); let any=false;
+  const sum=new Path2D(); let any=false;
   for(let y=Math.max(0,gy-6);y<=Math.min(GRID-1,gy+6);y++)for(let x=Math.max(0,gx-6);x<=Math.min(GRID-1,gx+6);x++){
     if(self===false&&x===gx&&y===gy) continue; const o=_shT.get(y*GRID+x); if(!o||!o.path) continue; const b=o.box;
-    if(b[2]>B[0]&&b[0]<B[2]&&b[3]>B[1]&&b[1]<B[3]){ all.addPath(o.path); any=true; } }
-  if(!any) return;
+    if(b[2]>B[0]&&b[0]<B[2]&&b[3]>B[1]&&b[1]<B[3]){ sum.addPath(o.path); any=true; } }
+  if(any) all=sum; if(me){ me.flo=all; me.floId=fk; me.floAt=_shFrame; } }
+  if(!all) return;
   ctx.save(); ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.clip();
   ctx.translate(cam.x,cam.y); ctx.scale(cam.scale,cam.scale); ctx.globalAlpha=L.k; ctx.fillStyle=L.col; ctx.fill(all); ctx.restore();
 }
@@ -213,11 +214,24 @@ function _litBuild(o,x,y,L){
       if(S.band){ P.forEach((p,i)=>i?pa.lineTo(p[0],p[1]):pa.moveTo(p[0],p[1])); pa.closePath(); } else _hullPath(pa,P);
       out.push({p:pa,x0,x1,g:[[-0.7,0.7,0.1],[0,1,0.1],[0.7,0.7,0.1],[1,0,0.1],[0.7,-0.7,0.1]].map(n=>_grey(_litTone(n,L)))}); } }
   o.lit=out; }
+function _litPaint(g,lit){ for(const F of lit||[]){
+    if(F.g){ const q=g.createLinearGradient(F.x0,0,F.x1,0); F.g.forEach((c,i)=>q.addColorStop(i/4,c)); g.fillStyle=q; g.fill(F.p); continue; }
+    g.fillStyle=F.c; g.fill(F.p); if(F.sh){ g.save(); g.clip(F.p); g.fillStyle=F.sc; g.fill(F.sh); g.restore(); } } }
+// Wandlicht direkt in ein frisch gebackenes Gebäude-Sprite mischen (ctx/cam gehören gerade dem Sprite)
+let _LS=null;
+function litSprite(x,y){
+  const L=_shL, o=_shT.get(y*GRID+x), c=ctx.canvas; if(!L||L.w<0.04||QUALITY.eco||!o||!o.shapes||!o.shapes.length) return;
+  if(!o.lit||o.litId!==L.lid){ _litBuild(o,x,y,L); o.litId=L.lid; } if(!o.lit.length) return;
+  if(!_LS) _LS=document.createElement('canvas'); if(_LS.width<c.width||_LS.height<c.height){ _LS.width=Math.max(_LS.width,c.width); _LS.height=Math.max(_LS.height,c.height); }
+  const g=_LS.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-over'; g.clearRect(0,0,_LS.width,_LS.height);
+  g.setTransform(cam.scale,0,0,cam.scale,cam.x,cam.y); _litPaint(g,o.lit);
+  g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='destination-in'; g.drawImage(c,0,0);     // nur dort, wo das Gebäude ist
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='soft-light'; ctx.drawImage(_LS,0,0,c.width,c.height,0,0,c.width,c.height); ctx.restore();
+}
 function drawWallLight(w,h){
-  const L=_shL, list=_shOrder; _shOrder=[]; if(!L||L.w<0.04||QUALITY.eco) return;                       // im Sparmodus bleibt das eingemalte Licht
+  const L=_shL, list=_shOrder; _shOrder=[]; if(!L||L.w<0.04||QUALITY.eco||_tOn) return;               // Gebäude als Sprites: Licht ist schon eingebacken (litSprite); im Sparmodus bleibt das eingemalte
   const s=cam.scale, K=QUALITY.eco||s<0.45?0.6:1, W=Math.ceil(w*K), H=Math.ceil(h*K), key=[cam.x,cam.y,s,W,H,list.length].join();
-  L.dir=_litDir(-L.vx/(Math.hypot(L.vx,2*L.vy)||1)); L.sx=(L.vx/32+L.vy/16)/2; L.sy=(L.vy/16-L.vx/32)/2;
-  const t0=performance.now(), lid=Math.round(L.vx*30)+','+Math.round(L.vy*30)+','+Math.round(L.w*12)+L.col; let budget=16, left=false, dirty=false;   // gröbere Lichtschritte, wenige Häuser je Bild
+  const t0=performance.now(), lid=L.lid; let budget=16, left=false, dirty=false;   // gröbere Lichtschritte, wenige Häuser je Bild
   for(const [x,y] of list){ const o=_shT.get(y*GRID+x); if(!o||!o.shapes||grid[y][x].type==='empty') continue;
     if(!o.lit||o.litId!==lid){ if(budget<=0||performance.now()-t0>4){ left=true; continue; } budget--; _litBuild(o,x,y,L); o.litId=lid; dirty=true; } }
   if(dirty) _ltId='';
@@ -228,9 +242,7 @@ function drawWallLight(w,h){
     const g=_LT.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(K*s,0,0,K*s,K*cam.x,K*cam.y);
     for(const [x,y] of list){ const t=grid[y][x], o=_shT.get(y*GRID+x); if(!o||!o.shapes) continue;
       if(t.type==='empty'){ g.fillStyle='rgb(128,128,128)'; for(const S of o.shapes){ if(!S.sil){ S.sil=new Path2D(); _hullPath(S.sil,S.map(([a,b,z])=>[a,b-z])); } g.fill(S.sil); } continue; }   // Baum vor der Wand: neutral
-      for(const F of o.lit||[]){
-        if(F.g){ const q=g.createLinearGradient(F.x0,0,F.x1,0); F.g.forEach((c,i)=>q.addColorStop(i/4,c)); g.fillStyle=q; g.fill(F.p); continue; }
-        g.fillStyle=F.c; g.fill(F.p); if(F.sh){ g.save(); g.clip(F.p); g.fillStyle=F.sc; g.fill(F.sh); g.restore(); } } }
+      _litPaint(g,o.lit); }
     _ltKey=key; if(!left) _ltId=lid; }
   ctx.save(); ctx.globalCompositeOperation='soft-light'; ctx.drawImage(_LT,0,0,W,H,0,0,w,h); ctx.restore();
 }

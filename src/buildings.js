@@ -238,7 +238,7 @@ function wallArch(bl, br, tl, tr, u0, u1, v0, v1, darkCol, archCol, s) {
   const A = (a, d) => P(xm - Math.cos(a) * (r + d), zs + Math.sin(a) * (rise + d));               // a: 0 links … PI rechts; d: Abstand von der Laibung
   const face = d => { const L = [P(xm - r - d, z0)]; for (let i = 0; i <= 18; i++) L.push(A(Math.PI * i / 18, d)); L.push(P(xm + r + d, z0)); return L; };
   const path = (L, dx, dy) => { L.forEach((p, i) => i ? ctx.lineTo(p.x + dx, p.y + dy) : ctx.moveTo(p.x + dx, p.y + dy)); ctx.closePath(); };
-  const O = face(0), fine = s > 0.75;
+  const O = face(0), fine = s > 1.9;                                 // s in Sprites = Gerätepixel je Welt-px
   // 1) Öffnung mit Mauertiefe: erst die gemauerte Laibung, dahinter das Dunkel des Ladens
   ctx.save(); ctx.beginPath(); path(O, 0, 0); ctx.clip();
   const top = P(xm, z1), bot = P(xm, z0), g = ctx.createLinearGradient(0, top.y, 0, bot.y);

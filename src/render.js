@@ -709,12 +709,17 @@ function waterBlob(x,y,k,col){
   ctx.closePath();ctx.fill();
 }
 // globaler Licht-/Atmosphäre-Overlay: warmes Sonnenlicht oben-links, kühler unten-rechts + Vignette
+let _softMap=null, _seasonGrad=null;
 function drawAtmosphere(w,h){
   let g=ctx.createLinearGradient(0,0,w,h);
   g.addColorStop(0.00,'rgba(255,243,210,0.20)');   // warmes Licht
   g.addColorStop(0.50,'rgba(255,255,255,0.00)');
   g.addColorStop(1.00,'rgba(40,62,96,0.14)');      // kühler Schatten
-  ctx.save(); ctx.globalCompositeOperation='soft-light'; ctx.fillStyle=g; ctx.fillRect(0,0,w,h); ctx.restore();
+  // Tageslicht und Jahreszeit zusammen in einer kleinen Karte, damit nur EINMAL übers ganze Bild gemischt wird
+  if(!_softMap){ _softMap=document.createElement('canvas'); _softMap.width=48; _softMap.height=96; }
+  { const m=_softMap.getContext('2d'); m.setTransform(1,0,0,1,0,0); m.fillStyle='rgb(128,128,128)'; m.fillRect(0,0,48,96); m.setTransform(48/w,0,0,96/h,0,0);
+    if(_seasonGrad){ m.fillStyle=_seasonGrad; m.fillRect(0,0,w,h); _seasonGrad=null; } m.fillStyle=g; m.fillRect(0,0,w,h); }
+  ctx.save(); ctx.globalCompositeOperation='soft-light'; ctx.drawImage(_softMap,0,0,w,h); ctx.restore();
   const v=ctx.createRadialGradient(w*0.5,h*0.46,Math.min(w,h)*0.32, w*0.5,h*0.52,Math.max(w,h)*0.74);
   v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(18,22,30,0.24)');
   ctx.save(); ctx.fillStyle=v; ctx.fillRect(0,0,w,h); ctx.restore();
@@ -732,17 +737,19 @@ function render(){
   ctx.clearRect(0,0,r.width,r.height);
   resetLights(); updateDay(0); clearRubble();
   if(typeof drawSky==='function') drawSky(r.width,r.height);
-  groundTexOn=GroundTex.draw();             // durchgehende Boden-Textur (ersetzt die Einzelkachel-Füllung)
+  _camMoving=cam.scale!==_camS; _camS=cam.scale; if(_camMoving) _softLeft=true;       // nach dem Zoomen folgt ein scharfes Bild
+  const layered=groundLayerDraw(r.width,r.height);   // Boden, Schmuck, Straßen: fertige Ebene (layers.js)
+  if(!layered) groundTexOn=GroundTex.draw();             // durchgehende Boden-Textur (ersetzt die Einzelkachel-Füllung)
   // Pass 1 — nur FLACHES Terrain (Gras, Feld, Wald-Boden, Straße, Wasser) in einem tiefen-sortierten Durchgang.
   // Erhöhtes Terrain (Hügel, Berge) und Bäume kommen in den Objekt-Pass, damit sie korrekt
   // VOR bzw. HINTER Gebäuden liegen statt pauschal überzeichnet zu werden.
   const ground=[];
   for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){ if(onScreen(x,y)) ground.push({d:x+y,x,y}); }
   ground.sort((a,b)=>a.d-b.d);
-  const decoOn=DecoLayer.draw()||chunksDraw(), wFar=decoOn&&cam.scale<1.6;   // Bodenschmuck liegt fertig in einer Fläche bzw. in Blöcken
+  const decoOn=layered||DecoLayer.draw()||chunksDraw(), wFar=decoOn&&cam.scale<1.6;   // Bodenschmuck liegt fertig in einer Fläche bzw. in Blöcken
   if(wFar) waterFar(ground.filter(g=>grid[g.y][g.x].terr==='water'));
   for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
-    if(decoOn&&!(c.terr==='water'&&!wFar)){ if(c.terr==='water'){ if(c.school){ const p=project(g.x+0.5,g.y+0.5); drawFishSchool(p.x,p.y); } } else if(_isRoadLike(g.x,g.y)&&!(td.elev>0)) drawGround(g.x,g.y); continue; }
+    if(decoOn&&!(c.terr==='water'&&!wFar)){ if(c.terr==='water'){ if(c.school){ const p=project(g.x+0.5,g.y+0.5); drawFishSchool(p.x,p.y); } } else if(!layered&&_isRoadLike(g.x,g.y)&&!(td.elev>0)) drawGround(g.x,g.y); continue; }
     if(c.terr==='water'){
       if(!groundTexOn){ waterDiamond(g.x,g.y,1.04,'#3f7d9c'); waterBlob(g.x,g.y,1.14,'#3f7d9c'); }   // ohne Textur: alte Rauten
       const t=project(g.x,g.y),b=project(g.x+1,g.y+1); waterDeco({cx:(t.x+b.x)/2,cy:(t.y+b.y)/2,gx:g.x,gy:g.y});
