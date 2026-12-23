@@ -69,8 +69,6 @@ function _aqBlocks(Q,a0,a1,b,h0,h1,k,seed){ const rh=2.45;
 function _aqSpan(X,a0,a1,p0,p1,end,flow,seed,win){
   const Q=_aqQ(X), b0=0.5-AQ_W, b1=0.5+AQ_W, k=X?-0.05:-0.27, L=a0+p0, R=a1-p1, full=a1-a0>0.7, rise=full?10:Math.min(6,(R-L)*22), sp=AQ_APEX-rise;
   const n=full?4:Math.max(1,Math.round((a1-a0)*4)), cw=(a1-a0)/n, holes=[[L,R,0,sp,rise]]; for(let i=0;i<n;i++) holes.push([a0+cw*(i+0.23),a0+cw*(i+0.77),25,27.6,2.1]);
-  // Schatten am Boden: Pfeiler und das leichte Band der Leitung
-  _gQ([Q(a0,b1,0),Q(a1,b1,0),Q(a1,b1+0.13,0),Q(a0,b1+0.13,0)],'rgba(24,18,6,.10)'); for(const [q0,q1] of [[a0,L],[R,a1]]) _gQ([Q(q0,b0,0),Q(Math.min(1,q1+0.05),b0,0),Q(Math.min(1,q1+0.05),b1+0.13,0),Q(q0,b1+0.13,0)],'rgba(24,18,6,.24)');
   // Laibungen: nur die Tiefe des Bogens, dahinter bleibt es offen
   for(const [l,r,z,s,h] of holes){ const F=_aqHole(Q,b1,l,r,z,s,h), B=_aqHole(Q,b0,l,r,z,s,h); ctx.save(); ctx.beginPath(); _trace(F); ctx.clip();
     ctx.beginPath(); _trace(F); _trace(B); if(!z) _trace([Q(l,b0,0),Q(r,b0,0),Q(r,b1,0),Q(l,b1,0)]); ctx.clip('evenodd');   // Boden im Durchgang bleibt frei

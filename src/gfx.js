@@ -159,8 +159,8 @@ const TreeSprites=(function(){
 })();
 function drawTree(type,x,y,s,seed){
   seed=seed|0;
-  ctx.fillStyle='rgba(28,38,18,.22)';                          // Bodenschatten (nach rechts unten)
-  ctx.beginPath();ctx.ellipse(x+4*s,y+1.2*s,(type==='pine'?11:8)*s,3.2*s,0,0,7);ctx.fill();
+  ctx.fillStyle='rgba(28,38,18,.2)';                           // nur der Standfleck; den Schlagschatten zeichnet shadows.js
+  ctx.beginPath();ctx.ellipse(x+0.6*s,y+0.4*s,3.6*s,1.6*s,0,0,7);ctx.fill();
   const base = type==='leaf'?'#3f7a30' : type==='pine'?'#43743a' : '#2f5a28';
   const sp=TreeSprites.get(type,seed,leafCol(base));
   const wd=ENV.wind, sway=Math.sin(animT*(1.1+wd)+seed*0.7)*(0.5+1.8*wd)+wd*1.6;   // Wiegen + Neigung im Wind (Sprite-Einheiten)

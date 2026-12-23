@@ -102,11 +102,12 @@ function _arch(gx, gy, baseLift) {
     for (const [c, dx, rw] of [['#35552e', 0, 1], ['#4c7039', -0.7, 0.55]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(p.x + w, p.y - 21 * k); ctx.quadraticCurveTo(p.x + (dx + 4.4 * rw) * k, p.y - 6 * k, p.x + dx * k, p.y - 2 * k); ctx.quadraticCurveTo(p.x + (dx - 4.4 * rw) * k, p.y - 6 * k, p.x + w, p.y - 21 * k); ctx.fill(); } };
   const awning = (A, B, C, D, c1, c2, n) => { ctx.fillStyle = c1; poly([A, B, C, D]); ctx.fillStyle = c2; for (let i = 0; i < n; i++) { const a = (i + 0.5) / n, b = (i + 1) / n; poly([lerp(A, B, a), lerp(A, B, b), lerp(D, C, b), lerp(D, C, a)]); }
     ctx.fillStyle = shade(c1, -0.3); const f = 1.6 * s; poly([A, B, { x: B.x, y: B.y + f }, { x: A.x, y: A.y + f }]); };
-  const floor = (u0, v0, u1, v1, c) => { ctx.fillStyle = c; poly([P(u0, v0, 0), P(u1, v0, 0), P(u1, v1, 0), P(u0, v1, 0)]); };
+  let floored = false;                                                        // auf den ersten (großen) Hofboden fallen die Schlagschatten
+  const floor = (u0, v0, u1, v1, c) => { const q = [P(u0, v0, 0), P(u1, v0, 0), P(u1, v1, 0), P(u0, v1, 0)]; ctx.fillStyle = c; poly(q); if (!floored) { floored = true; shFloor(gx, gy, q); } };
   const man = (u, v, seed, c, act, toga, k) => { const p = P(u, v, 0); drawWorker(p.x, p.y, s * (k || 1), gx * 5 + gy * 3 + seed, c, act, toga); };
   const at = (fn, u, v, ...a) => { const p = P(u, v, 0); fn(p.x, p.y, ...a); };
   const done = (y) => ({ cx: P(0.5, 0.5, 0).x, topY: y });
-  return { ...m, win, snow, line, patch, arch, hall, slope, gable, shed, flat, drum, drumRows, ringPt, cone, dome, vault, col, post, cypress, awning, floor, man, at, done };
+  return _shWrap(gx, gy, { ...m, win, snow, line, patch, arch, hall, slope, gable, shed, flat, drum, drumRows, ringPt, cone, dome, vault, col, post, cypress, awning, floor, man, at, done });
 }
 // wie shade(), liefert aber wieder eine Hex-Farbe (für box/hall)
 function shade2(hex, f) { return '#' + shade(hex, f).match(/\d+/g).map(n => (+n).toString(16).padStart(2, '0')).join(''); }
@@ -118,6 +119,8 @@ function drawForum(gx, gy, baseLift) {
   const A = _arch(gx, gy, baseLift), { s, P } = A; _groundShadow(gx, gy, baseLift, 0.46);
   A.box(0.01, 0.01, 0.99, 0.99, 0, 2, '#d9cdb0');
   for (let i = 1; i < 8; i++) { A.line(P(i / 8, 0.01, 2), P(i / 8, 0.99, 2), 'rgba(110,88,56,.22)', 0.6); A.line(P(0.01, i / 8, 2), P(0.99, i / 8, 2), 'rgba(110,88,56,.22)', 0.6); }
+  shFloor(gx, gy, [P(0.01, 0.01, 2), P(0.99, 0.01, 2), P(0.99, 0.99, 2), P(0.01, 0.99, 2)]);
+  if (SHREC) { _shBox(gx, gy, 0.04, 0.03, 0.98, 0.07, 0, 25); _shBox(gx, gy, 0.03, 0.04, 0.07, 0.98, 0, 25); _shAdd(gx, gy, [[0.03, 0.03, 25], [0.99, 0.03, 25], [0.99, 0.35, 19], [0.35, 0.35, 19]]); _shAdd(gx, gy, [[0.03, 0.03, 25], [0.03, 0.99, 25], [0.35, 0.99, 19], [0.35, 0.35, 19]]); }
   const hi = 23, lo = 18;                                                            // Rückwände (rot-weiß gefasst)
   for (const [q, c] of [[(t, z) => P(0.05 + t * 0.92, 0.05, z), 0], [(t, z) => P(0.05, 0.05 + t * 0.92, z), -0.16]]) {
     ctx.fillStyle = shade(PLASTER, c); poly([q(0, 2), q(1, 2), q(1, hi), q(0, hi)]); ctx.fillStyle = shade('#a23a2c', c); poly([q(0, 2), q(1, 2), q(1, 8), q(0, 8)]);

@@ -293,12 +293,11 @@ function _plinthArt(r, H, m, text) { const b = (d, h0, h1, c) => _gBox(0.5 - r -
 
 function drawStatue(gx, gy, baseLift) {
   const s = cam.scale, c = isoCorners(gx, gy, baseLift, 0), ctr = { x: c.bx, y: c.by }, N = project(gx, gy), v = statueVariant(gx, gy), win = Math.round(winterAmount(tickCount) * 2) / 2;
-  statuePlaza(c, ctr, s);
+  statuePlaza(c, ctr, s); shFloor(gx, gy, [c.N, c.E, c.S, c.W]);
   detailSprite('st' + v + '_' + win, N.x, N.y - (baseLift || 0) * s, s, [-34, -52, 38, 34], () => _statueArt(v, win));
   return { cx: c.cx, topY: ctr.y - [44, 48, 45, 58, 34][v] * s }; }
 function _statueArt(v, win) {
   const P = _gP, m = '#f0e8d6', c = P(0.5, 0.5), fig = (h, k, fn) => { ctx.save(); ctx.translate(c.x, c.y - h); ctx.scale(k, k); fn(); ctx.restore(); };
-  const len = [22, 22, 24, 30, 14][v]; ctx.strokeStyle = 'rgba(24,18,8,.2)'; ctx.lineWidth = v === 3 ? 5 : 7; ctx.beginPath(); ctx.moveTo(c.x + 3, c.y + 1); ctx.lineTo(c.x + 3 + len * 0.62, c.y + 1 + len * 0.2); ctx.stroke();   // Schlagschatten
   const pots = back => { for (const [a, b] of back ? [[0.17, 0.17]] : [[0.83, 0.17], [0.17, 0.83], [0.83, 0.83]]) { const p = P(a, b, 1.4); if (v === 3) { _drumG(p.x, p.y, 1.5, 3, '#8f6557'); _ball(p.x, p.y - 4, 1.3, '#d9b04a'); } else { ctx.save(); ctx.translate(p.x, p.y); ctx.fillStyle = _marbleG(-2, 2, '#c4744c'); ctx.beginPath(); ctx.moveTo(-1.2, 0); ctx.lineTo(1.2, 0); ctx.lineTo(2, -3); ctx.lineTo(-2, -3); ctx.fill(); _gE(0, -3, 2.1, 0.7, '#8a4a2c'); _gE(0, -4.6, 2.2, 1.9, GREEN[0]); _leaves(0, -4.7, 2.1, 1.8, 40, a * 10 + b, GREEN, 0.45); if (!win) for (let i = 0; i < 5; i++) _gE(Math.cos(i * 2.4) * 1.4, -4.8 + Math.sin(i * 2.4) * 1.1, 0.4, 0.38, i % 2 ? '#d8344a' : '#f1a0ae'); _snowOn(0, -6, 1.6, 0.6, win); ctx.restore(); } } };
   pots(true);
   if (v === 0) { _plinthArt(0.17, 16, m, ['DIVO', 'AVGVSTO']); fig(15.6, 0.27, () => _generalArt('#f4eddd', '#a99c80')); }

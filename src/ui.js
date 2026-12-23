@@ -16,7 +16,7 @@ function _thumbDraw(key,lvl){
   const keep={ctx,grid,cam,tickCount,SILH,vr:_viewRect,tex:groundTexOn}, env=Object.assign({},ENV);
   const X=6, Y=6, set=(x,y,t,terr)=>{ const c=grid[y][x]; buildOn(c,t,BUILD[t]&&BUILD[t].service); if(terr)c.terr=terr; return c; };
   try{
-    ctx=big.getContext('2d',{willReadFrequently:true}); SILH=true; groundTexOn=false; tickCount=Math.round(SEASON_TICKS*1.5);
+    ctx=big.getContext('2d',{willReadFrequently:true}); SILH=THUMB=true; groundTexOn=false; tickCount=Math.round(SEASON_TICKS*1.5);
     grid=[]; for(let y=0;y<GRID;y++){ grid.push([]); for(let x=0;x<GRID;x++) grid[y].push(blankTile()); }
     Object.assign(ENV,{wet:0,snow:0,rainAmt:0,flash:0,fog:0,night:0,daylight:1,golden:0,day:0.42,drought:0});
     const f=BUILD[key].foot||(key==='warehouse'?[2,2]:key==='arch'?[3,1]:[1,1]), s=f[0]>=4?S*0.55:f[0]>=2?S*0.8:S;
@@ -36,7 +36,7 @@ function _thumbDraw(key,lvl){
     if(key==='bridge') for(const d of [-1,0,1]) drawBridgeAt(X+d,Y);
     if(key==='arch'){ SILH=false; drawArchBack(X,Y,0,'x'); drawArchFront(X,Y,0,'x'); }
     for(const [x,y] of objs) drawObjects(x,y);
-  } finally { ({ctx,grid,cam,tickCount,SILH}=keep); _viewRect=keep.vr; groundTexOn=keep.tex; Object.assign(ENV,env); _lastSig=null; }
+  } finally { THUMB=false; ({ctx,grid,cam,tickCount,SILH}=keep); _viewRect=keep.vr; groundTexOn=keep.tex; Object.assign(ENV,env); _lastSig=null; }
   // auf den Inhalt zuschneiden
   const d=big.getContext('2d').getImageData(0,0,W,H).data; let x0=W,x1=-1,y0=H,y1=-1;
   for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2) if(d[(y*W+x)*4+3]>40){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }

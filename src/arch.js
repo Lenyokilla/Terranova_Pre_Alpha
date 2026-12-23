@@ -121,8 +121,8 @@ function drawArchBack(gx, gy, lift, dir) {
     ctx.strokeStyle = 'rgba(96,78,48,.28)'; ctx.lineWidth = 0.4; ctx.beginPath();
     for (let i = 0; i <= 4; i++) { let a = P(x + i * 8, 0, 0), b = P(x + i * 8, 1, 0); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); a = P(x, i / 4, 0); b = P(x + 32, i / 4, 0); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } ctx.stroke(); }
   // Schlagschatten fällt in Weltrichtung +x (wie bei allen Monumenten)
-  ctx.fillStyle = 'rgba(28,24,38,.24)'; const k = A.top * 0.0125;
-  if (!flip) poly([P(A.a0, A.t0, 0), P(A.a1 + k * 32, A.t0, 0), P(A.a1 + k * 32, A.t1, 0), P(A.a0, A.t1, 0)]);
+  ctx.fillStyle = 'rgba(28,24,38,.24)'; const k = A.top * 0.0125;                 // im Spiel übernimmt shadows.js
+  if (!THUMB) ; else if (!flip) poly([P(A.a0, A.t0, 0), P(A.a1 + k * 32, A.t0, 0), P(A.a1 + k * 32, A.t1, 0), P(A.a0, A.t1, 0)]);
   else poly([P(A.a0, A.t0, 0), P(A.a1, A.t0, 0), P(A.a1, A.t1 + k, 0), P(A.a0, A.t1 + k, 0)]);
   // Innenwand der Durchfahrt (sichtbar durch den Bogen)
   const M = '#e3d8bf', x0 = A.ox0, d = A.t1 - A.t0;

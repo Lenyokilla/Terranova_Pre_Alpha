@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.46.0 Echte Schlagschatten (shadows.js): jedes Gebäude, jede Säule, jeder Baum und die Berge werfen Schatten in ihrer wirklichen Form, tagsüber mit der Sonne wandernd (Winter länger), nachts mit dem Mond; Blumenkästen folgen der Wandschräge; Ladenbögen gemauert mit einzelnen Keilsteinen, Schlussstein, Kämpfern und sichtbarer Mauertiefe
 //  0.45.0 Mondschatten: Gebäude, Bäume und Läufer werfen nachts leichte Schatten, die mit dem Mond wandern (Stärke nach Mondphase); Mond zieht über den Himmel, Mondphase wird gespeichert
 //  0.44.1 Wolken fliegen deutlich höher über der Stadt (Schatten bleibt am Boden), Regen und Blitze fallen von dort herab; kein nebliges Halbdurchsichtig mehr beim Heranzoomen
 //  0.44.0 Neue Musik im antiken Stil (music.js): Lyra, Flöte, Rahmentrommel; ruhige Lyra bei Nacht, Trommeln bei Überfällen, Pausen dazwischen; Fix: seltenes Einfrieren beim Start
@@ -75,7 +76,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.45.0';
+const GAME_VERSION='0.46.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;

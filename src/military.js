@@ -287,6 +287,7 @@ function _fMerlons(P, axis, a, b, c, side, h) {
 }
 // Schatten auf dem Boden (innerhalb des Feldes, damit sich Nachbarfelder nicht doppelt abdunkeln)
 function _fShadow(P, rects) {
+  if (!THUMB) return;
   const c = v => Math.max(0, Math.min(1, v)); ctx.fillStyle = 'rgba(24,16,6,.24)'; ctx.beginPath();
   for (const [u0, v0, u1, v1] of rects) [[u0 - 0.02, v0 - 0.02], [u1 + 0.13, v0 - 0.02], [u1 + 0.13, v1 + 0.05], [u0 - 0.02, v1 + 0.05]].forEach((q, i) => { const p = P(c(q[0]), c(q[1]), 0); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); });
   ctx.fill();
@@ -423,12 +424,12 @@ function drawBarracks(gx, gy, baseLift) {
   const raise = (p, dh) => ({ x: p.x, y: p.y - dh * s });
 
   // Bodenschatten
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(20,12,5,0.26)'; ctx.shadowBlur = 12 * s; ctx.shadowOffsetX = 13 * s; ctx.shadowOffsetY = 8 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([g.N, g.E, g.S, g.W]); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([g.N, g.E, g.S, g.W]); ctx.restore(); }
 
   // Exerzierplatz (Sandboden)
-  ctx.fillStyle = sand; poly([g.N, g.E, g.S, g.W]);
+  ctx.fillStyle = sand; poly([g.N, g.E, g.S, g.W]); shFloor(gx, gy, [g.N, g.E, g.S, g.W]);
   ctx.strokeStyle = 'rgba(120,96,56,0.25)'; ctx.lineWidth = Math.max(1, 0.7 * s);
   for (let k = 1; k < 4; k++) { const a = P(k / 4, 0), b = P(k / 4, 1); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
 

@@ -229,40 +229,45 @@ function wallBrickLines(bl, br, tl, tr, count, color, s) {
 }
 
 function wallArch(bl, br, tl, tr, u0, u1, v0, v1, darkCol, archCol, s) {
-  const P = (u, v) => { const b = lerp(bl, br, u), t = lerp(tl, tr, u); return lerp(b, t, v); };
-  const vs = v0 + (v1 - v0) * 0.55;   // Kämpferlinie: bis hier senkrechte Laibung, darüber Rundbogen
-  const N = 18;
-  // Punkt auf der Bogenkurve (Rundung zwischen vs und v1)
-  const arcPt = tt => { const u = u0 + (u1 - u0) * tt, v = vs + (v1 - vs) * Math.sin(tt * Math.PI); return P(u, v); };
-
-  // 1) Dunkle Öffnung: senkrechte Laibung (v0..vs) + Rundbogen (vs..v1), KEINE Ziegel an den Seiten
-  ctx.fillStyle = darkCol;
-  ctx.beginPath();
-  let p = P(u0, v0); ctx.moveTo(p.x, p.y);
-  p = P(u1, v0); ctx.lineTo(p.x, p.y);
-  p = P(u1, vs); ctx.lineTo(p.x, p.y);
-  for (let i = 1; i <= N; i++) { p = arcPt(1 - i / N); ctx.lineTo(p.x, p.y); }   // Bogen von rechts nach links
-  p = P(u0, vs); ctx.lineTo(p.x, p.y);
-  ctx.closePath(); ctx.fill();
-
-  // 2) Gleichmäßig breites Ziegelband (Archivolte) NUR über dem Rundbogen
-  const bw = Math.max(2.4, 3 * s);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
-  ctx.strokeStyle = archCol; ctx.lineWidth = bw;
-  ctx.beginPath();
-  for (let i = 0; i <= N; i++) { p = arcPt(i / N); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }
-  ctx.stroke();
-  // dünne dunkle Fuge an der Bogenunterkante
-  ctx.strokeStyle = shade(archCol, -0.40); ctx.lineWidth = Math.max(1, 0.8 * s);
-  ctx.stroke();
-  // 3) radiale Ziegelfugen (Keilsteine) quer durch das Band
-  ctx.strokeStyle = shade(archCol, -0.30); ctx.lineWidth = Math.max(1, 0.7 * s);
-  for (let i = 1; i < N; i += 2) {
-    const a = arcPt((i - 0.6) / N), b = arcPt((i + 0.6) / N);
-    let nx = -(b.y - a.y), ny = (b.x - a.x); const ln = Math.hypot(nx, ny) || 1; nx /= ln; ny /= ln;
-    const c = arcPt(i / N);
-    ctx.beginPath(); ctx.moveTo(c.x - nx * bw * 0.5, c.y - ny * bw * 0.5); ctx.lineTo(c.x + nx * bw * 0.5, c.y + ny * bw * 0.5); ctx.stroke();
-  }
+  // Gemauerter Rundbogen in echten Wandmaßen: X entlang der Wand, Z nach oben (Welt-px), daher ein richtiger Halbkreis.
+  const Wp = Math.hypot(br.x - bl.x, br.y - bl.y) / s || 1, Hp = Math.hypot(tl.x - bl.x, tl.y - bl.y) / s || 1;
+  const P = (X, Z) => { const u = X / Wp, v = Z / Hp, b = lerp(bl, br, u), t = lerp(tl, tr, u); return lerp(b, t, v); };
+  const xm = (u0 + u1) / 2 * Wp, r = (u1 - u0) / 2 * Wp, z0 = v0 * Hp, z1 = v1 * Hp, rise = Math.min(r, (z1 - z0) * 0.62), zs = z1 - rise;
+  const bw = Math.min(2.5, r * 0.55), left = br.y > bl.y, dep = Math.min(2.2, r * 0.5) * s;      // Bandbreite · linke (SW-) Wand? · Mauertiefe
+  const inX = (left ? 0.894 : -0.894) * dep, inY = -0.447 * dep;                                  // Richtung in die Mauer hinein
+  const A = (a, d) => P(xm - Math.cos(a) * (r + d), zs + Math.sin(a) * (rise + d));               // a: 0 links … PI rechts; d: Abstand von der Laibung
+  const face = d => { const L = [P(xm - r - d, z0)]; for (let i = 0; i <= 18; i++) L.push(A(Math.PI * i / 18, d)); L.push(P(xm + r + d, z0)); return L; };
+  const path = (L, dx, dy) => { L.forEach((p, i) => i ? ctx.lineTo(p.x + dx, p.y + dy) : ctx.moveTo(p.x + dx, p.y + dy)); ctx.closePath(); };
+  const O = face(0), fine = s > 0.75;
+  // 1) Öffnung mit Mauertiefe: erst die gemauerte Laibung, dahinter das Dunkel des Ladens
+  ctx.save(); ctx.beginPath(); path(O, 0, 0); ctx.clip();
+  const top = P(xm, z1), bot = P(xm, z0), g = ctx.createLinearGradient(0, top.y, 0, bot.y);
+  g.addColorStop(0, shade(archCol, -0.52)); g.addColorStop(0.55, shade(archCol, -0.22)); g.addColorStop(1, shade(archCol, -0.12));
+  ctx.fillStyle = g; ctx.beginPath(); path(O, 0, 0); ctx.fill();
+  if (fine) { ctx.strokeStyle = 'rgba(40,18,8,.45)'; ctx.lineWidth = Math.max(0.5, 0.35 * s); ctx.beginPath();   // Fugen der Laibung
+    for (let z = z0 + 1.5; z < zs; z += 1.5) { const p = P(left ? xm - r : xm + r, z); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + inX, p.y + inY); }
+    for (let i = 1; i < 11; i++) { const p = A(Math.PI * i / 11, 0); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + inX, p.y + inY); } ctx.stroke(); }
+  ctx.fillStyle = darkCol; ctx.beginPath(); path(O, inX, inY); ctx.fill();
+  const d0 = P(xm, z0), gd = ctx.createLinearGradient(0, d0.y - (z1 - z0) * s, 0, d0.y); gd.addColorStop(0, 'rgba(0,0,0,.45)'); gd.addColorStop(1, 'rgba(120,84,48,.28)');   // etwas Licht fällt auf den Ladenboden
+  ctx.fillStyle = gd; ctx.beginPath(); path(O, inX, inY); ctx.fill(); ctx.restore();
+  // 2) Mörtelbett, dann jeder Keilstein einzeln in leicht anderem Brennton; Schlussstein aus Travertin
+  const band = (da, db, a0, a1, col) => { ctx.fillStyle = col; const n = Math.max(1, Math.round((a1 - a0) / 0.18)); ctx.beginPath();
+    for (let i = 0; i <= n; i++) { const p = A(a0 + (a1 - a0) * i / n, db); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }
+    for (let i = n; i >= 0; i--) { const p = A(a0 + (a1 - a0) * i / n, da); ctx.lineTo(p.x, p.y); } ctx.closePath(); ctx.fill(); };
+  const stone = left ? '#d9cbaa' : '#a99b7e', seed = (u0 * 97 + v0 * 31) | 0;
+  if (fine) {
+    band(0, bw, 0, Math.PI, left ? '#c9b48e' : '#94805f');
+    const n = Math.max(9, Math.round(Math.PI * (r + bw / 2) / 1.05) | 1), st = Math.PI / n, mid = (n - 1) / 2, gap = st * 0.1;
+    for (let i = 0; i < n; i++) { if (i === mid) continue; const t = rng2(i * 5 + seed, i + 3), li = (left ? 0.08 : 0.02) - 0.14 * (i / n);   // links oben heller, rechts dunkler
+      band(0.12, bw, i * st + gap, (i + 1) * st - gap, shade(archCol, li + (t - 0.5) * 0.22)); }
+    band(bw, bw + 0.55, 0, Math.PI, shade(archCol, left ? 0.2 : 0.06));                            // vorspringende Deckschicht
+    band(bw + 0.55, bw + 0.85, 0.25, Math.PI, 'rgba(30,16,8,.28)');                                // ihr feiner Schatten auf dem Putz
+    band(-0.35, bw + 0.9, mid * st - st * 0.18, (mid + 1) * st + st * 0.18, stone);
+    ctx.strokeStyle = 'rgba(60,44,24,.5)'; ctx.lineWidth = Math.max(0.5, 0.3 * s); for (const a of [mid * st - st * 0.18, (mid + 1) * st + st * 0.18]) { const p = A(a, -0.35), q = A(a, bw + 0.9); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); }
+    // 3) Kämpfersteine, auf denen der Bogen ruht, und eine helle Schwelle
+    for (const q of [-1, 1]) { const a = xm + q * (r - 0.25), b = xm + q * (r + bw + 0.4); ctx.fillStyle = stone; poly([P(a, zs - 1.1), P(b, zs - 1.1), P(b, zs), P(a, zs)]); ctx.fillStyle = 'rgba(40,26,12,.3)'; poly([P(a, zs - 1.45), P(b, zs - 1.45), P(b, zs - 1.1), P(a, zs - 1.1)]); }
+    ctx.fillStyle = shade(stone, -0.08); poly([P(xm - r, z0), P(xm + r, z0), P(xm + r, z0 + 0.7), P(xm - r, z0 + 0.7)]);
+  } else { band(0, bw, 0, Math.PI, archCol); band(-0.2, bw + 0.4, Math.PI / 2 - 0.16, Math.PI / 2 + 0.16, stone); }
 }
 
 
@@ -381,12 +386,13 @@ function _drawInsulaCore(gx, gy, lvl, baseLift) {
   const wallCol = houseWall(gx, gy, L);
   const c = isoCorners(gx, gy, baseLift, h);
   const R = (i) => rng2(gx * 13 + i * 7, gy * 11 + i * 3);           // feste Zufallswerte je Haus
+  if (SHREC) _shBox(gx, gy, 0, 0, 1, 1, 0, h);
   const SWo = { x: -0.894, y: 0.447 }, SEo = { x: 0.894, y: 0.447 };  // Außen-Normalen der Sichtwände (Bildschirm)
 
   // weicher Schlagschatten
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.24)'; ctx.shadowBlur = 8 * s; ctx.shadowOffsetX = 11 * s; ctx.shadowOffsetY = 6 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore(); }
 
   // Putzwände mit Verlauf (Licht oben-links)
   const gSW = ctx.createLinearGradient(c.Wt.x, c.Wt.y, c.S.x, c.S.y);
@@ -434,10 +440,10 @@ function _drawInsulaCore(gx, gy, lvl, baseLift) {
     wallPatch(b0, b1, t0, t1, u0 - du * 0.08, u1 + du * 0.08, v0 - (v1 - v0) * 0.14, v0, sw ? shade(wallCol, 0.14) : shade(wallCol, -0.12)); // Fensterbank
     if (R(k) < 0.32) {                                                                              // Blumenkasten
       wallPatch(b0, b1, t0, t1, u0, u1, v0 - (v1 - v0) * 0.30, v0 - (v1 - v0) * 0.06, '#6a4a2a');
-      const pc = lerp(lerp(b0, t0, v0), lerp(b1, t1, v0), (u0 + u1) / 2);
-      ctx.fillStyle = '#4f7a34'; ctx.beginPath(); ctx.ellipse(pc.x, pc.y - 0.6 * s, (du * 26) * s, 1.1 * s, sw ? -0.46 : 0.46, 0, 7); ctx.fill();
+      const at = (u) => lerp(lerp(b0, t0, v0), lerp(b1, t1, v0), u0 + du * u);                      // Punkt auf der Kastenoberkante, folgt der Wandschräge
+      for (let i = 0; i <= 6; i++) { const p = at(i / 6); ctx.fillStyle = i % 2 ? '#4f7a34' : '#5f8c3e'; ctx.beginPath(); ctx.arc(p.x, p.y - (0.2 + (i % 2) * 0.35) * s, 0.95 * s, 0, 7); ctx.fill(); }
       ctx.fillStyle = flowers[(R(k + 3) * 3) | 0];
-      for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.arc(pc.x + i * 2.2 * s * (sw ? 1 : 1), pc.y - 1 * s + i * (sw ? -1.1 : 1.1) * s, 0.75 * s, 0, 7); ctx.fill(); }
+      for (let i = 0; i < 4; i++) { const p = at(0.08 + i * 0.28); ctx.beginPath(); ctx.arc(p.x, p.y - (0.8 + (i % 2) * 0.5) * s, 0.6 * s, 0, 7); ctx.fill(); }
     }
   }
   // Sonnensegel über einem Ladenbogen
@@ -479,7 +485,7 @@ function _drawInsulaCore(gx, gy, lvl, baseLift) {
   for (let f = 0; f < floors; f++) {
     const b0 = f / floors, bh = 1 / floors, v0 = b0 + 0.24 * bh, v1 = b0 + 0.68 * bh;
     if (f === 0) {
-      const av0 = b0 + 0.02 * bh, av1 = b0 + 0.82 * bh;
+      const av0 = b0 + 0.02 * bh, av1 = b0 + 0.76 * bh;
       if (floors === 1) {
         wallArch(c.W, c.S, c.Wt, c.St, 0.34, 0.66, av0, av1, archDarkSW, archBrickSW, s);
         wallArch(c.S, c.E, c.St, c.Et, 0.34, 0.66, av0, av1, archDarkSE, archBrickSE, s);
@@ -500,7 +506,7 @@ function _drawInsulaCore(gx, gy, lvl, baseLift) {
     }
   }
   // Ladensegel über den Erdgeschoss-Bögen (Mietshäuser)
-  if (L >= 1 && L <= 3) arches.forEach(([u0, u1, v], i) => { if (R(30 + i) < 0.75) { awning(true, u0 - 0.02, u1 + 0.02, v + 0.02 / floors, 40 + i); awning(false, u0 - 0.02, u1 + 0.02, v + 0.02 / floors, 50 + i); } });
+  if (L >= 1 && L <= 3) arches.forEach(([u0, u1, v], i) => { const z = v + 3.2 / h; if (R(30 + i) < 0.38) awning(true, u0 - 0.05, u1 + 0.05, z, 40 + i); if (R(34 + i) < 0.38) awning(false, u0 - 0.05, u1 + 0.05, z, 50 + i); });
   // Holzbalkone am Mietshaus (Stufe 2-3) im 2. Geschoss
   if (L === 2 || L === 3) { const v = 1 / floors; balcony(true, v, 0.10, 0.90); if (R(77) < 0.6) balcony(false, v, 0.10, 0.90); }
 
@@ -630,7 +636,7 @@ function steam(x, y, s, seed) {
 // ===== Öl-Kette: Olivenhain & Ölpresse =====
 
 // kleiner knorriger Olivenbaum: silbrig-grüne Krone, schmaler Stamm
-function drawOliveTree(x,y,s,seed){
+function drawOliveTree(x,y,s,seed){ if(SHREC) _shCrown(x,y,s,1.8,[[5,8],[8,14],[4,20]]);
   const sway=Math.sin(animT*1.1+seed)*0.8*s;
   ctx.strokeStyle='#8a7458'; ctx.lineWidth=Math.max(1.2,1.4*s);
   ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+sway*0.3,y-4*s); ctx.stroke();
@@ -655,7 +661,7 @@ function drawOlivegrove(gx,gy,baseLift){
 
 // ===== Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof =====
 // Apfelbaum: runde dunkle Krone, Früchte je Jahreszeit (Winter kahl, Herbst voll behangen)
-function drawFruitTree(x,y,s,seed){
+function drawFruitTree(x,y,s,seed){ if(SHREC) _shCrown(x,y,s,1.8,[[5,8],[8,14],[4,20]]);
   const si=seasonIndex(tickCount), sway=Math.sin(animT*1.0+seed)*0.7*s;
   ctx.fillStyle='rgba(28,38,18,.18)'; ctx.beginPath(); ctx.ellipse(x+2*s,y+1*s,4.6*s,1.8*s,0,0,7); ctx.fill();
   ctx.strokeStyle='#6e5034'; ctx.lineWidth=Math.max(1.3,1.6*s);
@@ -904,14 +910,14 @@ function drawBuilding(gx, gy, kind, lvl, baseLift, statusEffects) {
   const c = isoCorners(gx, gy, baseLift, h);
 
   // --- TRICK 1: ATMOSPHÄRISCHER SOFT-SCHATTEN (Canvas Filter) ---
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(25, 15, 5, 0.25)';
   ctx.shadowBlur = 8 * s;
   ctx.shadowOffsetX = 12 * s;
   ctx.shadowOffsetY = 6 * s;
   ctx.fillStyle = 'rgba(0,0,0,0.01)'; // Unsichtbarer Körper wirft echten Weichzeichner-Schatten
   poly([c.W, c.S, c.E, c.N]);
-  ctx.restore();
+  ctx.restore(); }
 
   // --- TRICK 2: GRADIENTEN STATT FLAT COLORS (Licht von oben-links) ---
   const gradSW = ctx.createLinearGradient(c.W.x, c.Wt.y, c.S.x, c.S.y);
@@ -1189,15 +1195,17 @@ function drawVenue(gx, gy, baseLift, kind) {
   }
 
   // --- Bodenschatten über den ganzen Footprint ---
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 12 * s; ctx.shadowOffsetX = 14 * s; ctx.shadowOffsetY = 8 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([g.N, g.E, g.S, g.W]); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([g.N, g.E, g.S, g.W]); ctx.restore(); }
 
   // --- helle Steinplattform als Sockel ---
   ctx.fillStyle = shade(stone, -0.04); poly([g.N, g.E, g.S, g.W]);
   ctx.strokeStyle = 'rgba(70,52,30,.16)'; ctx.lineWidth = Math.max(1, 0.6 * s);                 // Pflasterfugen
   for (let k = 1; k < w * 4; k++) { const a = P(k / (w * 4), 0), b = P(k / (w * 4), 1); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
   for (let k = 1; k < h * 4; k++) { const a = P(0, k / (h * 4)), b = P(1, k / (h * 4)); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+
+  shFloor(gx, gy, [g.N, g.E, g.S, g.W]);
 
   // ===== Theater: halbkreisförmige Sitztribüne (cavea) blickt auf eine vordere Bühne =====
   // Eigenständige Variante: hinten (N) ein Sitzhalbrund, das nach innen/unten abfällt,
@@ -1746,9 +1754,9 @@ function pitDetail(gr, floorCol, faceCol, seed, crane, blockCol) {
 function drawClaypit(gx, gy, baseLift) {
   const s = cam.scale, rim = '#9c7b4e', brickCol = '#a4593d';
   const g0 = isoCorners(gx, gy, baseLift, 0), gr = isoCorners(gx, gy, baseLift, 4);
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.18)'; ctx.shadowBlur = 6 * s; ctx.shadowOffsetX = 8 * s; ctx.shadowOffsetY = 4 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([g0.W, g0.S, g0.E, g0.N]); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([g0.W, g0.S, g0.E, g0.N]); ctx.restore(); }
   const gSW = ctx.createLinearGradient(g0.W.x, gr.Wt.y, g0.S.x, g0.S.y);
   gSW.addColorStop(0, shade(brickCol, -0.05)); gSW.addColorStop(1, shade(brickCol, -0.18));
   ctx.fillStyle = gSW; poly([g0.W, g0.S, gr.St, gr.Wt]);
@@ -1811,9 +1819,9 @@ function drawPottery(gx, gy, baseLift) {
     bx: (mN.x + mE.x + mS.x + mW.x) / 4, by: (mN.y + mE.y + mS.y + mW.y) / 4
   };
   // Schatten
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 7 * s; ctx.shadowOffsetX = 8 * s; ctx.shadowOffsetY = 5 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore(); }
   // runder Kuppel-Brennofen aus Ziegeln mit glühendem Schürloch
   const A = _arch(gx, gy, baseLift);
   A.drum(0.42, 0.3, 0.27, 0, 7, '#b0785a'); A.drumRows(0.42, 0.3, 0.27, 0, 7, 2, 'rgba(80,36,20,.35)');
@@ -1938,9 +1946,9 @@ function drawWorkshop(gx, gy, baseLift) {
     bx: (mN.x + mE.x + mS.x + mW.x) / 4, by: (mN.y + mE.y + mS.y + mW.y) / 4
   };
   // Schatten
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.22)'; ctx.shadowBlur = 7 * s; ctx.shadowOffsetX = 8 * s; ctx.shadowOffsetY = 5 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore(); }
   // offener Bretterschuppen mit Pultdach, darunter Bohlenlager und Regal
   const A = _arch(gx, gy, baseLift), Q = A.P;
   A.floor(0.03, 0.03, 0.97, 0.97, '#b99c6a');
@@ -2020,8 +2028,8 @@ function drawWell(gx, gy, baseLift) {
   const ctr = { x: c.bx, y: c.by };
   const I = p => ({ x: ctr.x + (p.x - ctr.x) * 0.58, y: ctr.y + (p.y - ctr.y) * 0.58 });
   const Ih = p => ({ x: I(p).x, y: I(p).y - 8 * s });
-  ctx.save(); ctx.translate(c.bx + 6 * s, c.by + 3 * s); ctx.scale(1, TH / TW);
-  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.arc(0, 0, TW * 0.34 * s, 0, 7); ctx.fill(); ctx.restore();
+  if (THUMB) { ctx.save(); ctx.translate(c.bx + 6 * s, c.by + 3 * s); ctx.scale(1, TH / TW);
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.arc(0, 0, TW * 0.34 * s, 0, 7); ctx.fill(); ctx.restore(); }
   const gSW = ctx.createLinearGradient(I(c.W).x, Ih(c.W).y, I(c.S).x, I(c.S).y);
   gSW.addColorStop(0, marble); gSW.addColorStop(1, shade(marble, -0.12));
   ctx.fillStyle = gSW; poly([I(c.W), I(c.S), Ih(c.S), Ih(c.W)]);
@@ -2090,14 +2098,15 @@ function marketStall(x,y,s,kind,seed){
 function drawMarket(gx, gy, baseLift) {
   const s = cam.scale, stone = '#cdb78c';
   const c = isoCorners(gx, gy, baseLift, 4);
-  ctx.save(); ctx.translate(c.bx + 7 * s, c.by + 3 * s); ctx.scale(1, TH / TW);
-  ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.beginPath(); ctx.arc(0, 0, TW * 0.42 * s, 0, 7); ctx.fill(); ctx.restore();
+  if (THUMB) { ctx.save(); ctx.translate(c.bx + 7 * s, c.by + 3 * s); ctx.scale(1, TH / TW);
+  ctx.fillStyle = 'rgba(0,0,0,.14)'; ctx.beginPath(); ctx.arc(0, 0, TW * 0.42 * s, 0, 7); ctx.fill(); ctx.restore(); }
   ctx.fillStyle = shade(stone, -0.10); poly([c.W, c.S, c.St, c.Wt]);              // Plattform-Kanten
   ctx.fillStyle = shade(stone, -0.30); poly([c.S, c.E, c.Et, c.St]);
   ctx.fillStyle = shade(stone, 0.08); poly([c.Nt, c.Et, c.St, c.Wt]);             // Pflaster
   ctx.strokeStyle = 'rgba(120,95,60,.28)'; ctx.lineWidth = 1;
   for (let t = 0.25; t < 1; t += 0.25) { let a = lerp(c.Wt, c.Nt, t), b = lerp(c.St, c.Et, t); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     a = lerp(c.Wt, c.St, t); b = lerp(c.Nt, c.Et, t); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  shFloor(gx, gy, [c.Nt, c.Et, c.St, c.Wt]);
   const tile = (grid[gy] && grid[gy][gx]) || {};
   let kinds = ['bread','fish','fruit','veg','meat','cer','oil','wine','cloth','furn'].filter(k => (tile[k] || 0) > 0);
   if (!kinds.length) kinds = [null, null];
@@ -2139,9 +2148,9 @@ function drawQuarry(gx, gy, baseLift, marble) {
   const rim = marble ? '#b9b09c' : '#8d8884';
   const bTop = marble ? '#e9e4d9' : '#9a948a', bLeft = marble ? '#cdc8bd' : '#6f6a62', bRight = marble ? '#bdb8ad' : '#5e5a52';
   const g0 = isoCorners(gx, gy, baseLift, 0), gr = isoCorners(gx, gy, baseLift, 4);
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.18)'; ctx.shadowBlur = 6 * s; ctx.shadowOffsetX = 8 * s; ctx.shadowOffsetY = 4 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([g0.W, g0.S, g0.E, g0.N]); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([g0.W, g0.S, g0.E, g0.N]); ctx.restore(); }
   const gSW = ctx.createLinearGradient(g0.W.x, gr.Wt.y, g0.S.x, g0.S.y);
   gSW.addColorStop(0, shade(rim, -0.04)); gSW.addColorStop(1, shade(rim, -0.18));
   ctx.fillStyle = gSW; poly([g0.W, g0.S, gr.St, gr.Wt]);
@@ -2165,9 +2174,9 @@ function drawWarehouse(gx, gy, baseLift) {
   let mst = tile;
   if (tile && tile.wh) { const a = tile.wh; if (grid[a[1]] && grid[a[1]][a[0]]) mst = grid[a[1]][a[0]]; }
   const c = isoCorners(gx, gy, baseLift, 3);
-  ctx.save();
+  if (THUMB) { ctx.save();
   ctx.shadowColor = 'rgba(25,15,5,0.16)'; ctx.shadowBlur = 6 * s; ctx.shadowOffsetX = 7 * s; ctx.shadowOffsetY = 4 * s;
-  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore();
+  ctx.fillStyle = 'rgba(0,0,0,0.01)'; poly([c.W, c.S, c.E, c.N]); ctx.restore(); }
   // niedrige Sockelwände
   const wall = '#cdb78c';
   ctx.fillStyle = shade(wall, -0.12); poly([c.W, c.S, c.St, c.Wt]);
@@ -2176,6 +2185,7 @@ function drawWarehouse(gx, gy, baseLift) {
   ctx.fillStyle = (bay === 3) ? '#b59b6b' : '#caa674'; poly([c.Nt, c.Et, c.St, c.Wt]);
   ctx.strokeStyle = 'rgba(80,55,25,.4)'; ctx.lineWidth = Math.max(1, 0.7 * s);
   for (let t = 0.25; t < 1; t += 0.25) { const a = lerp(c.Wt, c.Nt, t), b = lerp(c.St, c.Et, t); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  shFloor(gx, gy, [c.Nt, c.Et, c.St, c.Wt]);
   // Eckpfosten + Querbalken (verbinden die 4 Buchten optisch zu einem Hof)
   const postH = 13 * s;
   for (const p of [c.Nt, c.Et, c.St, c.Wt]) {
@@ -2258,6 +2268,7 @@ function _mk(gx, gy, baseLift) {
   const s = cam.scale, bl = (baseLift || 0) * s;
   const P = (u, v, h) => { const p = project(gx + u, gy + v); return { x: p.x, y: p.y - bl - h * s }; };
   const box = (u0, v0, u1, v1, h0, h1, col, opt) => {
+    if (SHREC) _shBox(gx, gy, u0, v0, u1, v1, h0, h1);
     const sw = [P(u0, v1, h0), P(u1, v1, h0), P(u1, v1, h1), P(u0, v1, h1)];
     const se = [P(u1, v1, h0), P(u1, v0, h0), P(u1, v0, h1), P(u1, v1, h1)];
     const top = [P(u0, v0, h1), P(u1, v0, h1), P(u1, v1, h1), P(u0, v1, h1)];
@@ -2268,7 +2279,8 @@ function _mk(gx, gy, baseLift) {
   };
   return { s, P, box };
 }
-function _groundShadow(gx, gy, baseLift, k) {
+function _groundShadow(gx, gy, baseLift, k) {                             // nur noch im Menübild; im Spiel: shadows.js
+  if (!THUMB) return;
   const s = cam.scale, p = project(gx + 0.5, gy + 0.5);
   ctx.save(); ctx.translate(p.x + 6 * s, p.y + 3 * s - (baseLift || 0) * s); ctx.scale(1, TH / TW);
   ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.arc(0, 0, TW * k * s, 0, 7); ctx.fill(); ctx.restore();
@@ -2345,9 +2357,10 @@ function drawHonorColumn(gx, gy, baseLift) {
   const { s, P, box } = _mk(gx, gy, baseLift), M = '#ece4d0';
   _groundShadow(gx, gy, baseLift, 0.3);
   const c = isoCorners(gx, gy, baseLift, 0), ctr = { x: c.bx, y: c.by }; statuePlaza(c, ctr, s);
-  // langer Schatten der Säule
-  ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,.16)'; ctx.lineWidth = 6 * s; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(ctr.x, ctr.y); ctx.lineTo(ctr.x + 26 * s, ctr.y + 12 * s); ctx.stroke(); ctx.restore();
+  if (SHREC) _shRound(gx, gy, 0.5, 0.5, [[0.1, 15], [0.1, 78], [0.04, 92]]);
+  shFloor(gx, gy, [c.N, c.E, c.S, c.W]);
+  if (THUMB) { ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,.16)'; ctx.lineWidth = 6 * s; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(ctr.x, ctr.y); ctx.lineTo(ctr.x + 26 * s, ctr.y + 12 * s); ctx.stroke(); ctx.restore(); }
   const pl = box(0.3, 0.3, 0.7, 0.7, 0, 13, M);
   box(0.27, 0.27, 0.73, 0.73, 13, 15, '#f4eddb');
   // Weiheinschrift: „Senat und Volk von Rom dem besten Princeps“ / „dem Imperator Caesar Augustus, Vater des Vaterlandes“
