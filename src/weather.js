@@ -12,6 +12,8 @@ function makeCloud(spread){
     drift: 0.12+Math.random()*0.12,
     raining: Math.random()<0.30,
     storm: Math.random()<0.35,           // Gewitterzelle (Blitze, wenn sie regnet)
+    alt: Math.random()*60,               // zusätzliche Flughöhe (Welt-px), jede Wolke etwas anders
+    age: spread ? 9 : 0,                 // Sekunden seit Entstehung (sanftes Einblenden)
     seed: Math.random()*1000,
     toggle: 5+Math.random()*9,
     rain: 0                              // 0..1 Überblendung zur Regenwolke
@@ -42,6 +44,14 @@ function cloudLobes(){
   L.sort((a,b)=>a.y-b.y);
   return L;
 }
+// Flughöhe: Unterkante auch der größten Wolke bleibt klar über Dächern und Bergen.
+// Schatten, Regenfuß und Blitzeinschlag bleiben am Boden bei (gx,gy), nur der Wolkenkörper schwebt oben.
+const CLOUD_H=215, CLOUD_OUT=14;                             // Welt-px; Felder hinter dem Kartenrand bis zum Recyceln
+function cloudLift(c){return CLOUD_H+(c.alt||0);}
+// Körper: weich ein- und hinter dem Kartenrand ausblenden (er hängt optisch noch über der Karte)
+function cloudVis(c){const o=Math.max(c.gx,c.gy)-GRID; return Math.max(0,Math.min(1,(c.age==null?9:c.age)/4,(CLOUD_OUT-o)/6));}
+// Schatten/Regen: nur, solange der Bodenpunkt über der Karte liegt
+function cloudGround(c){const o=Math.max(c.gx-GRID,c.gy-GRID,-c.gx,-c.gy); return Math.max(0,Math.min(1,(5-o)/4));}
 const CLOUD_RES=96;                                         // Sprite-Pixel je Wolkenradius
 function buildCloudSprites(c){
   const R=CLOUD_RES, W=Math.ceil(R*2.7), H=Math.ceil(R*1.9), ox=W/2, oy=H*0.58;
@@ -93,7 +103,7 @@ function buildCloudSprites(c){
   }
   c.spr={light:body(false), dark:body(true), shadow:shadow(), W, H, ox, oy};
 }
-function initClouds(){clouds.length=0; const n=3+(Math.random()*2|0);
+function initClouds(){clouds.length=0; const n=4;
   for(let i=0;i<n;i++) clouds.push(makeCloud(true));}
 function updateClouds(dt){
   // Wind: langsam schwankend, mit Böen
@@ -103,10 +113,11 @@ function updateClouds(dt){
   for(const c of clouds){
     const wk=0.45+ENV.wind*0.75;
     c.gx+=c.speed*dt*wk; c.gy+=c.drift*dt*wk;
+    c.age=(c.age==null?9:c.age)+dt;
     c.toggle-=dt; if(c.toggle<=0){ const pr=ENV.regime==='drought'?0.04:ENV.regime==='wet'?0.7:0.4; c.raining=Math.random()<pr; c.storm=Math.random()<0.35; c.toggle=5+Math.random()*9;}
     if(c.gx>-2&&c.gx<GRID+2&&c.gy>-2&&c.gy<GRID+2) rs+=c.rain;
     const tgt=c.raining?1:0; c.rain+=(tgt-c.rain)*Math.min(1,dt*0.6);   // weich zu/von Regenwolke überblenden
-    if(c.gx>GRID+6 || c.gy>GRID+6){const n=makeCloud(false); Object.assign(c,n);}  // recyceln (neue Form)
+    if(c.gx>GRID+CLOUD_OUT || c.gy>GRID+CLOUD_OUT){const n=makeCloud(false); Object.assign(c,n);}  // recyceln (neue Form)
   }
   ENV.rainAmt=Math.min(1,rs/1.6);
   // Nässe: steigt bei Regen, trocknet danach langsam (im Sommer schneller)
@@ -129,29 +140,31 @@ function updateClouds(dt){
 }
 // Blitz und Aufhellung klingen in Echtzeit ab (auch bei Pause sichtbar zu Ende)
 function updateFlash(rdt){ if(ENV.flash>0) ENV.flash=Math.max(0,ENV.flash-rdt*2.6); if(ENV.bolt){ ENV.bolt.t+=rdt; if(ENV.bolt.t>0.45) ENV.bolt=null; } }
-// Sichtbarkeit der Wolken: voll beim Rauszoomen, erst spät beim Reinzoomen ausblenden
-function cloudFade(){return Math.max(0,Math.min(1,(1.5-cam.scale)/(1.5-1.05)));}
+// Sichtbarkeit der Wolken: voll beim Rauszoomen; beim Reinzoomen taucht die Kamera zügig unter ihnen durch
+// (kurzer Übergang – lange halb durchsichtige Wolken sehen wie Nebel aus)
+function cloudFade(){return Math.max(0,Math.min(1,(0.95-cam.scale)/(0.95-0.82)));}
 function drawWeather(){
   const fade=cloudFade(), sc=cam.scale, light=ENV.daylight;
   for(const c of clouds) if(!c.spr||!c.lobes) { if(!c.lobes) c.lobes=cloudLobes(); if(c.rain==null) c.rain=c.raining?1:0; buildCloudSprites(c); }
   // 1) Wolkenschatten: dunkeln das Gelände echt ab (multiplizieren statt grau überlagern), nachts kaum sichtbar
-  if(light>0.08){
+  const shl=Math.max(light,moonState().k*0.6);                 // nachts leichte Wolkenschatten im Mondlicht
+  if(shl>0.08){
     ctx.save(); ctx.globalCompositeOperation='multiply';
     for(const c of clouds){ const p=project(c.gx,c.gy), sp=c.spr;
       const R=c.r*TW*0.5*sc, k=R/CLOUD_RES;
       ctx.save(); ctx.translate(p.x+14*sc, p.y+9*sc); ctx.scale(1,TH/TW*1.35);
-      ctx.globalAlpha=Math.min(1,(0.95+0.5*c.rain)*light);
+      ctx.globalAlpha=Math.min(1,(0.95+0.5*c.rain)*shl)*cloudGround(c);
       ctx.drawImage(sp.shadow,-sp.ox*k,-sp.oy*k,sp.W*k,sp.H*k);
       ctx.restore(); }
     ctx.restore();
   }
   // 2) Niederschlag unter den Wolken: Regen (mit Spritzern am Boden) oder Schnee
   const snowy=ENV.snow>0.5;
-  for(const c of clouds){ if(c.rain<0.05)continue;
-    const p=project(c.gx,c.gy); const w=c.r*TW*0.42*sc, top=p.y-70*sc, span=92*sc;
+  for(const c of clouds){ const wet=c.rain*cloudGround(c); if(wet<0.05)continue;
+    const p=project(c.gx,c.gy); const w=c.r*TW*0.42*sc, lift=cloudLift(c), top=p.y-(lift-10)*sc, span=(lift+12)*sc, dens=span/(92*sc);   // Regen fällt die ganze Höhe herab
     if(snowy){                                                     // Schneeflocken: langsam, taumelnd
-      const count=Math.max(14,Math.round(w/2.2));
-      ctx.fillStyle='rgba(250,252,255,'+(0.85*c.rain).toFixed(3)+')';
+      const count=Math.round(Math.max(14,w/2.2)*dens);
+      ctx.fillStyle='rgba(250,252,255,'+(0.85*wet).toFixed(3)+')';
       for(let i=0;i<count;i++){
         const fx=p.x-w+((i*0.618+c.seed)%1)*2*w + Math.sin(animT*1.3+i*1.9)*5*sc + ENV.wind*((animT*14+i*7)%span)*0.25;
         const fy=top+((animT*(26+(i%5)*4)*sc + i*37 + c.seed*40) % span);
@@ -159,17 +172,17 @@ function drawWeather(){
         ctx.beginPath(); ctx.arc(fx,fy,r,0,7); ctx.fill(); }
       continue;
     }
-    const count=Math.max(10,Math.round(w/3)), slant=(1.2+ENV.wind*3.2)*sc;
+    const count=Math.round(Math.max(10,w/3)*dens), slant=(1.2+ENV.wind*3.2)*sc;
     ctx.lineWidth=Math.max(1,0.8*sc); ctx.lineCap='round';
     for(let i=0;i<count;i++){
       const fx=p.x - w + (i+0.5)/count*2*w + Math.sin(c.seed+i*1.7)*4*sc;
       const y0=top + ((animT*300 + i*53 + c.seed*60) % span), len=(7+((i*7)%5))*sc;
-      const a=(0.24+0.28*(1-fade))*c.rain*(0.6+0.4*Math.sin(i*2.3+c.seed));
+      const a=(0.24+0.28*(1-fade))*wet*(0.6+0.4*Math.sin(i*2.3+c.seed));
       ctx.strokeStyle='rgba(176,204,230,'+a.toFixed(3)+')';
       ctx.beginPath();ctx.moveTo(fx,y0);ctx.lineTo(fx-slant,y0+len);ctx.stroke();
     }
     // Spritzer/Ringe am Boden unter der Wolke (Wasser: Ringe, Land: kurze Tropfen-Kränze)
-    const nS=Math.round(10*c.rain*Math.min(1.6,sc+0.3));
+    const nS=Math.round(10*wet*Math.min(1.6,sc+0.3));
     ctx.lineWidth=Math.max(0.8,0.7*sc);
     for(let i=0;i<nS;i++){
       const cyc=animT*2.2+i*0.379, n=Math.floor(cyc), t=cyc-n;
@@ -177,7 +190,7 @@ function drawWeather(){
       const u=(h1-Math.floor(h1))*2-1, v=(h2-Math.floor(h2))*2-1;
       if(u*u+v*v>1) continue;
       const sx=p.x+u*w*0.95, sy=p.y+v*w*0.48+6*sc, rr=(1+t*4.5)*sc;
-      ctx.strokeStyle='rgba(214,230,244,'+(0.5*(1-t)*c.rain).toFixed(3)+')';
+      ctx.strokeStyle='rgba(214,230,244,'+(0.5*(1-t)*wet).toFixed(3)+')';
       ctx.beginPath(); ctx.ellipse(sx,sy,rr,rr*0.45,0,0,7); ctx.stroke();
     }
     ctx.lineCap='butt';
@@ -185,9 +198,9 @@ function drawWeather(){
   // 3) Wolkenkörper (Deckkraft folgt dem Zoom), Regenwolken dunkler, Schneewolken heller
   if(fade>0.02){
     for(const c of clouds){ const p=project(c.gx,c.gy), sp=c.spr;
-      const R=c.r*TW*0.5*sc, k=R/CLOUD_RES, cy=p.y-80*sc;
+      const R=c.r*TW*0.5*sc, k=R/CLOUD_RES, cy=p.y-cloudLift(c)*sc;
       const x=p.x-sp.ox*k, y=cy-sp.oy*k, w=sp.W*k, h=sp.H*k;
-      const a=0.92*fade, dk=c.rain*(snowy?0.45:1);
+      const a=0.96*fade*cloudVis(c), dk=c.rain*(snowy?0.45:1);
       if(dk<0.98){ ctx.globalAlpha=a*(1-dk); ctx.drawImage(sp.light,x,y,w,h); }
       if(dk>0.02){ ctx.globalAlpha=a*dk; ctx.drawImage(sp.dark,x,y,w,h); }
     }
@@ -196,10 +209,10 @@ function drawWeather(){
   // 4) Blitz: gezackter Strahl von der Wolke zum Boden, mit Verästelung und Glühen
   const b=ENV.bolt;
   if(b && b.c){ const c=b.c, p=project(c.gx+b.ox*c.r*0.5, c.gy+b.oy*c.r*0.5);
-    const x0=p.x+(Math.sin(b.seed)*10)*sc, y0=p.y-80*sc+12*sc, x1=p.x, y1=p.y+4*sc;
+    const x0=p.x+(Math.sin(b.seed)*10)*sc, y0=p.y-(cloudLift(c)-12)*sc, x1=p.x, y1=p.y+4*sc;
     const flick=(b.t<0.08||(b.t>0.14&&b.t<0.22))?1:0.35;
     let rs=b.seed; const rnd=()=>{rs=(rs*16807+11)%2147483647; return (rs%10000)/10000;};
-    const pts=[[x0,y0]], N=9;
+    const pts=[[x0,y0]], N=14;
     for(let i=1;i<N;i++){ const t=i/N; pts.push([x0+(x1-x0)*t+(rnd()-0.5)*16*sc, y0+(y1-y0)*t]); }
     pts.push([x1,y1]);
     ctx.save(); ctx.lineJoin='round'; ctx.lineCap='round';

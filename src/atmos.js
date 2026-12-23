@@ -64,8 +64,8 @@ function drawSky(w,h){
   for(const st of _stars){ const tw=0.6+0.4*Math.sin(animT*2+st.p+performance.now()/900);
     ctx.globalAlpha=a*(0.35+0.65*st.m)*tw; ctx.fillStyle=st.m>0.85?'#ffe8c8':'#e8eeff';
     const r=st.m>0.9?1.3:st.m>0.6?0.9:0.6; ctx.fillRect(st.x*w-r/2,st.y*h-r/2,r,r); }
-  // Mond oben rechts mit Phase und Hof
-  const mx=w-70, my=90, R=16, ph=ENV.moon||0;
+  // Mond mit Phase und Hof: zieht über die Nacht von rechts nach links über den Himmel (passend zu den Mondschatten)
+  const M=moonState(), mx=w*(0.88-0.76*M.t), my=175-95*M.up, R=16, ph=ENV.moon||0;
   ctx.globalAlpha=a*(0.25+0.5*(ENV.moonLight||0));
   const hal=ctx.createRadialGradient(mx,my,R*0.8,mx,my,R*4); hal.addColorStop(0,'rgba(220,230,255,.5)'); hal.addColorStop(1,'rgba(220,230,255,0)');
   ctx.fillStyle=hal; ctx.beginPath(); ctx.arc(mx,my,R*4,0,7); ctx.fill();
@@ -105,6 +105,66 @@ function drawFog(w,h){
   ctx.fillStyle='rgba(222,228,234,'+(a*0.16).toFixed(3)+')';        // allgemeiner Dunst
   ctx.fillRect(0,0,w,h);
   ctx.restore();
+}
+
+// ---- Mondschatten: wandern über die Nacht ----
+// Der Mond zieht jede Nacht von rechts nach links über den Himmel; die Schatten schwenken entgegen von links
+// über vorne nach rechts – lang bei Mondauf- und -untergang, kurz um Mitternacht. Stärke folgt der Mondphase,
+// Regenwolken schwächen ihn ab. Gezeichnet wird EINE Maske auf den Boden (keine doppelt dunklen
+// Überlappungen), bevor Bäume, Gebäude und Figuren darübergemalt werden.
+ENV.dayN=4;                                                    // neues Spiel beginnt mit fast vollem Mond
+function moonState(){
+  const t=Math.max(0,Math.min(1,((ENV.day+0.25)%1)/0.5)), up=Math.sin(t*Math.PI);      // t: 0 Abend … 1 Morgen
+  const on=ENV.dayOn&&(ENV.day>0.7||ENV.day<0.3);
+  const k=on?_smooth(0.45,0.95,ENV.night)*_smooth(0.02,0.3,up)*(0.4+0.6*(ENV.moonLight||0))*(1-0.7*ENV.rainAmt):0;
+  const az=Math.PI*(0.92-0.84*t), alt=(20+40*up)*Math.PI/180;                            // Bildschirmrichtung · Höhe über dem Horizont
+  const len=Math.min(2.3,1/Math.tan(alt))*0.84;                                         // Schattenlänge je px Objekthöhe
+  return {t,up,k,vx:Math.cos(az)*len,vy:Math.sin(az)*len*0.5};
+}
+let _MS=null;
+function _hullPath(g,pts){                                       // konvexe Hülle als Teilpfad (alle gleich orientiert -> Vereinigung)
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const half=P=>{ const h=[]; for(const p of P){ while(h.length>1){ const a=h[h.length-2],b=h[h.length-1]; if((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])<=0) h.pop(); else break; } h.push(p); } h.pop(); return h; };
+  const H=half(pts).concat(half(pts.slice().reverse()));
+  H.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); g.closePath();
+}
+function drawMoonShadows(w,h){
+  const M=moonState(); if(M.k<0.03) return;
+  const s=cam.scale, K=QUALITY.eco||s<0.45?0.5:0.75, W=Math.ceil(w*K), H=Math.ceil(h*K), m=150*s+60;
+  if(!_MS) _MS=document.createElement('canvas');
+  if(_MS.width!==W||_MS.height!==H){ _MS.width=W; _MS.height=H; }
+  const g=_MS.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,W,H); g.setTransform(K,0,0,K,0,0);
+  g.fillStyle=g.strokeStyle='#0a1026'; g.lineCap='round'; g.beginPath();
+  const box=(b)=>{ const e=b.e||0, top=e+b.H*s, pts=[];
+    for(const [gx,gy] of [[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]]){ const p=project(gx,gy);
+      pts.push([p.x+M.vx*e,p.y+M.vy*e],[p.x+M.vx*top,p.y+M.vy*top]); }
+    _hullPath(g,pts); };
+  const trees=[];
+  for(let y=0;y<GRID;y++)for(let x=0;x<GRID;x++){
+    const c=grid[y][x], tp=c.type, p=project(x+0.5,y+0.5);
+    if(p.x<-m||p.x>w+m||p.y<-m||p.y>h+m) continue;
+    if(tp==='empty'){ if((TERR[c.terr]||TERR.grass).trees) trees.push([x,y,p]); continue; }
+    if(c.aq||tp==='aqueduct'){ aqBoxes(x,y,0).forEach(box); if(tp==='aqueduct') continue; }
+    if(isSlave(c)||!BUILD[tp]) continue;
+    if(tp==='arch'&&c.archDir){ archBoxes(x,y,c.archDir).forEach(box); continue; }
+    const HH=_occH(tp,c), f=BUILD[tp].foot||[1,1]; if(HH<=0||tp==='ruin') continue;
+    for(const [u0,v0,u1,v1,hh] of (tp==='wall'||tp==='tower'||tp==='gate'?fortShape(x,y):_occShape(tp,HH)))
+      box({x0:x+u0*f[0],y0:y+v0*f[1],x1:x+u1*f[0],y1:y+v1*f[1],H:hh});
+  }
+  g.fill();
+  // Bäume: Stamm + Krone in drei Scheiben (gleiche Standorte und Größen wie treeDeco)
+  const CR={fir:[[12,8],[24,5.5],[36,2.5]],leaf:[[17,7.5],[24,9.5],[31,7]],pine:[[29,9],[34,11],[38,7]]};
+  for(const [x,y,p] of trees){ const type=grid[y][x].forest||'fir', cr=CR[type]||CR.fir, n=1+((x*7+y*3)%2);
+    for(let i=0;i<n;i++){
+      const bx=p.x+(rng2(x*9+i,y)-0.5)*TW*0.42*s, by=p.y+(rng2(x,y*9+i)-0.5)*TH*0.42*s, sc=(0.85+rng2(x+i,y+i)*0.4)*s;
+      const X=q=>bx+M.vx*q*sc, Y=q=>by+M.vy*q*sc;
+      g.lineWidth=2.2*sc; g.beginPath(); g.moveTo(bx,by); g.lineTo(X(cr[1][0]),Y(cr[1][0])); g.stroke();
+      g.beginPath(); for(const [q,r] of cr){ g.moveTo(X(q)+r*sc,Y(q)); g.ellipse(X(q),Y(q),r*sc,r*0.6*sc,0,0,7); } g.fill(); } }
+  // Läufer: schmaler Streifen
+  if(s>0.5){ g.lineWidth=3.6*s; g.beginPath();
+    for(const o of walkers){ const p=project(o.x+(o.dx||0)*o.prog+0.5,o.y+(o.dy||0)*o.prog+0.5);
+      if(p.x<-40||p.x>w+40||p.y<-40||p.y>h+40) continue; g.moveTo(p.x,p.y); g.lineTo(p.x+M.vx*13*s,p.y+M.vy*13*s); } g.stroke(); }
+  ctx.save(); ctx.globalAlpha=0.5*M.k; ctx.drawImage(_MS,0,0,W,H,0,0,w,h); ctx.restore();
 }
 
 // ---- Licht: Tageszeit + Jahreszeit ----

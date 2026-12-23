@@ -756,6 +756,7 @@ function render(){
   // Schilf an den Ufern (nur an flachem Boden gezeichnet -> an allen Ufern sichtbar)
   if(!decoOn) for(const g of ground){ const c=grid[g.y][g.x], td=TERR[c.terr]||TERR.grass;
     if(c.type==='empty'&&c.terr!=='water'&&c.terr!=='mountain'&&!(td.elev>0)) shoreReeds(g.x,g.y); }
+  if(typeof drawMoonShadows==='function') drawMoonShadows(r.width,r.height);   // nachts: wandernde Mondschatten auf dem Boden
   // Bau-Vorschau über dem Boden
   for(let pi=0;pi<previewCells.length;pi++){ const c=previewCells[pi]; if(!onScreen(c.x,c.y))continue;
     const tile=grid[c.y][c.x], e=(TERR[tile.terr]||TERR.grass).elev;
