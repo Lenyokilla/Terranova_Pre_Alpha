@@ -7,10 +7,16 @@ let SAVE_KEY='terra_save_v1';
 
 function hasSave(){ try{return !!localStorage.getItem(SAVE_KEY);}catch(e){return false;} }
 
+// Felder werden ohne ihre Standardwerte gesichert: eine leere Karte braucht so rund 30 statt 320 KB
+const _TILE0=(()=>{ const t=blankTile(); razeTile(t); t.desire=0; t.granary=false; return t; })();
+function packTile(t){ const o={}; for(const k in t){ const v=t[k], b=_TILE0[k]; if(v===undefined||v===b||(b&&typeof b==='object'&&v&&!Object.keys(v).length)) continue; o[k]=v; } return o; }
+function unpackTile(t){ const o=Object.assign({},_TILE0,t); if(!t.fq) o.fq={}; if(!t.gq) o.gq={}; return o; }
+
 function saveGame(silent){
+  if(!gameOn) return false;
   try{
-    const data={ v:1, grid:GRID, money, pop, tickCount, won, lost,
-      cam:{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day, dayN:ENV.dayN||0}, goals:(typeof GOALSTATE!=='undefined'?GOALSTATE.done:[]), gods:(typeof GODSTATE!=='undefined'?GODSTATE:null), trade:(typeof TRADESTATE!=='undefined'?TRADESTATE:null), raid:(typeof RAIDSTATE!=='undefined'?{next:RAIDSTATE.next}:null), policy:(typeof POLICY!=='undefined'?POLICY:null), tiles:grid };
+    const data={ v:2, savedAt:Date.now(), scen:SCEN, grid:GRID, money, pop, tickCount, won, lost,
+      cam:_camKeep||{x:cam.x,y:cam.y,scale:cam.scale}, env:{regime:ENV.regime||null, day:ENV.day, dayN:ENV.dayN||0}, goals:(typeof GOALSTATE!=='undefined'?GOALSTATE.done:[]), gods:(typeof GODSTATE!=='undefined'?GODSTATE:null), trade:(typeof TRADESTATE!=='undefined'?TRADESTATE:null), raid:(typeof RAIDSTATE!=='undefined'?{next:RAIDSTATE.next}:null), policy:(typeof POLICY!=='undefined'?POLICY:null), tiles:grid.map(r=>r.map(packTile)) };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
     if(!silent)flash('Spiel gespeichert ✓');
     return true;
@@ -24,15 +30,16 @@ function loadGame(silent){
     const d=JSON.parse(raw);
     if(!d.tiles||d.grid!==GRID||d.tiles.length!==GRID){
       if(!silent)flash('Spielstand passt nicht zur Kartengröße'); return false; }
-    grid=d.tiles;
+    SCEN={...SCEN_DEFAULT,...(d.scen||{})}; applyRegion(SCEN.region);
+    grid=d.tiles.map(r=>r.map(unpackTile));
     money=d.money|0; pop=d.pop|0; tickCount=d.tickCount|0;
     won=!!d.won; lost=!!d.lost;
     walkers=[];                                   // Läufer entstehen neu
     if(typeof units!=='undefined')units=[]; if(typeof selectedUnit!=='undefined')selectedUnit=null;   // Kohorten neu aufstellen
-    if(d.cam){ cam.x=d.cam.x; cam.y=d.cam.y; cam.scale=d.cam.scale; }
+    if(d.cam){ cam.x=d.cam.x; cam.y=d.cam.y; cam.scale=d.cam.scale; if(_camKeep) _camKeep={...cam}; }
     if(typeof GOALSTATE!=='undefined'){ GOALSTATE.done=Array.isArray(d.goals)?d.goals.slice():[]; if(!Array.isArray(d.goals)&&typeof syncGoalsSilently==='function') syncGoalsSilently(); if(typeof updateRankTitle==='function') updateRankTitle(); }
     if(typeof GODSTATE!=='undefined'){ if(d.gods&&d.gods.fav){ Object.assign(GODSTATE.fav,d.gods.fav); GODSTATE.fest=d.gods.fest||null; GODSTATE.marsShield=d.gods.marsShield||0; } else { for(const k in GODSTATE.fav) GODSTATE.fav[k]=(typeof godTarget==='function')?godTarget(k):50; GODSTATE.fest=null; } GODSTATE.grace=240; }
-    if(typeof TRADESTATE!=='undefined'){ TRADESTATE.mode=(d.trade&&d.trade.mode)||{}; TRADESTATE.year=(d.trade&&d.trade.year)||{exp:0,imp:0}; }
+    if(typeof TRADESTATE!=='undefined'){ TRADESTATE.mode=(d.trade&&d.trade.mode)||{}; TRADESTATE.year=(d.trade&&d.trade.year)||{exp:0,imp:0}; TRADESTATE.last=(d.trade&&d.trade.last)||{exp:0,imp:0}; }
     if(typeof RAIDSTATE!=='undefined'){ RAIDSTATE.bands=[]; RAIDSTATE.fx=[]; RAIDSTATE.warned=false; RAIDSTATE.next=(d.raid&&d.raid.next)||0; }
     if(typeof POLICY!=='undefined'){ POLICY.tax=(d.policy&&d.policy.tax!=null)?d.policy.tax:1; POLICY.wage=(d.policy&&d.policy.wage!=null)?d.policy.wage:1; }
     if(d.env){ ENV.regime=d.env.regime||null; if(typeof d.env.day==='number') ENV.day=d.env.day; ENV.dayN=typeof d.env.dayN==='number'?d.env.dayN:4; }
@@ -70,28 +77,11 @@ function importGame(){
         if(!d||!d.tiles||d.grid!==GRID){ flash('Diese Datei ist kein passender Spielstand'); return; }
         if(!confirm('Spielstand aus der Datei laden? Der aktuelle Stand wird ersetzt.')) return;
         localStorage.setItem(SAVE_KEY, JSON.stringify(d));
-        loadGame(false); if(typeof centerCam==='function'&&!d.cam) centerCam();
+        if(loadGame(false)){ statReset(); if(!d.cam) centerCam(); enterGame(); }
       }catch(e){ flash('Datei konnte nicht gelesen werden'); } };
     rd.readAsText(f); };
   inp.click();
 }
-function newGame(){
-  if(!confirm('Neue Karte starten? Der aktuelle Aufbau geht verloren.'))return;
-  money=START_MONEY; pop=0; won=false; lost=false; tickCount=0; walkers=[]; tool='hand';
-  if(typeof GODSTATE!=='undefined'){ for(const k in GODSTATE.fav) GODSTATE.fav[k]=50; GODSTATE.fest=null; GODSTATE.marsShield=0; GODSTATE.grace=240; }
-  if(typeof TRADESTATE!=='undefined'){ TRADESTATE.mode={}; TRADESTATE.year={exp:0,imp:0}; }
-  if(typeof RAIDSTATE!=='undefined'){ RAIDSTATE.bands=[]; RAIDSTATE.fx=[]; RAIDSTATE.next=0; RAIDSTATE.warned=false; }
-  if(typeof GOALSTATE!=='undefined'){ GOALSTATE.done=[]; if(typeof updateRankTitle==='function') updateRankTitle(); }
-  if(typeof units!=='undefined')units=[]; if(typeof selectedUnit!=='undefined')selectedUnit=null;
-  if(typeof statReset==='function') statReset();   // Statistik-Historie für neue Karte leeren
-  closePanel();
-  generateTerrain(); centerCam(); initClouds(); initAllWildlife();
-  setTool('hand'); updateChips();
-  setSpeed(1);
-  updateHUD(); saveGame(true);
-  flash('Neue Karte ✦');
-}
-
 /* ============================================================
    2) PAUSE & ZEITRAFFER
    ============================================================ */
@@ -612,7 +602,7 @@ function initSystemUI(){
   const sv=document.getElementById('bSave'), ld=document.getElementById('bLoad'), nw=document.getElementById('bNew');
   if(sv)sv.onclick=()=>(typeof toggleSlots==='function'?toggleSlots('save'):saveGame(false));
   if(ld)ld.onclick=()=>(typeof toggleSlots==='function'?toggleSlots('load'):loadGame(false));
-  if(nw)nw.onclick=()=>newGame();
+  if(nw)nw.onclick=()=>openMenu();
   const sys=document.getElementById('sys');
   if(sys&&!document.getElementById('bExport')){
     const ex=document.createElement('button'); ex.id='bExport'; ex.title='Spielstand exportieren (Datei)'; ex.textContent='📤'; ex.onclick=()=>exportGame();

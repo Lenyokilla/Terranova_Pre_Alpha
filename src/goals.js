@@ -34,8 +34,9 @@ function _allHouses(){ const a=[]; for(const r of grid) for(const t of r) if(t.t
 const GOALSTATE={done:[]};
 function rankIdx(){ let i=0; for(let k=0;k<RANKS.length;k++) if(GOALSTATE.done.length>=RANKS[k].need) i=k; return i; }
 function rankName(){ return RANKS[rankIdx()].n; }
-function activeGoals(){ return MISSIONS.filter(g=>!GOALSTATE.done.includes(g.id)).slice(0,3); }
+function activeGoals(){ if(scenActive()) return scenGoals().filter(g=>!g.ok).slice(0,3); return MISSIONS.filter(g=>!GOALSTATE.done.includes(g.id)).slice(0,3); }
 function checkGoals(){
+  if(scenActive()){ checkScenario(); if(_goalsOpen) renderGoals(); return; }
   let changed=false;
   for(const g of activeGoals()){
     let v=0,need=1; try{ [v,need]=g.p(); }catch(e){ continue; }
@@ -58,6 +59,10 @@ function renderGoals(){
     box.className='win';
     box.addEventListener('click',e=>{ if(e.target.dataset&&e.target.dataset.close) toggleGoals(false); });
     (document.getElementById('app')||document.body).appendChild(box); }
+  if(scenActive()){ const y=scenYearsLeft();
+    box.innerHTML='<div class="winHead"><div class="winT">'+scenDef().n+'</div><button data-close="1" class="winX" aria-label="Schließen">✕</button></div>'+
+      '<div style="margin:0 2px 12px">Alle Ziele müssen gleichzeitig erfüllt sein.'+(y!=null?' Es '+(y<=1?'bleibt weniger als ein Jahr.':'bleiben noch '+Math.ceil(y)+' Jahre.'):'')+'</div>'+goalListHTML(scenGoals());
+    box.style.display='block'; return; }
   const ri=rankIdx(), next=RANKS[ri+1], done=GOALSTATE.done.length;
   const bar=(v,n)=>'<div style="height:6px;background:var(--field);border-radius:4px;overflow:hidden;margin-top:5px"><div style="height:100%;width:'+Math.min(100,v/n*100).toFixed(0)+'%;background:var(--gold)"></div></div>';
   let h='<div class="winHead"><div class="winT">Aufgaben</div><button data-close="1" class="winX" aria-label="Schließen">✕</button></div>';

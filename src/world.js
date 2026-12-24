@@ -41,9 +41,9 @@ function rockySeed(){
 }
 function generateTerrain(){
   for(let y=0;y<GRID;y++){grid[y]=[];for(let x=0;x<GRID;x++){grid[y][x]=blankTile();}}
-  const A=(GRID*GRID)/256;   // Flächen-Faktor relativ zur 16er-Karte
+  const L=REGION.terr, A=(GRID*GRID)/256;   // Flächen-Faktor relativ zur 16er-Karte
   // Wiesen als sanfte zusammenhängende Flecken (statt Pixel-Rauschen)
-  for(let i=0;i<Math.round(4*A);i++) growBlob((Math.random()*GRID)|0,(Math.random()*GRID)|0,
+  for(let i=0;i<Math.round(L.meadow*A);i++) growBlob((Math.random()*GRID)|0,(Math.random()*GRID)|0,
     12+(Math.random()*16|0), isGrass, t=>t.terr='meadow');
   // Geschwungener Fluss: glatter Sinus-Mäander von oben nach unten, lückenlos verbunden
   const amp   = GRID*0.14 + Math.random()*GRID*0.10;     // Mäander-Auslenkung
@@ -61,7 +61,7 @@ function generateTerrain(){
     prevX=cx;
   }
   // Seen
-  for(let i=0;i<Math.round(1.5*A);i++) growBlob(2+(Math.random()*(GRID-4)|0),2+(Math.random()*(GRID-4)|0),
+  for(let i=0;i<Math.round(L.lakes*A);i++) growBlob(2+(Math.random()*(GRID-4)|0),2+(Math.random()*(GRID-4)|0),
     10+(Math.random()*10|0), t=>t.terr!=='water', t=>t.terr='water');
   // Bergmassiv: Hauptkamm in einer Ecke + kleinerer Nebenkamm einwärts -> wirkt als Gebirgszug
   const mcx=Math.random()<.5?0:GRID-1, mcy=Math.random()<.5?0:GRID-1;
@@ -70,15 +70,15 @@ function generateTerrain(){
   growBlob(clampg(mcx+din(mcx)*(3+(Math.random()*4|0))), clampg(mcy+din(mcy)*(2+(Math.random()*4|0))),
     Math.round((6+(Math.random()*5|0))*A), isGrass, t=>{t.terr='mountain';});
   // Hügelketten
-  for(let i=0;i<Math.round(2*A);i++) growBlob((Math.random()*GRID)|0,(Math.random()*GRID)|0,
+  for(let i=0;i<Math.round(L.hill*A);i++) growBlob((Math.random()*GRID)|0,(Math.random()*GRID)|0,
     7+(Math.random()*8|0), isGrass, t=>t.terr='hill');
   // Wälder verschiedener Art – je Hain ein einheitlicher Typ · Holz nachwachsend (t.wood)
-  const FT=['fir','leaf','pine'];
-  for(let i=0;i<Math.round(3*A);i++){ const ft=FT[(Math.random()*3)|0];
+  const FT=L.trees;
+  for(let i=0;i<Math.round(3*L.forest*A);i++){ const ft=FT[(Math.random()*3)|0];
     growBlob((Math.random()*GRID)|0,(Math.random()*GRID)|0,
       8+(Math.random()*10|0), isGrass, t=>{t.terr='forest'; t.forest=ft; t.wood=WOOD_MAX;}); }
   // Felder (Kulturland)
-  for(let i=0;i<Math.round(2*A);i++) growBlob((Math.random()*GRID)|0,(Math.random()*GRID)|0,
+  for(let i=0;i<Math.round(L.field*A);i++) growBlob((Math.random()*GRID)|0,(Math.random()*GRID)|0,
     6+(Math.random()*6|0), isGrass, t=>t.terr='field');
   // Steinvorkommen: kleine felsige Aufschlüsse (Steinbruch-Material) am Gebirgsfuß
   for(let i=0;i<Math.max(2,Math.round(2*A));i++){ const [sx,sy]=rockySeed();

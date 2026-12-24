@@ -155,7 +155,7 @@ toggleAdvisor=_wrapWin(toggleAdvisor,'advBox'); toggleSlots=_wrapWin(toggleSlots
 // ---- Menüfenster: sammelt die Knöpfe aller Module, beschriftet und gruppiert ----
 const MENU=[
   ['Stadt',{bAdv:'Berater',bGoals:'Aufgaben',bGods:'Götter',bTrade:'Handel',btnReport:'Statistik'}],
-  ['Spielstand',{bSave:'Speichern',bLoad:'Laden',bNew:'Neue Karte',bExport:'Exportieren',bImport:'Importieren'}],
+  ['Spielstand',{bSave:'Speichern',bLoad:'Laden',bNew:'Hauptmenü',bExport:'Exportieren',bImport:'Importieren'}],
   ['Einstellungen',{btnSound:()=>'Ton '+(soundIsOn()?'an':'aus'),bMusic:()=>'Musik '+(musicIsOn()?'an':'aus'),
     bDay:()=>ENV.dayOn?'Tag & Nacht':'Immer Tag',bQual:()=>({auto:'Grafik auto',high:'Grafik hoch',eco:'Sparsam'})[QUALITY.mode]}],
 ];

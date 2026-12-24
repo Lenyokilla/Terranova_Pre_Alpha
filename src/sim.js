@@ -169,7 +169,7 @@ function markGranaries(){
 // Wetterlage je Jahreszeit würfeln: Sommer kann Dürre bringen, Frühling/Herbst eine Regenzeit
 function rollWeatherRegime(){
   const si=seasonIndex(tickCount), r=Math.random(); const old=ENV.regime;
-  ENV.regime = si===1 ? (r<0.25?'drought':null) : (si===0||si===2) ? (r<0.22?'wet':null) : null;
+  ENV.regime = si===1 ? (r<REGION.drought?'drought':null) : (si===0||si===2) ? (r<REGION.wet?'wet':null) : null;
   if(ENV.regime==='drought') flash('☀️ Dürre! Kaum Regen – die Ernten fallen kleiner aus'+(anyHorreum?' (Kornspeicher mildern)':''));
   else if(ENV.regime==='wet') flash('🌧 Regenzeit: viel Regen – reiche Ernte!');
   else if(old==='drought') flash('🌦 Die Dürre ist vorbei');
@@ -278,7 +278,7 @@ function tick(){
         if(fp){c.spawn=0;c[P.kind]--;spawnCarrier(fp,P.kind,B3D[c.type].wcol);} else {c.spawn=BUILD[c.type].every;} } }
     // ---- Öl-Kette: Olivenhain erntet kontinuierlich -> Ölpresse -> Markt ----
     if(c.type==='olivegrove'&&c.staffed){
-      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest();
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest()*REGION.grove;
       if(c.conv>=11&&(c.olive||0)<8){c.conv=0;c.olive=(c.olive||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.olivegrove.every&&(c.olive||0)>0){ const fp=findPath(x,y,'oilpress');
@@ -291,7 +291,7 @@ function tick(){
         if(fp){c.spawn=0;c.oil--;spawnCarrier(fp,'oil','#a8842a');} else {c.spawn=BUILD.oilpress.every;} } }
     // ---- Wein-Kette: Weinberg erntet kontinuierlich -> Kelterei -> Markt ----
     if(c.type==='vineyard'&&c.staffed){
-      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest();
+      c.conv=(c.conv||0)+SEASON_HARVEST[seasonIndex(tickCount)]*weatherHarvest()*REGION.grove;
       if(c.conv>=11&&(c.grape||0)<8){c.conv=0;c.grape=(c.grape||0)+1;}
       c.spawn=(c.spawn||0)+1;
       if(c.spawn>=BUILD.vineyard.every&&(c.grape||0)>0){ const fp=findPath(x,y,'winery');
@@ -412,7 +412,7 @@ function tick(){
     if(t.fireSafe>0)t.fireSafe--; if(t.engSafe>0)t.engSafe--;
     if(t.fireSafe>0){ t.rF=0; t.fireRisk=false; }
     else { t.rF=(t.rF||0)+1; if(t.rF>=RISK_GRACE){ t.fireRisk=true;
-      if(t.rF>=RISK_GRACE+RISK_FUSE && Math.random()<FIRE_CHANCE){ startFire(t); fireNews('🔥 Feuer! Ein Gebäude brennt – Feuerwache in der Nähe?'); continue; } } }
+      if(t.rF>=RISK_GRACE+RISK_FUSE && Math.random()<FIRE_CHANCE*REGION.fire[seasonIndex(tickCount)]){ startFire(t); fireNews('🔥 Feuer! Ein Gebäude brennt – Feuerwache in der Nähe?'); continue; } } }
     if(t.engSafe>0){ t.rC=0; t.collapseRisk=false; }
     else { t.rC=(t.rC||0)+1; if(t.rC>=RISK_GRACE){ t.collapseRisk=true;
       if(t.rC>=RISK_GRACE+RISK_FUSE && Math.random()<COLLAPSE_CHANCE){ toRuin(t,'collapse'); if(typeof flash==='function')flash('🏚 Einsturz: ein Gebäude ist eingestürzt!'); continue; } } }
@@ -497,9 +497,9 @@ function _viewSig(){
 function loop(now){
   const _t0=performance.now();
   const rawdt=Math.max(0,Math.min((now-lastFrame)/1000,0.05)); lastFrame=now;
-  const k=speed>0?speed:0;                 // Pause friert ein, Zeitraffer beschleunigt
+  const k=menuOpen?1:speed>0?speed:0;       // Hauptmenü: Wasser und Wolken bewegen sich, die Zeit steht. Pause friert ein, Zeitraffer beschleunigt
   const adt=rawdt*k;
-  animT+=adt; updateClouds(adt); if(typeof updateDay==='function') updateDay(adt); updateAllWildlife(adt);
+  animT+=adt; updateClouds(adt); if(typeof updateDay==='function') updateDay(menuOpen?0:adt); updateAllWildlife(adt);
   if(typeof updateFlash==='function') updateFlash(rawdt);
   if(typeof updateFloaters==='function') updateFloaters(rawdt);   // UI-Feedback in Echtzeit
   if(typeof updateAmbient==='function') updateAmbient(rawdt);     // Ambient-Sound
@@ -512,10 +512,10 @@ function loop(now){
   // Bei laufender Zeit immer zeichnen. Bei Pause nur, wenn sich das Bild ändert
   // (Kamera/Auswahl/Vorschau) oder noch Floater animieren. Spart Akku im Leerlauf.
   const sig=_viewSig();
-  const dirty = speed>0 || floaters.length>0 || ENV.flash>0 || !!ENV.bolt || sig!==_lastSig || _softLeft;
+  const dirty = speed>0 || menuOpen || floaters.length>0 || ENV.flash>0 || !!ENV.bolt || sig!==_lastSig || _softLeft;
   _lastSig=sig;
   const nowMs=performance.now();
-  if(dirty && !(QUALITY.eco && nowMs-QUALITY.lastDraw<31)){ QUALITY.lastDraw=nowMs; _softLeft=false; render(); const end=performance.now(); qualityMeasure(end-nowMs); perfFrame(end-_t0); }
+  if(dirty && !((QUALITY.eco||menuOpen) && nowMs-QUALITY.lastDraw<31)){ QUALITY.lastDraw=nowMs; _softLeft=false; render(); const end=performance.now(); qualityMeasure(end-nowMs); perfFrame(end-_t0); }
   perfShow(performance.now());
   requestAnimationFrame(loop);
 }

@@ -54,12 +54,13 @@ function _step(b){
   b.dx=nx-b.x; b.dy=ny-b.y; b.tx=nx; b.ty=ny; b.prog=0; b.pi++; return true;
 }
 function tickRaids(){
+  const rule=raidRule();
   // Planung & Vorwarnung
-  if(pop>=RAID_POP){
-    if(!RAIDSTATE.next) RAIDSTATE.next=tickCount+Math.round(YEAR_TICKS*(1.5+Math.random()*1.5));
+  if(rule&&pop>=rule.pop){
+    if(!RAIDSTATE.next) RAIDSTATE.next=tickCount+Math.round(YEAR_TICKS*(rule.first[0]+Math.random()*rule.first[1]));
     if(!RAIDSTATE.bands.length && !RAIDSTATE.warned && tickCount>=RAIDSTATE.next-24){ RAIDSTATE.warned=true;
       if(typeof flash==='function') flash('🔥 Späher melden: Barbaren sammeln sich an der Grenze!'); if(typeof sfxHorn==='function') sfxHorn(); }
-    if(!RAIDSTATE.bands.length && tickCount>=RAIDSTATE.next){ startRaid(false); RAIDSTATE.warned=false; RAIDSTATE.next=tickCount+Math.round(YEAR_TICKS*(2+Math.random()*2)); }
+    if(!RAIDSTATE.bands.length && tickCount>=RAIDSTATE.next){ startRaid(false); RAIDSTATE.warned=false; RAIDSTATE.next=tickCount+Math.round(YEAR_TICKS*(rule.every[0]+Math.random()*rule.every[1])); }
   }
   RAIDSTATE.fx=RAIDSTATE.fx.filter(f=>(f.t+=1)<2);
   for(let i=RAIDSTATE.bands.length-1;i>=0;i--){ const b=RAIDSTATE.bands[i];
@@ -73,7 +74,7 @@ function tickRaids(){
         if(Math.random()<0.28){ u.n--; } }
       else if(d<=8 && !u.path && tickCount%3===0 && typeof commandUnit==='function'){ const tg=milSnapTarget(bx,by); if(tg) commandUnit(u,tg[0],tg[1]); } }
     if(typeof units!=='undefined') for(let k=units.length-1;k>=0;k--) if(units[k].n<=0){ if(typeof flash==='function') flash('⚔️ Eine Kohorte ist gefallen'); if(selectedUnit===units[k]) selectedUnit=null; units.splice(k,1); }
-    if(b.n<=0){ RAIDSTATE.bands.splice(i,1); const reward=b.n0*40; money+=reward;
+    if(b.n<=0){ RAIDSTATE.bands.splice(i,1); const reward=b.n0*40; money+=reward; scenRaidWon();
       if(typeof flash==='function') flash('🏆 Die Barbaren sind geschlagen! Beute: +'+reward+' Denare'); if(typeof sfxFanfare==='function') sfxFanfare(); continue; }
     // --- Bewegung / Angriff ---
     if(b.state==='march'){

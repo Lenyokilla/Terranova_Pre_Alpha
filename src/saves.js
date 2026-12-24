@@ -1,35 +1,35 @@
 /* TERRA · saves.js */
 // ---- Speicherplätze, Autosave & Leistungsmodus ----
-const SLOTS=[ {key:'terra_save_v1', n:'Aktuelles Spiel (wird laufend gesichert)', cur:true}, {key:'terra_save_s1', n:'Spielstand 1'}, {key:'terra_save_s2', n:'Spielstand 2'}, {key:'terra_save_s3', n:'Spielstand 3'}, {key:'terra_save_auto', n:'Sicherung (alle 3 Minuten)', auto:true} ];
-function _slotInfo(key){ try{ const raw=localStorage.getItem(key); if(!raw) return null; const d=JSON.parse(raw);
-    return { year:Math.floor((d.tickCount||0)/YEAR_TICKS)+1, pop:d.pop||0, money:d.money||0, at:d.savedAt||null }; }catch(e){ return null; } }
+const SLOTS=[ {key:'terra_save_v1', n:'Laufendes Spiel', cur:true}, ...[1,2,3,4,5,6].map(i=>({key:'terra_save_s'+i, n:'Platz '+i})), {key:'terra_save_auto', n:'Sicherung (alle 3 Minuten)', auto:true} ];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function _slotInfo(key){ try{ const raw=localStorage.getItem(key); if(!raw) return null; const d=JSON.parse(raw), s=d.scen||{};
+    return { year:Math.floor((d.tickCount||0)/YEAR_TICKS)+1, pop:d.pop||0, money:d.money||0, at:d.savedAt||null, name:s.name||'Meine Stadt', region:(REGIONS[s.region]||REGIONS.binnen).n, mode:s.mode||'free' }; }catch(e){ return null; } }
+function slotLine(I){ return I.region+' · Jahr '+I.year+' · '+nfDe(I.pop)+' Einwohner'; }
+function slotWhen(I){ return I.at?new Date(I.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''; }
+function slotHTML(S,I){ return '<b>'+(I?esc(I.name):S.n)+'</b><small>'+(I?slotLine(I):'leer')+'</small>'+(I?'<small>'+S.n+(slotWhen(I)?' · '+slotWhen(I):'')+'</small>':''); }
 function saveToSlot(key,silent){ const keep=SAVE_KEY; SAVE_KEY=key; const ok=saveGame(true); SAVE_KEY=keep;
-  try{ const d=JSON.parse(localStorage.getItem(key)); d.savedAt=Date.now(); localStorage.setItem(key,JSON.stringify(d)); }catch(e){}
-  if(!silent && typeof flash==='function') flash(ok?'Gespeichert in „'+SLOTS.find(s=>s.key===key).n+'“ ✓':'Speichern fehlgeschlagen (Speicher voll?)'); return ok; }
-function loadFromSlot(key){ const keep=SAVE_KEY; SAVE_KEY=key; const ok=loadGame(false); SAVE_KEY=keep; if(ok) saveGame(true); toggleSlots(false); return ok; }
+  if(!silent) flash(ok?'Gespeichert ✓':'Speichern fehlgeschlagen (Speicher voll?)'); return ok; }
+function loadFromSlot(key){ const keep=SAVE_KEY; SAVE_KEY=key; const ok=loadGame(false); SAVE_KEY=keep; toggleSlots(null); if(ok){ statReset(); enterGame(); saveGame(true); } return ok; }
 let _slotMode=null;
 function toggleSlots(mode){
   let box=document.getElementById('slotBox');
   if(!mode){ if(box) box.style.display='none'; _slotMode=null; return; }
   _slotMode=mode;
-  if(!box){ box=document.createElement('div'); box.id='slotBox';
-    box.className='win';
-    box.addEventListener('click',e=>{ const d=e.target.closest?e.target.closest('[data-slot],[data-close]'):e.target; if(!d) return;
+  if(!box){ box=document.createElement('div'); box.id='slotBox'; box.className='win';
+    box.addEventListener('click',e=>{ const d=e.target.closest('[data-slot],[data-close]'); if(!d) return;
       if(d.dataset.close){ toggleSlots(null); return; }
-      const key=d.dataset.slot;
-      if(_slotMode==='save'){ if(_slotInfo(key)&&!confirm('„'+SLOTS.find(s=>s.key===key).n+'“ überschreiben?')) return; saveToSlot(key); toggleSlots(null); }
-      else { if(!_slotInfo(key)) return; if(!confirm('Diesen Spielstand laden? Ungespeicherter Fortschritt geht verloren.')) return; loadFromSlot(key); } });
-    (document.getElementById('app')||document.body).appendChild(box); }
-  let h='<div class="winHead"><div class="winT">'+(mode==='save'?'Speichern':'Laden')+'</div><button data-close="1" class="winX" aria-label="Schließen">✕</button></div><div style="height:8px"></div>';
-  for(const S of SLOTS){ if(mode==='save'&&(S.auto||S.cur)) continue; if(mode==='load'&&S.cur) continue; const I=_slotInfo(S.key);
-    const when=I&&I.at?new Date(I.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
-    h+='<div data-slot="'+S.key+'" style="background:var(--field);border:0;border-radius:10px;padding:10px 12px;margin-bottom:8px;opacity:'+(mode==='load'&&!I?0.45:1)+'">'+
-       '<b>'+S.n+'</b><div style="font-size:14px;opacity:.8;margin-top:2px">'+(I?'Jahr '+I.year+' · '+I.pop.toLocaleString('de-DE')+' Einwohner · '+I.money.toLocaleString('de-DE')+' ⊚'+(when?' · '+when:''):'leer')+'</div></div>'; }
+      const key=d.dataset.slot, I=_slotInfo(key);
+      if(_slotMode==='save'){ if(I&&!confirm('„'+I.name+'“ überschreiben?')) return; if(saveToSlot(key)) toggleSlots(null); }
+      else if(I&&confirm('„'+I.name+'“ laden? Ungespeicherter Fortschritt geht verloren.')) loadFromSlot(key); });
+    appEl.appendChild(box); }
+  let h='<div class="winHead"><div class="winT">'+(mode==='save'?'Speichern':'Laden')+'</div><button data-close="1" class="winX" aria-label="Schließen">✕</button></div>';
+  for(const S of SLOTS){ if(S.cur||(mode==='save'&&S.auto)) continue; const I=_slotInfo(S.key);
+    h+='<button class="slot" data-slot="'+S.key+'"'+(mode==='load'&&!I?' disabled':'')+'>'+slotHTML(S,I)+'</button>'; }
   box.innerHTML=h; box.style.display='block';
 }
 // Autosave alle 3 Minuten (nur wenn die Zeit läuft)
 let _autoT=0;
-setInterval(()=>{ if(typeof speed!=='undefined'&&speed>0){ _autoT+=30; if(_autoT>=180){ _autoT=0; saveToSlot('terra_save_auto',true); } } },30000);
+setInterval(()=>{ if(speed>0&&gameOn){ _autoT+=30; if(_autoT>=180){ _autoT=0; saveToSlot('terra_save_auto',true); } } },30000);
 function _installSlotButtons(){
   const sv=document.getElementById('bSave'), ld=document.getElementById('bLoad');
   if(sv) sv.onclick=()=>toggleSlots('save');

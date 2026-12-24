@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.49.0 Hauptmenü (menu.js) mit Kampagne (6 Kapitel), 4 Einzelmissionen, freiem Spiel und Spielständen; Regionen mit eigenem Klima (regions.js): Mittelmeer, Norden, Binnenland; Sieg und Niederlage (scenarios.js); 6 benannte Speicherplätze, Spielstände viel kleiner
 //  0.48.0 Neue Musik: römisches Ensemble mit Kithara, Tibia, Hörnern, Rahmentrommel und Männerchor als Audiodateien (music/); eigene Stücke für Tag, Nacht, Feste/große Städte und Überfälle, Pausen dazwischen
 //  0.47.1 Tempo: Boden mit Schmuck und Straßen sowie die Schatten liegen als fertige Ebenen bereit und werden nur verschoben; Wandlicht wird in die Gebäude-Sprites gebacken; Nacht-Lichtkarte jedes vierte Bild; Auflösung passt sich der Bildrate an
 //  0.47.0 Lebendiges Licht: Hauswände und Dächer hellen auf und dunkeln ab, wie die Sonne (nachts der Mond) steht; Schatten steigen an Wänden und auf Dächern der Nachbarn hoch; auch Gärten, Soldaten, Barbaren und Schafe werfen Schatten
@@ -79,7 +80,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.48.0';
+const GAME_VERSION='0.49.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
@@ -186,12 +187,6 @@ function seasonMix(a,b,t){ t=t<0?0:t>1?1:t;
 // Ring-Tabellen-Lookup mit sanftem Überblenden erst in den letzten 30% einer Jahreszeit
 function seasonLerpCol(arr,t){ const ph=seasonPhase(t), i=Math.floor(ph)%4, j=(i+1)%4;
   let f=ph-Math.floor(ph); f=f<0.7?0:(f-0.7)/0.3; return seasonMix(arr[i],arr[j],f); }
-// Schneemenge 0..1: baut sich Ende Herbst auf, liegt im Winter, schmilzt zum Frühling
-function winterAmount(t){ const ph=seasonPhase(t);
-  if(ph>=2.7&&ph<3) return (ph-2.7)/0.3;
-  if(ph>=3&&ph<3.7) return 1;
-  if(ph>=3.7&&ph<4) return 1-(ph-3.7)/0.3;
-  return 0; }
 // ---- Gefahren (Brand / Einsturz) ----
 const RISK_GRACE=80;        // Ticks ohne Abdeckung, bis die Warnung erscheint
 const RISK_FUSE=120;        // weitere Ticks Schonfrist, bevor wirklich etwas passiert (Zeit für Feuerwache)

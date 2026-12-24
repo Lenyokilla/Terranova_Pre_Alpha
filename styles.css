@@ -151,3 +151,53 @@ canvas.thumb{max-width:100%;max-height:100%;display:block;}
 @media (max-width:374px){ #title{font-size:11px;} #topbar{gap:8px;} .stat b{font-size:16px;} .cat{font-size:10.5px;} .card .nm{font-size:11.5px;} }
 @media (max-height:640px){ .tool{height:54px;} .tool .th{height:30px;} .cat{height:46px;} .cat .th{height:26px;} #cards{height:36dvh;} #infoScroll{max-height:32dvh;} }
 @media (prefers-reduced-motion:reduce){ *{transition:none !important;} }
+
+/* ===== Hauptmenü: rote Wandfelder oben und unten, dazwischen die eigene Stadt ===== */
+#menu{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:none;}
+#menu:not(.home):not(.end):not(.ask){background:var(--panel);}
+#menu.end,#menu.ask{background:rgba(12,8,6,.45);}
+.mTitle{background:var(--red);padding:calc(16px + var(--sat)) 12px 20px;text-align:center;box-shadow:inset 0 -3px 0 var(--red),inset 0 -4px 0 var(--gold);}
+.mTitle h1{font:700 clamp(32px,11vw,46px)/1 'Cinzel',serif;letter-spacing:.04em;margin-right:-.04em;}
+.mLead{color:var(--mute);margin:0 2px 12px;font-size:15.5px;}
+#app.menu-on #chips,#app.menu-on #speed,#app.menu-on #zoom,#app.menu-on #hint,#app.menu-on #banner{visibility:hidden;}
+.mView{flex:1;min-height:0;}
+.mPanel{background:var(--red);box-shadow:inset 0 3px 0 var(--red),inset 0 4px 0 var(--gold);padding:16px 12px calc(10px + var(--sab));display:flex;flex-direction:column;gap:8px;}
+#menu button{border:0;border-radius:8px;background:var(--red-2);text-align:left;}
+#menu button:active{background:var(--red-3);}
+#menu small{display:block;font-size:13.5px;line-height:1.25;color:var(--mute);}
+#menu button.mMain{background:var(--gold);color:var(--field);min-height:58px;padding:8px 16px;width:100%;text-align:center;}
+#menu .mMain b{font-size:19px;font-weight:800;} #menu .mMain small{color:#4a3413;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#menu button.mMain:active{background:var(--paper);}
+.mGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+#menu .mTile{min-height:104px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;}
+.mTile .th{height:52px;width:84px;display:grid;place-items:center;} .mTile b{font-size:16.5px;font-weight:800;}
+.mFoot{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:#e3c7ab;}
+#menu .mFoot button{background:none;min-height:44px;padding:0 6px;font-size:14px;font-weight:700;color:var(--paper);}
+.mHead{flex:none;display:flex;align-items:center;gap:4px;padding:calc(6px + var(--sat)) 8px 10px;background:var(--red);box-shadow:inset 0 -3px 0 var(--red),inset 0 -4px 0 var(--gold);}
+#menu .mHead button{width:44px;height:44px;background:none;display:grid;place-items:center;}
+#menu h2{font:700 21px/1.2 'Cinzel',serif;}
+.mBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px 12px 20px;}
+.mBody h4{font-size:15px;font-weight:800;color:var(--gold);margin:18px 2px 7px;} .mBody h4:first-child{margin-top:0;}
+.mBar{flex:none;padding:10px 12px calc(10px + var(--sab));background:var(--red);box-shadow:inset 0 1px 0 var(--gold);}
+#menu .scen{width:100%;min-height:84px;display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;margin-bottom:8px;background:var(--field);}
+.scen .th{width:76px;height:56px;flex:none;display:grid;place-items:center;} .scen .tx{flex:1;min-width:0;} .scen b{font-size:17.5px;font-weight:800;line-height:1.2;}
+.scen em{font-style:normal;font-weight:700;font-size:14px;color:var(--ok);white-space:nowrap;}
+#menu button:disabled{cursor:default;} .scen:disabled .th{opacity:.35;} .scen:disabled b{color:var(--mute);}
+.mHero{display:flex;flex-direction:column;align-items:center;gap:8px;} .mHero .th{height:100px;width:180px;display:grid;place-items:center;}
+.mHero h3{font:700 23px/1.2 'Cinzel',serif;text-align:center;}
+.mTxt{font-size:16.5px;line-height:1.4;margin:10px 2px 0;}
+.goals{list-style:none;} .goals li{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;background:var(--field);margin-bottom:3px;font-size:15.5px;font-weight:700;}
+.goals li:first-child{border-radius:8px 8px 0 0;} .goals li:last-child{border-radius:0 0 8px 8px;} .goals em{font-style:normal;color:var(--mute);white-space:nowrap;} .goals .ok span{color:var(--ok);}
+.facts{list-style:none;font-size:15.5px;line-height:1.35;} .facts li{padding:3px 2px 3px 16px;position:relative;} .facts li::before{content:'';position:absolute;left:3px;top:.72em;width:5px;height:5px;background:var(--gold);}
+.regs,.seg{display:flex;gap:6px;} .regs{margin-bottom:8px;} .regs button,.seg button{flex:1;min-width:0;}
+#menu .regs button,#menu .seg button{background:var(--field);text-align:center;padding:9px 4px;min-height:48px;font-size:15px;}
+.regs .th{height:54px;display:grid;place-items:center;margin-bottom:4px;}
+#menu .regs .on,#menu .seg .on{box-shadow:inset 0 0 0 2px var(--gold);color:var(--gold);}
+#mName{width:100%;height:50px;border:0;border-radius:8px;background:var(--field);color:var(--paper);font:700 17px 'Alegreya Sans',sans-serif;padding:0 14px;-webkit-user-select:text;user-select:text;}
+#mName::placeholder{color:var(--mute);opacity:1;} #mName:focus{outline:2px solid var(--gold);}
+.slot{display:block;width:100%;border:0;border-radius:8px;background:var(--field);padding:10px 14px;margin-bottom:8px;text-align:left;min-height:56px;font-size:16.5px;}
+.slot small{display:block;font-size:14px;color:var(--mute);} .slot:disabled b{color:var(--mute);} .slot:active{background:var(--red-3);} #menu .slot{background:var(--field);}
+.slotRow{display:flex;gap:6px;} #menu .slotRow .del{width:48px;flex:none;margin-bottom:8px;display:grid;place-items:center;background:var(--field);color:var(--mute);} .del svg.i{width:20px;height:20px;}
+.mEnd{gap:10px;} .mEnd h2{text-align:center;font-size:25px !important;} .mEnd .mTxt{margin:0 4px 4px;text-align:center;} .mSum{text-align:center;color:#ffd37a;font-weight:700;}
+.mRow{display:flex;gap:8px;} #menu .mRow button,#menu .mSec{flex:1;min-height:50px;text-align:center;font-size:16px;font-weight:700;}
+@media (max-height:700px){ .mTitle{padding-bottom:14px;} #menu .mTile{min-height:84px;} .mTile .th{height:36px;} }

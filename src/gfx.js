@@ -73,7 +73,7 @@ function treeDeco(gx,gy,g){
 // Jahreszeitliche Laubfarbe: Sommergrün → Herbstocker → winterlich schneebestäubt
 function leafCol(base){
   if(typeof seasonLerpCol!=='function') return base;
-  const col=seasonMix(base, seasonLerpCol(['#4f9639','#3f7a30','#b5842f','#6e7d66'],tickCount), 0.55);
+  const col=seasonMix(base, seasonLerpCol(REGION.leaf,tickCount), 0.55);
   const win=winterAmount(tickCount);
   return win>0 ? seasonMix(col,'#e2e8ee',0.45*win) : col;
 }

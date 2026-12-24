@@ -69,7 +69,7 @@ function placeWarehouse(gx,gy){
     if(!buildableTerr(t)){ flash('Untergrund ungeeignet (Wasser/Berg/Fels)');return; }
     if(t.type!=='empty'){ flash('2×2-Fläche nicht frei');return; }
   }
-  if(money<def.cost){ flash('Zu wenig Denar — nutze +500');return; }
+  if(money<def.cost){ flash('Zu wenig Denar');return; }
   money-=def.cost;
   cells.forEach(([tx,ty],i)=>{ const t=grid[ty][tx]; buildOn(t,'warehouse'); t.wh=[gx,gy]; t.bay=i; t.whMaster=(i===0); });
   updateHUD();
@@ -89,7 +89,7 @@ function placeMulti(gx,gy,type){
     if(t.type!=='empty'){ flash(w+'×'+h+'-Fläche nicht frei'); return; }
     cells.push([tx,ty]);
   }
-  if(money<def.cost){ flash('Zu wenig Denar — nutze +500'); return; }
+  if(money<def.cost){ flash('Zu wenig Denar'); return; }
   money-=def.cost;
   cells.forEach(([tx,ty])=>{ const t=grid[ty][tx]; buildOn(t,type,def.service); t.anchor=[gx,gy]; t.master=(tx===gx&&ty===gy); });
   updateHUD();
@@ -109,8 +109,9 @@ function updateHUD(){
   const si=seasonIndex(tickCount), yr=Math.floor(tickCount/YEAR_TICKS)+1;
   if(ENV.dayOn&&typeof dayClock==='function'){ elClock.textContent=dayClock(); elSeason.textContent=SEASONS[si]+', Jahr '+yr; }
   else { elClock.textContent=SEASONS[si]; elSeason.textContent='Jahr '+yr; }
-  if(lost){banner.textContent='Bankrott! Tippe oben auf +500 zum Weiterspielen';banner.className='lose';}
+  if(lost){banner.textContent=scenActive()?'Bankrott! Noch '+Math.max(1,Math.ceil((MONTH*3-SCEN.debt)/MONTH))+' Monate bis zum Aus':'Bankrott! Tippe oben auf +500 zum Weiterspielen';banner.className='lose';}
   else banner.className='hide';
+  document.getElementById('cheat').hidden=scenActive();
   if(typeof refreshPanel==='function')refreshPanel();
   if(typeof markPoor==='function')markPoor();
 }
@@ -159,7 +160,7 @@ function commitRoad(cells){
   let built=0;
   for(let i=0;i<cells.length;i++){const c=cells[i], t=grid[c.y][c.x], under=roadUnderAq(cells,i);   // Straße unter einem Aquäduktbogen hindurch
     if(!under&&(t.type!=='empty'||!buildableTerr(t)))continue;
-    if(money<BUILD.road.cost){flash('Zu wenig Denar — nutze +500');break;}
+    if(money<BUILD.road.cost){flash('Zu wenig Denar');break;}
     money-=BUILD.road.cost; if(under){ const fl=t.flowing; razeTile(t); t.aq=under; t.flowing=fl; } t.type='road'; built++;}
   if(built&&typeof statExp==='function')statExp(built*BUILD.road.cost);
   if(built)updateHUD(); return built;
@@ -169,7 +170,7 @@ function commitWall(cells){
   let built=0;
   for(const c of cells){const t=grid[c.y][c.x];
     if(t.type!=='empty'||!buildableTerr(t))continue;
-    if(money<BUILD.wall.cost){flash('Zu wenig Denar — nutze +500');break;}
+    if(money<BUILD.wall.cost){flash('Zu wenig Denar');break;}
     money-=BUILD.wall.cost; buildOn(t,'wall'); built++;}
   if(built&&typeof statExp==='function')statExp(built*BUILD.wall.cost);
   if(built)updateHUD(); return built;
@@ -182,7 +183,7 @@ function commitBridge(cells){
   let built=0;
   for(const c of cells){const t=grid[c.y][c.x];
     if(t.type!=='empty'||t.terr!=='water')continue;             // Brücke nur über Wasser
-    if(money<BUILD.bridge.cost){flash('Zu wenig Denar — nutze +500');break;}
+    if(money<BUILD.bridge.cost){flash('Zu wenig Denar');break;}
     money-=BUILD.bridge.cost; t.type='road'; built++;}
   if(built&&typeof statExp==='function')statExp(built*BUILD.bridge.cost);
   if(built)updateHUD(); return built;

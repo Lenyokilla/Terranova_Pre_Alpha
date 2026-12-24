@@ -36,7 +36,7 @@ function advisorReports(){
   if(unemp>0.2&&pop>40) add(3,'🧺','Viele Arbeitslose ('+Math.round(unemp*100)+' %)','Neue Betriebe schaffen Arbeit – Arbeitslose zahlen kaum Steuern.',null);
   if(noFood) add(3,'🍞',noFood+' Häuser ohne Nahrung','Märkte in Reichweite brauchen Nachschub aus Bäckereien, Höfen und Fischern.',first.f);
   if(typeof GODSTATE!=='undefined'){ for(const k in GODSTATE.fav) if(GODSTATE.fav[k]<25&&pop>=120){ add(4,'🙏',DEITIES[k].n+' ist erzürnt','Einen Tempel für '+DEITIES[k].n+' bauen oder ein Fest ausrichten (Menü › Götter).',null); break; } }
-  if(typeof RAIDSTATE!=='undefined'&&pop>=RAID_POP*0.8&&!_cntType('tower')) add(4,'🛡','Keine Wachtürme','Ab 600 Einwohnern drohen Barbarenüberfälle – Türme, Mauern und eine Kaserne bauen.',null);
+  if(typeof RAIDSTATE!=='undefined'&&raidRule()&&pop>=raidRule().pop*0.8&&!_cntType('tower')) add(4,'🛡','Keine Wachtürme','Ab '+raidRule().pop+' Einwohnern drohen Barbarenüberfälle – Türme, Mauern und eine Kaserne bauen.',null);
   if(ruins) add(5,'🏚',ruins+' Ruinen','Mit dem Abriss-Werkzeug räumen – Ruinen machen die Gegend unattraktiv.',first.r);
   if(houses&&!_cntType('forum')) add(5,'🏛','Kein Forum','Ohne Forum zieht niemand Steuern ein.',null);
   if(!R.length) add(9,'✅','Alles in Ordnung','Die Stadt läuft rund. Zeit für einen Prachtbau?',null);

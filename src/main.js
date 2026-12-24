@@ -2,9 +2,10 @@
 // ---- Start ----
 window.addEventListener('resize',resize);
 { const sub=document.querySelector('#title span'); if(sub) sub.textContent='Version '+GAME_VERSION; }
+// Hinter dem Hauptmenü liegt die eigene Stadt, beim ersten Start eine Landschaft
 let _loaded=false;
 if(hasSave()) _loaded=loadGame(true);
-if(!_loaded) generateTerrain();
+if(!_loaded){ applyRegion('mittelmeer'); generateTerrain(); }
 resize();
 if(!_loaded) centerCam();
 // Zeichenfläche immer an die echte Größe des Spielfelds anpassen: ändert sich die Höhe von
@@ -15,9 +16,7 @@ if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(()=>resize()
 window.addEventListener('orientationchange',()=>setTimeout(resize,250));
 updateHUD(); updateChips(); initClouds(); initAllWildlife();
 initSystemUI(); startTicks(); requestAnimationFrame(loop);
-setTimeout(()=>flash(_loaded
-  ? 'Willkommen zurück — Spielstand geladen ✦'
-  : 'Baue Häuser an einen Brunnen — dann wandern Siedler vom Rand ein ✦'),900);
+openMenu();
 
 // ---- PWA: Service Worker registrieren (relativer Pfad für GitHub Pages) ----
 if('serviceWorker' in navigator){

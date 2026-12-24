@@ -104,7 +104,7 @@
 
   // ---------- Ziele ----------
   function goalsHTML(){
-    if(typeof MISSIONS==='undefined') return '';
+    if(scenActive()) return '<div class="rSec">'+scenDef().n+'</div>'+goalListHTML(scenGoals());
     let rows='<div class="gRow"><div class="gT">🏛 Rang: <b>'+rankName()+'</b> · '+GOALSTATE.done.length+' von '+MISSIONS.length+' Aufgaben erfüllt</div></div>';
     for(const g of MISSIONS){ const done=GOALSTATE.done.includes(g.id); let pr=null;
       if(!done){ try{ const [v,n]=g.p(); pr=Math.max(0,Math.min(1,v/n)); }catch(e){} }
