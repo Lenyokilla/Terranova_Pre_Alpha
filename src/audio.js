@@ -4,7 +4,7 @@ let _rainG=null, _waterG=null, _rainCur=0, _waterCur=0, _crowdG=null, _cheerG=nu
 let _amb={t:0, water:0, scanT:0, work:0, market:0, arena:0, fire:0, green:0, ham:0, chirp:0, cricket:0, crack:0};
 let _silent=null, _unlocked=false, _noiseBuf=null;
 // --- Hintergrundmusik (synthetisch) ---
-let _musGain=null, _musicOn=false, _musTimer=null,  _musNext=0;
+let _musGain=null, _musicOn=false, _musTimer=null;
 
 /* Ton auf dem iPhone braucht drei Dinge:
    1. Start in einer "echten" Geste: Loslassen oder Klick zählt, bloßes Berühren (pointerdown) nicht.
@@ -57,7 +57,7 @@ function _audioBuild(){
   _master=_ac.createGain(); _master.gain.value=_soundOn?0.85:0;
   const lim=_ac.createDynamicsCompressor(); lim.threshold.value=-10; lim.knee.value=6; lim.ratio.value=14; lim.attack.value=0.003; lim.release.value=0.2;   // fängt Spitzen ab
   _master.connect(lim); lim.connect(_ac.destination);
-  _musGain=_ac.createGain(); _musGain.gain.value=0.9; _musGain.connect(_master);   // Musik-Submix
+  _musGain=_ac.createGain(); _musGain.gain.value=MUS_VOL; _musGain.connect(_master);   // Musik-Submix
   // gemeinsames Rausch-Puffer (2 s)
   const sr=_ac.sampleRate, buf=_ac.createBuffer(1,sr*2,sr), d=buf.getChannelData(0);
   for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
@@ -115,20 +115,15 @@ function sfxFanfare(){ audioInit(); [523,659,784,1047].forEach((f,i)=>setTimeout
 function sfxClick(){ audioInit(); _tone(620,0.07,'sine',0.16,520); }
 function sfxBuild(){ audioInit(); _tone(150,0.13,'square',0.16,90); _tone(440,0.10,'triangle',0.10,300); }
 
-// ---- Hintergrundmusik: Ablaufsteuerung (Klänge und Noten in music.js) ----
-function _musSched(){                                  // Vorausplanung (Lookahead-Scheduler)
-  if(!_ac||!_musicOn||_ac.state!=='running')return;
-  if(_musNext<_ac.currentTime-1) _musNext=_ac.currentTime+0.08;  // nach Pause/Hintergrund neu ausrichten
-  const ahead=_ac.currentTime+0.40;
-  while(_musNext<ahead){ _musNext+=_musBarPlay(_musNext); }
-}
+// ---- Hintergrundmusik: Ablaufsteuerung (Stücke in music.js) ----
+function _musSched(){ if(_ac&&_musicOn&&_ac.state==='running') _musTick(); }   // Auswahl und Pausen: music.js
 function startMusic(){
   if(!_ac||_musicOn)return;
-  _musFade(0.9); _musicOn=true; _musBar=0; _musNext=_ac.currentTime+0.08;
-  _musSched(); _musTimer=setInterval(_musSched,120);
+  _musFade(MUS_VOL); _musicOn=true;
+  _musSched(); _musTimer=setInterval(_musSched,250);
 }
 function _musFade(v){ if(_ac&&_musGain) _musGain.gain.setTargetAtTime(v,_ac.currentTime,0.08); }   // blendet auch schon geplante Töne weg
-function stopMusic(){ _musFade(0); _musicOn=false; if(_musTimer){clearInterval(_musTimer);_musTimer=null;} }
+function stopMusic(){ _musFade(0); _musReset(); _musicOn=false; if(_musTimer){clearInterval(_musTimer);_musTimer=null;} }
 function musicIsOn(){ return _wantMusic&&_soundOn; }
 function toggleMusic(){                                // Musik an schaltet auch den Ton wieder an
   _wantMusic=!musicIsOn(); if(_wantMusic&&!_soundOn) toggleSound(); _audioSave();

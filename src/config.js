@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.48.0 Neue Musik: römisches Ensemble mit Kithara, Tibia, Hörnern, Rahmentrommel und Männerchor als Audiodateien (music/); eigene Stücke für Tag, Nacht, Feste/große Städte und Überfälle, Pausen dazwischen
 //  0.47.1 Tempo: Boden mit Schmuck und Straßen sowie die Schatten liegen als fertige Ebenen bereit und werden nur verschoben; Wandlicht wird in die Gebäude-Sprites gebacken; Nacht-Lichtkarte jedes vierte Bild; Auflösung passt sich der Bildrate an
 //  0.47.0 Lebendiges Licht: Hauswände und Dächer hellen auf und dunkeln ab, wie die Sonne (nachts der Mond) steht; Schatten steigen an Wänden und auf Dächern der Nachbarn hoch; auch Gärten, Soldaten, Barbaren und Schafe werfen Schatten
 //  0.46.0 Echte Schlagschatten (shadows.js): jedes Gebäude, jede Säule, jeder Baum und die Berge werfen Schatten in ihrer wirklichen Form, tagsüber mit der Sonne wandernd (Winter länger), nachts mit dem Mond; Blumenkästen folgen der Wandschräge; Ladenbögen gemauert mit einzelnen Keilsteinen, Schlussstein, Kämpfern und sichtbarer Mauertiefe
@@ -78,7 +79,7 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.47.1';
+const GAME_VERSION='0.48.0';
 const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
