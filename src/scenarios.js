@@ -75,7 +75,7 @@ function _progressWin(id){ const y=Math.floor(tickCount/YEAR_TICKS)+1, old=PROGR
   try{ localStorage.setItem('terra_progress',JSON.stringify(PROGRESS)); }catch(e){} }
 
 // ---- Neues Spiel ----
-// cfg: {mode:'campaign'|'single'|'free', id?, region, name, money, raids, seed?}
+// cfg: {mode:'campaign'|'single'|'free', id?, region, name, money, raids, seed?, size?}
 function startGame(cfg){
   SCEN={...SCEN_DEFAULT, mode:cfg.mode, id:cfg.id||null, region:cfg.region, name:cfg.name, raids:cfg.raids!==false};
   applyRegion(cfg.region);
@@ -86,7 +86,7 @@ function startGame(cfg){
   POLICY.tax=1; POLICY.wage=1; ENV.regime=null; ENV.day=0.32; ENV.dayN=4;
   GOALSTATE.done=[]; updateRankTitle(); floaters.length=0;
   statReset(); closePanel();
-  grid=[]; withSeed(cfg.seed,generateTerrain);
+  setMapSize(cfg.size||42); grid=[]; withSeed(cfg.seed,generateTerrain);
   cam.scale=1; centerCam(); if(_camKeep) _camKeep={...cam}; initClouds(); initAllWildlife();
   gameOn=true; saveGame(true);
 }

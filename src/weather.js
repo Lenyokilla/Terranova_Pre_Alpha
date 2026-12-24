@@ -103,7 +103,7 @@ function buildCloudSprites(c){
   }
   c.spr={light:body(false), dark:body(true), shadow:shadow(), W, H, ox, oy};
 }
-function initClouds(){clouds.length=0; const n=4;
+function initClouds(){clouds.length=0; const n=Math.max(3,Math.min(9,Math.round(4*GRID*GRID/1764)));   // Wolken passend zur Kartengröße
   for(let i=0;i<n;i++) clouds.push(makeCloud(true));}
 function updateClouds(dt){
   // Wind: langsam schwankend, mit Böen
@@ -119,7 +119,7 @@ function updateClouds(dt){
     const tgt=c.raining?1:0; c.rain+=(tgt-c.rain)*Math.min(1,dt*0.6);   // weich zu/von Regenwolke überblenden
     if(c.gx>GRID+CLOUD_OUT || c.gy>GRID+CLOUD_OUT){const n=makeCloud(false); Object.assign(c,n);}  // recyceln (neue Form)
   }
-  ENV.rainAmt=Math.min(1,rs/1.6);
+  ENV.rainAmt=Math.min(1,rs/(0.4*Math.max(4,clouds.length)));
   // Nässe: steigt bei Regen, trocknet danach langsam (im Sommer schneller)
   if(ENV.rainAmt>0.08 && ENV.snow<0.5) ENV.wet=Math.min(1,ENV.wet+dt*0.07*ENV.rainAmt);
   else ENV.wet=Math.max(0,ENV.wet-dt*(seasonIndex(tickCount)===1?0.02:0.011));

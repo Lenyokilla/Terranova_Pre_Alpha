@@ -28,10 +28,11 @@ function loadGame(silent){
     const raw=localStorage.getItem(SAVE_KEY);
     if(!raw){ if(!silent)flash('Kein Spielstand vorhanden'); return false; }
     const d=JSON.parse(raw);
-    if(!d.tiles||d.grid!==GRID||d.tiles.length!==GRID){
+    if(!d.tiles||!MAP_SIZES.some(m=>m[0]===d.grid)||d.tiles.length!==d.grid){
       if(!silent)flash('Spielstand passt nicht zur Kartengröße'); return false; }
-    SCEN={...SCEN_DEFAULT,...(d.scen||{})}; applyRegion(SCEN.region);
-    grid=d.tiles.map(r=>r.map(unpackTile));
+    const tiles=d.tiles.map(r=>r.map(unpackTile));             // erst entpacken: geht das schief, bleibt das laufende Spiel heil
+    SCEN={...SCEN_DEFAULT,...(d.scen||{})}; applyRegion(SCEN.region); setMapSize(d.grid);
+    grid=tiles;
     money=d.money|0; pop=d.pop|0; tickCount=d.tickCount|0;
     won=!!d.won; lost=!!d.lost;
     walkers=[];                                   // Läufer entstehen neu
@@ -44,6 +45,7 @@ function loadGame(silent){
     if(typeof POLICY!=='undefined'){ POLICY.tax=(d.policy&&d.policy.tax!=null)?d.policy.tax:1; POLICY.wage=(d.policy&&d.policy.wage!=null)?d.policy.wage:1; }
     if(d.env){ ENV.regime=d.env.regime||null; if(typeof d.env.day==='number') ENV.day=d.env.day; ENV.dayN=typeof d.env.dayN==='number'?d.env.dayN:4; }
     if(typeof initAllWildlife==='function') try{ initAllWildlife(); }catch(e){}
+    initClouds();
     closePanel();
     updateHUD();
     if(!silent)flash('Spiel geladen ✓');
@@ -74,7 +76,7 @@ function importGame(){
     const rd=new FileReader();
     rd.onload=()=>{ try{
         const d=JSON.parse(rd.result);
-        if(!d||!d.tiles||d.grid!==GRID){ flash('Diese Datei ist kein passender Spielstand'); return; }
+        if(!d||!d.tiles||!MAP_SIZES.some(m=>m[0]===d.grid)){ flash('Diese Datei ist kein passender Spielstand'); return; }
         if(!confirm('Spielstand aus der Datei laden? Der aktuelle Stand wird ersetzt.')) return;
         localStorage.setItem(SAVE_KEY, JSON.stringify(d));
         if(loadGame(false)){ statReset(); if(!d.cam) centerCam(); enterGame(); }

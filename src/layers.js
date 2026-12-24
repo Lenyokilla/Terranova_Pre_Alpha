@@ -33,7 +33,7 @@ class CamLayer{
 const _groundLayer=new CamLayer(80); let _glHash=0;
 function groundLayerDraw(w,h){
   if(cam.scale>=1.6) return false;
-  { let k=7; for(let y=0;y<GRID;y++) for(let x=0;x<GRID;x++){ const t=grid[y][x], n=t.type, q=t.terr; k=(Math.imul(k,31)+n.charCodeAt(0)*7+n.charCodeAt(n.length-1)*3+n.length+q.charCodeAt(0)*13+q.length)|0; } _glHash=k; }
+  { let k=GRID; for(let y=0;y<GRID;y++) for(let x=0;x<GRID;x++){ const t=grid[y][x], n=t.type, q=t.terr; k=(Math.imul(k,31)+n.charCodeAt(0)*7+n.charCodeAt(n.length-1)*3+n.length+q.charCodeAt(0)*13+q.length)|0; } _glHash=k; }
   const key=_glHash+'|'+Math.round(ENV.wet*8)+'|'+Math.floor(tickCount/6)+'|'+(ENV.rainAmt>0.15?Math.floor(animT*8):0);   // Regen: Tropfenringe in Pfützen bleiben lebendig
   let ok=false; const soft=_softLeft;
   _groundLayer.use(w,h,DPR,key,()=>{ _softLeft=false; groundTexOn=GroundTex.draw(); if(!groundTexOn) return false;
@@ -45,10 +45,11 @@ function groundLayerDraw(w,h){
 
 // ---- 1) Landschaftsschmuck der flachen Felder als eine große Fläche (bis Zoom 0,75) ----
 const DecoLayer={c:null,lv:0,sig:0,
-  X:-(GRID*TW/2)-24, Y:-40, W:GRID*TW+48, H:GRID*TH+80,
+  get X(){ return -(GRID*TW/2)-24; }, Y:-40, get W(){ return GRID*TW+48; }, get H(){ return GRID*TH+80; },
+  get max(){ return 0.75*Math.min(1,42/GRID); },                 // größere Karten wechseln früher auf Blöcke, die Fläche bleibt gleich groß
   hash(){ let h=7; for(let y=0;y<GRID;y++){ const r=grid[y]; for(let x=0;x<GRID;x++){ const t=r[x], n=t.terr; h=(Math.imul(h,31)+n.charCodeAt(0)*7+n.charCodeAt(1)*3+n.length+(t.type==='empty'?977:0))|0; } } return h; },
-  draw(){ const need=cam.scale*DPR; if(!groundTexOn||cam.scale>0.75) return false;
-    const lv=_level([0.5,0.9,1.5],need), sig=this.hash();
+  draw(){ const need=cam.scale*DPR; if(!groundTexOn||cam.scale>this.max) return false;
+    const lv=Math.min(_level([0.5,0.9,1.5],need),Math.round(63/GRID*100)/100), sig=this.hash();
     if(!this.c||lv!==this.lv||sig!==this.sig){
       if(!this.c) this.c=document.createElement('canvas'); const w=Math.ceil(this.W*lv), h=Math.ceil(this.H*lv); if(this.c.width!==w||this.c.height!==h){ this.c.width=w; this.c.height=h; }
       _bake(this.c,lv,this.X,this.Y,()=>{ const flat=(x,y)=>{ const c=grid[y][x], td=TERR[c.terr]||TERR.grass; return c.type==='empty'&&c.terr!=='water'&&c.terr!=='mountain'&&!(td.elev>0); };
@@ -59,7 +60,7 @@ const DecoLayer={c:null,lv:0,sig:0,
 
 // ---- 1b) mittlere Zoomstufen: derselbe Schmuck in Blöcken, nur was im Bild ist ----
 const DECO_MAX=2, CH=7, _chunks=new Map(); let _chFrame=0;
-function chunksDraw(){ const s=cam.scale; if(!groundTexOn||s<=0.75||s>DECO_MAX) return false; _chFrame++;
+function chunksDraw(){ const s=cam.scale; if(!groundTexOn||s<=DecoLayer.max||s>DECO_MAX) return false; _chFrame++;
   const lv=_level([1.5,2.2,3,4],s*DPR), W=CH*TW+80, H=CH*TH+90, vw=_viewRect.width, vh=_viewRect.height; let budget=2;
   for(let cy=0;cy<GRID;cy+=CH) for(let cx=0;cx<GRID;cx+=CH){ const w=worldOf(cx,cy), X=w.wx-CH*TW/2-40, Y=w.wy-45, px=cam.x+X*s, py=cam.y+Y*s; if(px>vw||py>vh||px+W*s<0||py+H*s<0) continue;
     let h=7; for(let y=Math.max(0,cy-1);y<=Math.min(GRID-1,cy+CH);y++) for(let x=Math.max(0,cx-1);x<=Math.min(GRID-1,cx+CH);x++){ const t=grid[y][x], n=t.terr; h=(Math.imul(h,31)+n.charCodeAt(0)*7+n.charCodeAt(1)*3+n.length+(t.type==='empty'?977:0))|0; }

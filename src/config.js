@@ -6,6 +6,7 @@
 // ---- Versionsnummer (bei JEDER Änderung erhöhen) ----
 // Schema MAJOR.MINOR.PATCH: neue Features -> MINOR, Fehlerbehebungen/Kleinkram -> PATCH.
 // Verlauf:
+//  0.50.0 Kartengröße im freien Spiel wählbar: Klein (28), Mittel (42), Groß (56), Riesig (70)
 //  0.49.0 Hauptmenü (menu.js) mit Kampagne (6 Kapitel), 4 Einzelmissionen, freiem Spiel und Spielständen; Regionen mit eigenem Klima (regions.js): Mittelmeer, Norden, Binnenland; Sieg und Niederlage (scenarios.js); 6 benannte Speicherplätze, Spielstände viel kleiner
 //  0.48.0 Neue Musik: römisches Ensemble mit Kithara, Tibia, Hörnern, Rahmentrommel und Männerchor als Audiodateien (music/); eigene Stücke für Tag, Nacht, Feste/große Städte und Überfälle, Pausen dazwischen
 //  0.47.1 Tempo: Boden mit Schmuck und Straßen sowie die Schatten liegen als fertige Ebenen bereit und werden nur verschoben; Wandlicht wird in die Gebäude-Sprites gebacken; Nacht-Lichtkarte jedes vierte Bild; Auflösung passt sich der Bildrate an
@@ -80,8 +81,11 @@
 //  0.5.0  Vielfalt Stufe 2: Obsthain, Gemüsegarten, Viehhof, Marktstände
 //  0.4.1  Fehlerbehebungen (Versorgungspunkte, Stufen-Flackern, Sperre, Siedler, Startgeld …)
 //  0.4.0  Vielfalt Stufe 1 (Sorten-Inventare, Round-Robin-Markt)
-const GAME_VERSION='0.49.0';
-const GRID=42;          // doppelte Spielfläche (war 30 = 900 Felder; 42 = 1764 ≈ 2×)
+const GAME_VERSION='0.50.0';
+let GRID=42;            // Felder je Kartenseite; im freien Spiel wählbar, Missionen nutzen 42
+const MAP_SIZES=[[28,'Klein'],[42,'Mittel'],[56,'Groß'],[70,'Riesig']];   // Vielfache von 7 (Landschaftsblöcke in layers.js)
+function setMapSize(n){ n=MAP_SIZES.some(m=>m[0]===n)?n:42; if(n===GRID) return; GRID=n;
+  _shT.clear(); _shDirty=true; _tiles.clear(); _chunks.clear(); DecoLayer.sig=0; _lastSig=null; }   // Zwischenspeicher hängen an der Feldnummer
 const TW=64, TH=32;       // isometrische Diamant-Maße (Welt-px)
 const TICK=420;
 

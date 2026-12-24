@@ -162,7 +162,7 @@ function seasonGroundCol(base, terr){
 //  Neu berechnet nur, wenn sich Gelände oder Jahreszeit-Farben ändern.
 // ============================================================
 const GroundTex=(function(){
-  const R=0.5;                                   // Auflösung des Farbfelds (Pixel je Welt-px); wird weich hochskaliert
+  let R=0.5;                                   // Auflösung des Farbfelds (Pixel je Welt-px); wird weich hochskaliert
   let cvTex=null, sig='', lastBuild=0, grain=null, grainPat=null;
   const SAND='#b8a77a', MTN_FOOT='#8f8676';
   const WSHAL=[86,148,164], WDEEP=[58,116,146], WFOAM=[222,232,226];   // Flach-/Tiefwasser, Schaum
@@ -197,6 +197,7 @@ const GroundTex=(function(){
   // Kompakt als Uint8 gespeichert (~7 Byte/Pixel). Der Farb-Teil (Jahreszeit) läuft danach nur noch über diese Tabellen.
   let ST=null;
   function buildStatic(){
+    R=GRID>56?0.4:0.5;                             // riesige Karte: etwas gröber, sonst ruckelt der Farbwechsel der Jahreszeiten
     const W=Math.ceil(GRID*TW*R), H=Math.ceil(GRID*TH*R), n=W*H;
     const I=new Uint8Array(n), J=new Uint8Array(n), FX=new Uint8Array(n), FY=new Uint8Array(n), WD=new Uint8Array(n), WL=new Uint8Array(n), BR=new Uint8Array(n);
     const WA=new Uint8Array(n), SH=new Uint8Array(n).fill(128), HT=new Float32Array(n);

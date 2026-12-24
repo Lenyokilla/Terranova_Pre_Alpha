@@ -3,8 +3,8 @@
 const SLOTS=[ {key:'terra_save_v1', n:'Laufendes Spiel', cur:true}, ...[1,2,3,4,5,6].map(i=>({key:'terra_save_s'+i, n:'Platz '+i})), {key:'terra_save_auto', n:'Sicherung (alle 3 Minuten)', auto:true} ];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function _slotInfo(key){ try{ const raw=localStorage.getItem(key); if(!raw) return null; const d=JSON.parse(raw), s=d.scen||{};
-    return { year:Math.floor((d.tickCount||0)/YEAR_TICKS)+1, pop:d.pop||0, money:d.money||0, at:d.savedAt||null, name:s.name||'Meine Stadt', region:(REGIONS[s.region]||REGIONS.binnen).n, mode:s.mode||'free' }; }catch(e){ return null; } }
-function slotLine(I){ return I.region+' · Jahr '+I.year+' · '+nfDe(I.pop)+' Einwohner'; }
+    return { year:Math.floor((d.tickCount||0)/YEAR_TICKS)+1, pop:d.pop||0, money:d.money||0, at:d.savedAt||null, name:s.name||'Meine Stadt', size:d.grid, region:(REGIONS[s.region]||REGIONS.binnen).n, mode:s.mode||'free' }; }catch(e){ return null; } }
+function slotLine(I){ return I.region+(I.size&&I.size!==42?' ('+MAP_SIZES.find(m=>m[0]===I.size)[1].toLowerCase()+')':'')+' · Jahr '+I.year+' · '+nfDe(I.pop)+' Einwohner'; }
 function slotWhen(I){ return I.at?new Date(I.at).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''; }
 function slotHTML(S,I){ return '<b>'+(I?esc(I.name):S.n)+'</b><small>'+(I?slotLine(I):'leer')+'</small>'+(I?'<small>'+S.n+(slotWhen(I)?' · '+slotWhen(I):'')+'</small>':''); }
 function saveToSlot(key,silent){ const keep=SAVE_KEY; SAVE_KEY=key; const ok=saveGame(true); SAVE_KEY=keep;

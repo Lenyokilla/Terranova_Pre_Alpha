@@ -1,7 +1,7 @@
 /* TERRANOVA · menu.js — Hauptmenü über der eigenen Stadt: Fortsetzen, Kampagne, Einzelmissionen, freies Spiel, Spielstände, Missionsende */
 let menuOpen=false, _menuSpeed=1, _mScreen='home';
 const menuEl=document.createElement('div'); menuEl.id='menu'; menuEl.hidden=true; appEl.appendChild(menuEl);
-const FREE={ region:'mittelmeer', money:3000, raids:true, name:'' };
+const FREE={ region:'mittelmeer', size:42, money:3000, raids:true, name:'' };
 const _back=(t,to='home')=>'<div class="mHead"><button data-go="'+to+'" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>'+t+'</h2></div>';
 const _th=k=>'<span class="th" data-th-key="'+k+'"></span>';
 function goalListHTML(G){ return '<ul class="goals">'+G.map(g=>'<li class="'+(g.ok?'ok':'')+'"><span>'+(g.ok?'✓ ':'')+g.t+'</span>'+(g.n>1?'<em>'+nfDe(Math.min(Math.floor(g.v),g.n))+' / '+nfDe(g.n)+'</em>':'')+'</li>').join('')+'</ul>'; }
@@ -48,6 +48,7 @@ const SCREENS={
   free(){ const R=REGIONS[FREE.region], seg=(k,L)=>'<div class="seg">'+L.map(([v,t,s])=>'<button data-set="'+k+'" data-v="'+v+'" class="'+(String(FREE[k])===String(v)?'on':'')+'"><b>'+t+'</b>'+(s?'<small>'+s+'</small>':'')+'</button>').join('')+'</div>';
     return _back('Freies Spiel')+'<div class="mBody"><h4>Region</h4><div class="regs">'+Object.keys(REGIONS).sort((a,b)=>(a==='binnen')-(b==='binnen')).map(k=>'<button data-set="region" data-v="'+k+'" class="'+(FREE.region===k?'on':'')+'">'+_th(REGIONS[k].pic)+'<b>'+REGIONS[k].n+'</b></button>').join('')+'</div>'+
       '<ul class="facts">'+R.facts.map(f=>'<li>'+f+'</li>').join('')+'</ul>'+
+      '<h4>Kartengröße</h4>'+seg('size',MAP_SIZES.map(([n,t])=>[n,t,n+' × '+n]))+
       '<h4>Startgeld</h4>'+seg('money',[[5000,'5.000','leicht'],[3000,'3.000','normal'],[1500,'1.500','schwer']])+
       '<h4>Überfälle</h4>'+seg('raids',[[true,'Ab 600 Einwohnern'],[false,'Keine']])+
       '<h4><label for="mName">Name der Stadt</label></h4><input id="mName" maxlength="24" placeholder="Meine Stadt" autocomplete="off" enterkeyhint="done" value="'+esc(FREE.name)+'"></div>'+
@@ -92,6 +93,6 @@ const ACT={
 };
 menuEl.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||b.disabled) return; const D=b.dataset; uiClick();
   if(D.go) showScreen(D.go); else if(D.brief){ if(_mScreen==='end') scenContinue(); showScreen('brief',D.brief); } else if(D.act) ACT[D.act](b); else if(D.ask!=null) _ask.b[+D.ask][1]();
-  else if(D.set){ FREE[D.set]=D.set==='money'?+D.v:D.set==='raids'?D.v==='true':D.v; const y=menuEl.querySelector('.mBody').scrollTop; showScreen('free'); menuEl.querySelector('.mBody').scrollTop=y; } });
+  else if(D.set){ FREE[D.set]=D.set==='money'||D.set==='size'?+D.v:D.set==='raids'?D.v==='true':D.v; const y=menuEl.querySelector('.mBody').scrollTop; showScreen('free'); menuEl.querySelector('.mBody').scrollTop=y; } });
 menuEl.addEventListener('input',e=>{ if(e.target.id==='mName') FREE.name=e.target.value; });
 menuEl.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.id==='mName') e.target.blur(); });

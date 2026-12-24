@@ -241,7 +241,7 @@ function paintAt(e){const {gx,gy}=cellAt(e);const key=gx+','+gy;
   if(paintSet.has(key))return;paintSet.add(key);place(gx,gy);}
 function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
 function zoomAt(cx,cy,f){const r=cv.getBoundingClientRect();const old=cam.scale;
-  cam.scale=Math.max(0.22,Math.min(ZOOM_MAX,cam.scale*f));const k=cam.scale/old;
+  cam.scale=Math.max(0.22*Math.min(1,42/GRID),Math.min(ZOOM_MAX,cam.scale*f));const k=cam.scale/old;
   const lx=cx-r.left,ly=cy-r.top;cam.x=lx-(lx-cam.x)*k;cam.y=ly-(ly-cam.y)*k;}
 document.getElementById('zin').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1.2);};
 document.getElementById('zout').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/1.2);};
